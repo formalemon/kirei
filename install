@@ -14,7 +14,7 @@
 #
 # The dotfiles don't need enso. What each enso tool adds — to niri, to GTK,
 # its config — is put in place only for the tools picked. The tools come from
-# enso's release, pinned below like the fonts; --enso-dev is remembered.
+# enso's newest release in the series named below; --enso-dev is remembered.
 
 set -euo pipefail
 
@@ -38,10 +38,11 @@ code_sha256=eebba2a438882396e8530cad6d6cb80182b0afb6e9e0ad07b7340359a53ba2e9
 # itself, from the tagged release of its repository.
 emoji_release=v2026-09-24-unicode18_0
 emoji_sha256=15671215ab769fdc7162a045d56fd7d7e477c51b04e6b3c761d914d8fdd6cc44
-# And enso, from its own releases (x86-64 Linux; nothing to build). Moving
-# to a newer release is the same: change these two lines and run again.
-enso_release=v0.7.2
-enso_sha256=10edd4d500d5126b393ae04885384c7c978d34b8bd7e797f1383d8c89b2cb467
+# And enso, from its own releases (x86-64 Linux; nothing to build): not
+# pinned like these, but the newest release of a series, so each run picks up
+# the latest v0.7.x by itself, checked against the checksum published with
+# it. Moving to the next series is a choice: change this line and run again.
+enso_series=0.7
 
 say()  { printf '  %-10s %s\n' "$1" "$2"; }
 
@@ -355,6 +356,25 @@ place() {
     done
 }
 
+# enso_latest: the newest release of the series and its checksum, as
+# "vX.Y.Z <sha256>", or nothing when none can be had (offline). A tag is pushed
+# some minutes before its release is built, so a tag without its files yet is
+# passed over for the one before.
+enso_latest() {
+    local tag sum
+    git ls-remote --tags --refs https://github.com/formalemon/enso "v$enso_series.*" 2>/dev/null |
+        sed 's|.*refs/tags/||' | grep -E "^v${enso_series//./\\.}\.[0-9]+$" | sort -rV |
+        while read -r tag; do
+            sum=$(curl -fsSL --proto '=https' \
+                "https://github.com/formalemon/enso/releases/download/$tag/enso-$tag-x86_64-linux.tar.gz.sha256" \
+                2>/dev/null | cut -d' ' -f1) || continue
+            if [[ $sum =~ ^[0-9a-f]{64}$ ]]; then
+                echo "$tag $sum"
+                break
+            fi
+        done
+}
+
 if ((${#picked[@]})); then
     if [[ $source == dev ]]; then
         if [[ -f $enso/Cargo.toml ]]; then
@@ -367,9 +387,17 @@ if ((${#picked[@]})); then
             say SKIPPED "no enso checkout at $enso (set ENSO=…, or --enso-release)"
         fi
     else
-        fetch "$released" "$enso_release" \
-            "https://github.com/formalemon/enso/releases/download/$enso_release/enso-$enso_release-x86_64-linux.tar.gz" \
-            "$enso_sha256" "enso-$enso_release-x86_64-linux"
+        if read -r enso_release enso_sha256 < <(enso_latest); then
+            fetch "$released" "$enso_release" \
+                "https://github.com/formalemon/enso/releases/download/$enso_release/enso-$enso_release-x86_64-linux.tar.gz" \
+                "$enso_sha256" "enso-$enso_release-x86_64-linux"
+        elif [[ -f $released/.sumi-release ]]; then
+            enso_release=$(<"$released/.sumi-release")
+            say ok "$released (no enso $enso_series release to be had; kept $enso_release)"
+        else
+            enso_release=v$enso_series
+            say FAILED "no enso $enso_series release to be had (offline?)"
+        fi
         place "$released"
         say linked "${picked[*]} (enso $enso_release)"
     fi

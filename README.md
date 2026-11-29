@@ -88,8 +88,9 @@ git clone https://github.com/formalemon/sumi ~/dev/sumi
 (`~/Pictures/Screenshots`), and fetches the cursor and the fonts. Then it
 asks about enso: **Y**es, all of it (the default), **n**o, or **s**ome — one
 question per tool, your last answers the defaults. For the tools picked it
-puts enso's release on `PATH` — the version pinned in `install`, fetched
-into `~/.local/share/enso/release` and checked, as the fonts are — links
+puts enso's release on `PATH` — the newest of the series `install` names
+(0.7: whichever v0.7.x is newest), fetched into `~/.local/share/enso/release`
+and checked against the checksum published with it — links
 `enso/`, writes
 `~/.local/state/sumi/niri-enso.kdl` (the list of `niri/enso/` parts niri
 includes), has GTK import the control center's colours, and lets enso-files
