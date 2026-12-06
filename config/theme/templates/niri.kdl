@@ -45,7 +45,7 @@ overview {
 
 recent-windows {
     highlight {
-        active-color "{{iris}}"
+        active-color "{{rose}}"
         urgent-color "{{love}}"
         corner-radius 0
     }

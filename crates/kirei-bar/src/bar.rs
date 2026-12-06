@@ -258,6 +258,8 @@ pub struct Bar {
     pointed: Option<u64>,
     /// The clock island's width, gliding as what it says changes length.
     clock_width: Option<Tween<f32>>,
+    /// The time last shown, and when it changed: a new minute drops in.
+    clock_tick: (String, Instant),
     /// The sharing mark, from the last frame: a click there stops sharing.
     share: Option<Rect>,
     /// The calendar, opened from the clock when nothing plays.
@@ -337,6 +339,7 @@ impl Bar {
             quiet: false,
             pointed: None,
             clock_width: None,
+            clock_tick: (String::new(), Instant::now() - std::time::Duration::from_secs(60)),
             share: None,
             calendar: Dropdown::calendar(),
             is_playing: false,
@@ -951,6 +954,17 @@ impl Bar {
             .max_width((natural - 2.0 * space::LG).max(1.0));
         let island = bar.centered(width, bar.h);
         self.clock_island = Some(island);
+        if self.clock_tick.0 != says {
+            let first = self.clock_tick.0.is_empty();
+            self.clock_tick = (says.clone(), if first { now - std::time::Duration::from_secs(60) } else { now });
+        }
+        let drop = if self.ctx.motion.is_rich() { 0.42 } else { 0.24 };
+        let since = now.saturating_duration_since(self.clock_tick.1).as_secs_f32();
+        let tick = if self.ctx.motion.is_enabled() {
+            kirei_core::Easing::OutCubic.apply((since / drop).min(1.0))
+        } else {
+            1.0
+        };
         // The clock is a block of the accent, its words cut out of it in the
         // ground's colour.
         let accent = self.ctx.accent();
@@ -986,13 +1000,21 @@ impl Bar {
                 let d = canvas.measure(&date).w;
                 canvas.text_in(&date, Rect::new(left, island.y, d, island.h), Align::Start);
                 let at = left + d + space::SM;
-                canvas.text_in(&time, Rect::new(at, island.y, words - d, island.h), Align::Start);
+                // A new minute drops into place from above.
+                let dy = -(1.0 - tick) * island.h * 0.6;
+                canvas.with_opacity(tick.max(0.0), |canvas| {
+                    canvas.text_in(
+                        &time,
+                        Rect::new(at, island.y + dy, words - d, island.h),
+                        Align::Start,
+                    );
+                });
             }
             None => {
                 canvas.text_in(&text, island, Align::Center);
             }
         });
-        moving
+        moving || tick < 1.0
     }
 
     /// The battery, if there is one: its figures in the text's colour —
@@ -1287,9 +1309,26 @@ impl Bar {
 /// A bar piece as kirei draws it: square, ink-outlined, on a short flat
 /// shadow.
 fn sticker(canvas: &mut Canvas<'_>, rect: Rect, fill: Rgba) {
-    canvas.lift(rect, 0.0, 0.6);
+    // A compartment of the tape: its fill, ruled off in ink either side.
     canvas.fill(rect, 0.0, fill);
-    canvas.ink(rect, 0.0);
+    let ink = kirei_core::look::ink();
+    canvas.fill(Rect::new(rect.x - 1.0, rect.y, 2.0, rect.h), 0.0, ink);
+    canvas.fill(Rect::new(rect.right() - 1.0, rect.y, 2.0, rect.h), 0.0, ink);
+}
+
+/// The bar's height, of the surface, given to the tape; the rest is the
+/// tape's shadow.
+const SHADOW: f32 = 5.0;
+
+/// The tape: one strip along the screen's edge, inked along its foot, on
+/// a hard shadow of the theme's cast.
+fn tape(canvas: &mut Canvas<'_>, ground: Rgba) -> Rect {
+    let bounds = canvas.bounds();
+    let tape = Rect::new(0.0, 0.0, bounds.w, bounds.h - SHADOW);
+    canvas.fill(tape.translate(0.0, SHADOW), 0.0, kirei_core::look::cast());
+    canvas.fill(tape, 0.0, ground);
+    canvas.fill(Rect::new(0.0, tape.bottom() - 2.0, tape.w, 2.0), 0.0, kirei_core::look::ink());
+    tape
 }
 
 fn network(link: Link) -> Figure {
@@ -1534,7 +1573,11 @@ impl App for Bar {
     }
 
     fn draw(&mut self, canvas: &mut Canvas<'_>, now: Instant) -> Paint {
-        let strip = canvas.bounds().inset_xy(EDGE, INSET);
+        let ground = self.ctx.theme.colors.surface;
+        let tape = tape(canvas, ground);
+        // The pieces fill the tape's height, down to its ink.
+        let strip = Rect::new(tape.x + EDGE, tape.y, tape.w - 2.0 * EDGE, tape.h - 2.0);
+        let _ = INSET;
         let size = self.ctx.config.appearance.font_size * type_scale::SMALL;
 
         let animating = self.draw_workspaces(canvas, strip, now);
@@ -1741,13 +1784,11 @@ mod tests {
             let (frame, paint) = frame(&mut bar, Instant::now());
             assert_eq!(paint, Paint::Idle);
 
-            let base = bar.ctx.theme.colors.base;
-            // The bar is transparent between islands, and nearly solid
-            // inside them.
+            // The tape runs the whole width, solid, between the pieces.
             assert_eq!(
                 frame.pixel(400, 36)[3],
-                0,
-                "gap between islands should be transparent"
+                255,
+                "the tape runs between the pieces"
             );
             assert_eq!(frame.pixel(900, 20), on_island(&bar, bar.ctx.accent()), "clock island");
             snapshot(&frame, &format!("bar-{theme}"));
@@ -2273,7 +2314,7 @@ mod tests {
             bar.draw(canvas, later());
         });
         let large = bar.status.unwrap();
-        let ratio = (56.0 - 2.0 * INSET) / (36.0 - 2.0 * INSET);
+        let ratio = (56.0 - SHADOW - 2.0) / (36.0 - SHADOW - 2.0);
         assert!((large.h / normal.h - ratio).abs() < 0.01);
         assert!(
             (large.w / normal.w - ratio).abs() < 0.15,

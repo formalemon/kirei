@@ -1,0 +1,19 @@
+// Super+` (and Alt+Tab): the recent windows, kirei's way. It comes up at
+// once, the previews are large enough to tell apart, and the one chosen
+// is a block of the accent, square, standing well clear of its preview.
+// Its colours come with the theme.
+
+recent-windows {
+    open-delay-ms 60
+    debounce-ms 300
+
+    highlight {
+        padding 14
+        corner-radius 0
+    }
+
+    previews {
+        max-height 320
+        max-scale 0.6
+    }
+}

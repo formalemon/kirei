@@ -45,7 +45,7 @@ overview {
 
 recent-windows {
     highlight {
-        active-color "#a5c8ff"
+        active-color "#ffb3d9"
         urgent-color "#ff8fab"
         corner-radius 0
     }

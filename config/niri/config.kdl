@@ -21,6 +21,7 @@ include optional=true "~/.local/state/kirei/niri.kdl"  // the chosen theme, writ
 include "core/rules.kdl"     // window and layer rules
 include "core/session.kdl"   // cursor, screenshots, overlays
 include "core/binds.kdl"     // keys
+include "core/switcher.kdl"  // Super+`: the recent windows
 
 // The kirei tools picked at install, each adding to the above.
 include optional=true "~/.local/state/kirei/niri-kirei.kdl"

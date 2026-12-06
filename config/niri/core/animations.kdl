@@ -6,13 +6,36 @@
 animations {
     // A window is set down like a sticker: quick in, quicker out.
     window-open {
-        duration-ms 160
+        duration-ms 200
         curve "ease-out-expo"
+        // Stamped down: it lands from above and to the left, as kirei's
+        // cards do, its edge drawn in at once.
+        custom-shader r"
+            vec4 open_color(vec3 coords_geo, vec3 size_geo) {
+                float p = niri_clamped_progress;
+                vec2 off = (1.0 - p) * vec2(18.0) / size_geo.xy;
+                vec3 c = coords_geo + vec3(off, 0.0);
+                if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0) return vec4(0.0);
+                vec4 color = texture2D(niri_tex, (niri_geo_to_tex * c).st);
+                return color * min(p * 1.6, 1.0);
+            }
+        "
     }
 
     window-close {
-        duration-ms 120
+        duration-ms 140
         curve "ease-out-quad"
+        // Lifted off: up and to the left, gone.
+        custom-shader r"
+            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+                float p = niri_clamped_progress;
+                vec2 off = p * vec2(18.0) / size_geo.xy;
+                vec3 c = coords_geo + vec3(off, 0.0);
+                if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0) return vec4(0.0);
+                vec4 color = texture2D(niri_tex, (niri_geo_to_tex * c).st);
+                return color * (1.0 - p);
+            }
+        "
     }
 
     workspace-switch {
