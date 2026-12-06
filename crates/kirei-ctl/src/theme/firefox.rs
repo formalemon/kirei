@@ -410,6 +410,20 @@ findbar { border-top: 2px solid var(--kirei-ink) !important; }
 .findbar-textbox[status="notfound"] { background-color: LOVE !important; color: INK !important; }
 #sidebar-main, #sidebar-box { border-inline-end: 2px solid var(--kirei-ink) !important; }
 #sidebar-splitter { border: none !important; background: var(--kirei-ink) !important; width: 2px !important; }
+/* The sidebar's own expand button keeps no background once it's open. */
+#sidebar-button:is([checked], [open], :hover, :active) > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack),
+#sidebar-button:is([checked], [open]) {
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  translate: none !important;
+}
+#sidebar-main moz-button, #sidebar-main .tools-and-extensions moz-button {
+  --button-background-color: transparent !important;
+  --button-background-color-hover: transparent !important;
+  --button-background-color-active: transparent !important;
+  --button-background-color-selected: transparent !important;
+}
 /* The link shown at the foot while pointing at one. */
 #statuspanel-label {
   border-radius: 0 !important;
