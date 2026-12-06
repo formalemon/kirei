@@ -28,6 +28,12 @@ code_release=v7.001
 code_sha256=eebba2a438882396e8530cad6d6cb80182b0afb6e9e0ad07b7340359a53ba2e9
 # Noto Color Emoji, for the emoji Google Sans doesn't draw: the font file
 # itself, from the tagged release of its repository.
+# Archivo (the interface) and JetBrains Mono (the terminal): the variable
+# font files themselves, from a pinned commit and tag of their repositories.
+archivo_release=211127690e8ff106c36c935f7e5e697114cff103
+archivo_sha256=664bbeb10522dac35c174a3860aaecad7b1ad3a0fc8b0d26888e26c824ec556d
+jetbrains_release=v2.304
+jetbrains_sha256=662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016
 emoji_release=v2026-09-24-unicode18_0
 emoji_sha256=15671215ab769fdc7162a045d56fd7d7e477c51b04e6b3c761d914d8fdd6cc44
 
@@ -180,6 +186,12 @@ fetch "$data/fonts/GoogleSansFlex" "$flex_release" \
 fetch "$data/fonts/GoogleSansCode" "$code_release" \
     "https://github.com/googlefonts/googlesans-code/releases/download/$code_release/GoogleSansCode-$code_release.zip" \
     "$code_sha256"
+fetch "$data/fonts/Archivo" "$archivo_release" \
+    "https://raw.githubusercontent.com/Omnibus-Type/Archivo/$archivo_release/fonts/variable/Archivo%5Bwdth%2Cwght%5D.ttf" \
+    "$archivo_sha256"
+fetch "$data/fonts/JetBrainsMono" "$jetbrains_release" \
+    "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/$jetbrains_release/fonts/variable/JetBrainsMono%5Bwght%5D.ttf" \
+    "$jetbrains_sha256"
 fetch "$data/fonts/NotoColorEmoji" "$emoji_release" \
     "https://github.com/googlefonts/noto-emoji/raw/$emoji_release/2D/fonts/NotoColorEmoji.ttf" \
     "$emoji_sha256"

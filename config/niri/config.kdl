@@ -17,6 +17,7 @@ include "core/input.kdl"     // keyboard, touchpad, mouse
 include "core/animations.kdl"
 include "core/layout.kdl"    // gaps, column widths, ring and shadow geometry
 include "core/theme.kdl"     // colours
+include optional=true "~/.local/state/kirei/niri.kdl"  // the chosen theme, written by kirei ctl
 include "core/rules.kdl"     // window and layer rules
 include "core/session.kdl"   // cursor, screenshots, overlays
 include "core/binds.kdl"     // keys

@@ -44,12 +44,16 @@ pub fn again() -> Command {
 /// This program's name: the file name it was started as, without the
 /// kernel's `" (deleted)"`.
 pub fn name() -> String {
-    let path = started_as();
-    path.file_name()
-        .map(|name| name.to_string_lossy().into_owned())
+    // The name it was started as comes first: every part is the one
+    // `kirei` program, told apart by that name (`kirei-lock`).
+    env::args_os()
+        .next()
+        .and_then(|arg0| Some(Path::new(&arg0).file_name()?.to_string_lossy().into_owned()))
+        .filter(|name| name != KERNEL_NAME && !name.is_empty())
         .or_else(|| {
-            let arg0 = env::args_os().next()?;
-            Some(Path::new(&arg0).file_name()?.to_string_lossy().into_owned())
+            started_as()
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
         })
         .unwrap_or_else(|| "kirei".to_owned())
 }

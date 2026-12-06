@@ -2,11 +2,11 @@
 # kirei's config.example.toml lists every option.
 
 [appearance]
-# Google Sans: Flex for the interface, Code for the terminal. `install`
+# Archivo for the interface, JetBrains Mono for the terminal. `install`
 # fetches both into ~/.local/share/fonts; kirei draws with them, and
 # `kirei-ctl theme apply` gives them to fontconfig and GTK as well.
-font = "Google Sans Flex"
-mono_font = "Google Sans Code"
+font = "Archivo"
+mono_font = "JetBrains Mono"
 # The pointer, everywhere: Niri, GTK, and whatever asks for no theme.
 # `install` fetches Bibata Modern Ice into ~/.local/share/icons;
 # `kirei-ctl cursor list` shows what else there is.

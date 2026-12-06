@@ -5,6 +5,7 @@
 //! it opens (the control center, the calendar) comes up on that screen too,
 //! through `$KIREI_OUTPUT`.
 
+use std::os::unix::process::CommandExt as _;
 use std::{
     collections::HashMap,
     env,
@@ -123,7 +124,9 @@ pub fn run(wanted: &[String]) -> Result<(), String> {
 /// Start the bar for screen `name`, and listen for its end.
 fn start(name: &str, tell: &mpsc::Sender<Heard>, bars: &mut HashMap<String, Running>) {
     let program = env::current_exe().unwrap_or_else(|_| "kirei-bar".into());
+    // One program for all of kirei: the name says which part to be.
     let spawned = Command::new(program)
+        .arg0("kirei-bar")
         .arg("--output")
         .arg(name)
         .env("KIREI_OUTPUT", name)
