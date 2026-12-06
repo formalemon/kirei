@@ -170,6 +170,14 @@ pub struct Viewer {
     thumbnailer: Option<Thumbnailer>,
     /// Where along the strip the one shown is, gliding as it changes.
     pub(crate) strip_at: Tween<f32>,
+    /// How far each print on the strip is lifted, in pixels, gliding as
+    /// the pointer and the one shown move: only those lifted or settling.
+    pub(crate) lifts: Vec<(usize, Tween<f32>)>,
+    /// The askew prints at rest, drawn once each: turning one costs a
+    /// layer the size of the window.
+    pub(crate) sheet: HashMap<PathBuf, (crate::draw::TileKey, kirei_ui::Offscreen)>,
+    /// For drawing them; it never needs a font, so loads none.
+    pub(crate) sheet_text: kirei_ui::TextEngine,
     pub(crate) video: Option<Video>,
     /// How much the controls over a video show, `0..=1`.
     pub(crate) controls: Tween<f32>,
@@ -180,6 +188,8 @@ pub struct Viewer {
     pub(crate) resizing: Option<((u32, u32), Instant)>,
     /// How much the timeline waves: `1` while the video plays.
     pub(crate) waving: Tween<f32>,
+    /// How far the big button over a still video is lifted.
+    pub(crate) start_lift: Tween<f32>,
     /// When the window opened: the wave rolls from here.
     pub(crate) opened: Instant,
     /// The current file's size and when it last changed, for the details.
@@ -196,6 +206,7 @@ impl Viewer {
         let at = album.at as f32;
         Self {
             slide: Slide::new(&ctx.motion),
+            sheet_text: kirei_ui::TextEngine::new(&ctx.config.appearance),
             print_drop: 0.0,
             ctx,
             album,
@@ -225,11 +236,14 @@ impl Viewer {
             thumbs: HashMap::new(),
             thumbnailer: None,
             strip_at: Tween::new(at),
+            lifts: vec![(at as usize, Tween::new(crate::draw::RAISED))],
+            sheet: HashMap::new(),
             video: None,
             controls: Tween::new(1.0),
             autoplay,
             resizing: None,
             waving: Tween::new(0.0),
+            start_lift: Tween::new(0.0),
             opened: Instant::now(),
             file: None,
             proxy: None,
@@ -656,6 +670,7 @@ impl Viewer {
                 }
                 self.read.remove(&path);
                 self.thumbs.remove(&path);
+                self.sheet.clear();
                 self.shown = None;
                 self.moved(Some(Direction::Forward), cx);
                 self.say("Moved to the trash · Ctrl+Z puts it back", cx);
@@ -1118,7 +1133,9 @@ impl App for Viewer {
             Event::Message(Message::Thumb(path, thumb)) => {
                 if self.thumbs.len() > 400 {
                     self.thumbs.clear();
+                    self.sheet.clear();
                 }
+                self.sheet.remove(&path);
                 self.thumbs.insert(path, thumb);
                 cx.redraw();
             }

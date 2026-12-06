@@ -78,14 +78,16 @@ pub fn scene(canvas: &mut Canvas<'_>, theme: &Theme, still: &crate::still::Still
         y = apex + (h + 14.0 * big - apex) * f * f;
         u = small + (big - small) * (0.5 + 0.5 * ease(f / 0.4));
         clipped = false;
-        pose.paw = 1.0;
+        pose.paw = ease(f / 0.25);
         cut = y - 2.0 * u;
     } else if a < 1.35 {
         // Out of the bottom, back in at the top, as though the screen were
         // one sheet rolled round: falling into the sand.
         let f = (a - 0.85) / 0.5;
-        let from = -12.0 * big;
-        y = from + (ground - from) * f * f;
+        // Coming in fast, as it left, so it is in sight soon after the
+        // change rather than a long beat of empty screen.
+        let from = -9.0 * big;
+        y = from + (ground - from) * f * (1.6 - 0.6 * f);
         u = big + (small - big) * ease(f);
         clipped = f > 0.97;
         pose.lift = 0.0;
@@ -109,7 +111,7 @@ pub fn scene(canvas: &mut Canvas<'_>, theme: &Theme, still: &crate::still::Still
             // the stage folds away behind it.
             let run = b - 0.7;
             dir = 1.0;
-            pose.crouch = 0.0;
+            pose.crouch = 1.0 - ease(run / 0.08);
             pose.step = a * 26.0;
             x = cx + run * run * 900.0;
         }
@@ -153,8 +155,11 @@ pub fn scene(canvas: &mut Canvas<'_>, theme: &Theme, still: &crate::still::Still
         butterfly(canvas, bx, by, small, a, c.rose, c.iris, ink);
     }
     let fur = if c.base.luminance() < c.text.luminance() { c.gold } else { Rgba::rgb(255, 255, 255) };
+    // The sand hides the cat below its floor and past its sides, never
+    // above: so its head stays whole as it rises, and nothing pops when
+    // it leaves the clip or drops back into it.
     if clipped {
-        canvas.with_clip(sand, |canvas| cat(canvas, x, y, u, dir, since, fur, ink, pose));
+        canvas.with_clip(Rect::new(sand.x, 0.0, sand.w, sand.bottom()), |canvas| cat(canvas, x, y, u, dir, since, fur, ink, pose));
     } else {
         cat(canvas, x, y, u, dir, since, fur, ink, pose);
     }

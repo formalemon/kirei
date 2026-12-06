@@ -591,10 +591,12 @@ impl Daemon {
     ) {
         let presence = toast.presence(now);
         // Stamped down from up and to the left, as the workspace tag is;
-        // peeled off to the right when it goes, tipping as it lifts.
+        // peeled off to the right when it goes, tipping a little about its
+        // middle. It stays level as it goes, and the tip is small enough
+        // that no corner leaves the surface for the margins around it.
         let leaving = toast.is_leaving();
         let (dx, dy) = if leaving {
-            ((1.0 - presence) * TRAVEL * 3.0, (1.0 - presence) * -6.0)
+            ((1.0 - presence) * TRAVEL * 3.0, 0.0)
         } else {
             (-(1.0 - presence) * 16.0, -(1.0 - presence) * 16.0)
         };
@@ -605,8 +607,8 @@ impl Daemon {
             toast.height,
         );
 
-        let tip = if leaving { (1.0 - presence) * 7.0 } else { 0.0 };
-        let (tx, ty) = (card.right(), card.y);
+        let tip = if leaving { (1.0 - presence) * 3.0 } else { 0.0 };
+        let (tx, ty) = (card.x + card.w / 2.0, card.y + card.h / 2.0);
         canvas.with_tilt(tip, tx, ty, |canvas| self.paint_toast(canvas, toast, card, presence, leaving, buttons));
     }
 
@@ -953,8 +955,12 @@ impl App for Daemon {
             return Paint::when(self.center.draw(canvas, &look, now));
         }
         let mut buttons = Vec::new();
-        for toast in self.stack.toasts() {
-            self.draw_toast(canvas, toast, now, &mut buttons);
+        // A toast on its way out is lifted off the stack, so it goes over
+        // the ones moving up into its place rather than under them.
+        for leaving in [false, true] {
+            for toast in self.stack.toasts().iter().filter(|t| t.is_leaving() == leaving) {
+                self.draw_toast(canvas, toast, now, &mut buttons);
+            }
         }
         self.buttons = buttons;
         Paint::when(self.stack.is_animating(now))

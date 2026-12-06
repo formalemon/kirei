@@ -17,7 +17,7 @@ animations {
                 vec3 c = coords_geo + vec3(off, 0.0);
                 float shown = min(p * 3.0, 1.0);
                 if (coords_geo.x < 0.0 || coords_geo.x > 1.0 || coords_geo.y < 0.0 || coords_geo.y > 1.0) return vec4(0.0);
-                if (c.x > 1.0 || c.y > 1.0) return vec4(0.075, 0.055, 0.12, 1.0) * shown;
+                if (c.x > 1.0 || c.y > 1.0) return vec4(0.047, 0.035, 0.094, 1.0) * shown;
                 return texture2D(niri_tex, (niri_geo_to_tex * c).st) * shown;
             }
         "
@@ -34,7 +34,7 @@ animations {
                 vec3 c = coords_geo + vec3(off, 0.0);
                 float left = 1.0 - p;
                 if (coords_geo.x < 0.0 || coords_geo.x > 1.0 || coords_geo.y < 0.0 || coords_geo.y > 1.0) return vec4(0.0);
-                if (c.x > 1.0 || c.y > 1.0) return vec4(0.075, 0.055, 0.12, 1.0) * left;
+                if (c.x > 1.0 || c.y > 1.0) return vec4(0.047, 0.035, 0.094, 1.0) * left;
                 return texture2D(niri_tex, (niri_geo_to_tex * c).st) * left;
             }
         "

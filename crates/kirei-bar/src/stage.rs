@@ -19,10 +19,38 @@ fn out_cubic(x: f32) -> f32 {
     1.0 - (1.0 - clamp01(x)).powi(3)
 }
 
-fn out_back(x: f32) -> f32 {
-    let x = clamp01(x);
-    let c = 1.6;
-    1.0 + (c + 1.0) * (x - 1.0).powi(3) + c * (x - 1.0).powi(2)
+/// Where `a` and `b` overlap: a scene keeps to its own rect and to what
+/// of it shows, since a clip replaces the one before it.
+fn meet(a: Rect, b: Rect) -> Rect {
+    let (x, y) = (a.x.max(b.x), a.y.max(b.y));
+    Rect::new(x, y, (a.right().min(b.right()) - x).max(0.0), (a.bottom().min(b.bottom()) - y).max(0.0))
+}
+
+/// Points round a capsule `w` wide and `h` long, standing about
+/// (`cx`, `cy`) and turned `degrees`, grown by `grow` on every side.
+/// Drawn as a polygon, so a turned board costs no layer of its own.
+fn capsule(cx: f32, cy: f32, w: f32, h: f32, degrees: f32, grow: f32) -> Vec<(f32, f32)> {
+    let r = (w.min(h) / 2.0 + grow).max(0.0);
+    let reach = (h / 2.0 - w.min(h) / 2.0).max(0.0);
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let mut points = Vec::with_capacity(20);
+    for end in [-1.0f32, 1.0] {
+        for k in 0..=9 {
+            let a = PI * k as f32 / 9.0 + if end < 0.0 { PI } else { 0.0 };
+            let (x, y) = (a.cos() * r, end * reach + end.signum() * a.sin().abs() * r);
+            points.push((cx + x * cos - y * sin, cy + x * sin + y * cos));
+        }
+    }
+    points
+}
+
+/// `points` turned `degrees` about (`cx`, `cy`).
+fn turned<const N: usize>(points: [(f32, f32); N], degrees: f32, cx: f32, cy: f32) -> [(f32, f32); N] {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    points.map(|(x, y)| {
+        let (x, y) = (x - cx, y - cy);
+        (cx + x * cos - y * sin, cy + x * sin + y * cos)
+    })
 }
 
 /// A beach seen from above in `rect`: `t` the clock, `since` seconds
@@ -30,8 +58,8 @@ fn out_back(x: f32) -> f32 {
 /// sea rolling in from the left: in and out while `rolling` (music
 /// playing), only lapping otherwise.
 #[allow(clippy::too_many_arguments)]
-pub fn beach(canvas: &mut Canvas<'_>, rect: Rect, t: f32, since: f32, c: &kirei_core::Palette, sea: f32, rolling: bool, boards: Option<f32>) {
-    canvas.with_clip(rect, |canvas| shore(canvas, rect, t, since, c, sea, rolling, boards));
+pub fn beach(canvas: &mut Canvas<'_>, rect: Rect, view: Rect, t: f32, since: f32, c: &kirei_core::Palette, sea: f32, rolling: bool, boards: Option<f32>) {
+    canvas.with_clip(meet(rect, view), |canvas| shore(canvas, rect, t, since, c, sea, rolling, boards));
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -85,7 +113,7 @@ fn shore(canvas: &mut Canvas<'_>, rect: Rect, t: f32, since: f32, c: &kirei_core
     if let Some(from) = boards {
         let colors = [c.rose, c.foam, c.gold.mix(c.love, 0.4)];
         for (k, color) in colors.iter().enumerate() {
-            let p = out_back((since - 0.35 - k as f32 * 0.18) / 0.4);
+            let p = out_cubic((since - 0.35 - k as f32 * 0.18) / 0.22);
             if p <= 0.08 {
                 continue;
             }
@@ -93,14 +121,18 @@ fn shore(canvas: &mut Canvas<'_>, rect: Rect, t: f32, since: f32, c: &kirei_core
             let cy = rect.y + rect.h * 0.5 + if k % 2 == 0 { -2.0 } else { 2.0 };
             let (bw, bh) = (rect.h * 0.24, rect.h * 0.78 * p);
             let tilt = [-18.0, 12.0, -6.0][k];
-            canvas.with_tilt(tilt, cx, cy, |canvas| {
-                let board = Rect::new(cx - bw / 2.0, cy - bh / 2.0, bw, bh);
-                canvas.fill(board.translate(2.0, 2.0), bw / 2.0, kirei_core::look::cast());
-                canvas.fill(board.inset(-1.2), bw / 2.0 + 1.2, ink);
-                canvas.fill(board, bw / 2.0, *color);
-                // The stripe down its middle.
-                canvas.fill(Rect::new(cx - 0.6, board.y + 3.0, 1.2, (bh - 6.0).max(0.0)), 0.0, Rgba::rgb(255, 255, 255).alpha(0.8));
-            });
+            // The shadow falls down and to the right whatever way the
+            // board lies.
+            let shadow: Vec<_> = capsule(cx, cy, bw, bh, tilt, 1.2).iter().map(|(x, y)| (x + 2.0, y + 2.0)).collect();
+            canvas.polygon(&shadow, kirei_core::look::cast());
+            canvas.polygon(&capsule(cx, cy, bw, bh, tilt, 1.2), ink);
+            canvas.polygon(&capsule(cx, cy, bw, bh, tilt, 0.0), *color);
+            // The stripe down its middle.
+            let half = (bh / 2.0 - 3.0).max(0.0);
+            if half > 0.0 {
+                let stripe = [(cx - 0.6, cy - half), (cx + 0.6, cy - half), (cx + 0.6, cy + half), (cx - 0.6, cy + half)];
+                canvas.polygon(&turned(stripe, tilt, cx, cy), Rgba::rgb(255, 255, 255).alpha(0.8));
+            }
         }
     }
     let e = 1.5;
@@ -123,8 +155,8 @@ pub fn dry_from(sea: f32, rolling: bool) -> f32 {
 /// since keep-awake was turned off: a feather on a fishing rod dangles
 /// down, the cat looks, leaps at it, and runs off after it.
 #[allow(clippy::too_many_arguments)]
-pub fn play(canvas: &mut Canvas<'_>, rect: Rect, t: f32, since: f32, leaving: Option<f32>, fur: Rgba, wool: Rgba) {
-    canvas.with_clip(rect, |canvas| scene(canvas, rect, t, since, leaving, fur, wool));
+pub fn play(canvas: &mut Canvas<'_>, rect: Rect, view: Rect, t: f32, since: f32, leaving: Option<f32>, fur: Rgba, wool: Rgba) {
+    canvas.with_clip(meet(rect, view), |canvas| scene(canvas, rect, t, since, leaving, fur, wool));
 }
 
 /// How long the cat takes to run off after the feather.
@@ -190,7 +222,7 @@ fn scene(canvas: &mut Canvas<'_>, rect: Rect, t: f32, s: f32, leaving: Option<f3
     let mut feather = None;
     if let Some(l) = leaving {
         let fx0 = rect.x + rect.w * 0.86;
-        let drop = out_back(l / 0.5);
+        let drop = out_cubic(l / 0.22);
         let yank = clamp01((l - 1.3) / 0.4);
         let fx = fx0 + yank * rect.w * 0.4 + (l * 5.0).sin() * u * 0.6 * (1.0 - yank);
         let fy = rect.y + drop * rect.h * 0.25 - yank * rect.h * 0.3;
@@ -258,12 +290,12 @@ fn scene(canvas: &mut Canvas<'_>, rect: Rect, t: f32, s: f32, leaving: Option<f3
         // The line down from out of sight, and the feather on it.
         canvas.fill(Rect::new(fx - 0.2, rect.y, 0.6, (fy - rect.y).max(0.0)), 0.0, ink.alpha(0.7));
         let sway = (t * 6.0).sin() * 0.4;
-        canvas.with_tilt(sway * 25.0, fx, fy, |canvas| {
-            let shape = [(fx, fy), (fx + 1.5 * u, fy + 2.0 * u), (fx + 0.6 * u, fy + 5.0 * u), (fx - 1.0 * u, fy + 2.4 * u)];
-            canvas.polygon(&shape.map(|(a, b)| (a + 0.6, b + 0.6)), ink);
-            canvas.polygon(&shape, Rgba::rgb(160, 220, 255));
-            canvas.fill(Rect::new(fx - 0.15, fy, 0.3, 3.2 * u), 0.0, ink.alpha(0.6));
-        });
+        let d = sway * 25.0;
+        let shape = turned([(fx, fy), (fx + 1.5 * u, fy + 2.0 * u), (fx + 0.6 * u, fy + 5.0 * u), (fx - 1.0 * u, fy + 2.4 * u)], d, fx, fy);
+        canvas.polygon(&shape.map(|(a, b)| (a + 0.6, b + 0.6)), ink);
+        canvas.polygon(&shape, Rgba::rgb(160, 220, 255));
+        let quill = [(fx - 0.15, fy), (fx + 0.15, fy), (fx + 0.15, fy + 3.2 * u), (fx - 0.15, fy + 3.2 * u)];
+        canvas.polygon(&turned(quill, d, fx, fy), ink.alpha(0.6));
     }
     if settled && leaving.is_none() {
         let h = (t % 3.5) / 1.2;
@@ -305,10 +337,10 @@ mod tests {
                 canvas.fill(Rect::new(0.0, 0.0, 300.0, 36.0), 0.0, c.surface);
                 let scene = Rect::new(4.0, 4.0, 292.0, 28.0);
                 let dry = scene.x + scene.w * dry_from(0.2, true);
-                beach(canvas, scene, s, s, &c, 0.2, true, Some(dry));
+                beach(canvas, scene, scene, s, s, &c, 0.2, true, Some(dry));
                 let sand = Rect::new(dry + 28.0 * 1.3, scene.y, scene.right() - dry - 28.0 * 1.3, scene.h);
                 let leaving = (n == 6).then_some(0.9);
-                play(canvas, sand, s + 6.0 * (n >= 4) as u8 as f32, s, leaving, c.gold, c.rose);
+                play(canvas, sand, sand, s + 6.0 * (n >= 4) as u8 as f32, s, leaving, c.gold, c.rose);
             });
             if let Some(dir) = &dir {
                 image.save_png(dir.join(format!("stage-{n}.png"))).unwrap();

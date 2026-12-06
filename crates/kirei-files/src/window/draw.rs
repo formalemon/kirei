@@ -444,6 +444,8 @@ impl Files {
             self.ticket_moving = self.draw_banner(canvas, Rect::new(area.x, area.y, area.w, BANNER), now);
             Rect::new(area.x, area.y + BANNER, area.w, area.h - BANNER)
         } else {
+            // No ticket shown: nothing of it left to wait for.
+            self.ticket_moving = false;
             area
         };
 

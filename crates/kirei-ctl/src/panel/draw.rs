@@ -23,11 +23,10 @@ use super::{
     DOTS_HEIGHT, Dial, EDGE, Hit, Item, NOTICE_HEIGHT, PAD, Page, Panel, ROW_HEIGHT, SIDE_BY_SIDE,
     HEADER, Section, TILE_HEIGHT, Timer, bluetooth_summary, duration, wifi_summary,
 };
-use crate::{
-    cli::{Edge, PanelMode},
-    system::Hardware,
-};
+use crate::system::Hardware;
 
+/// How far up and to the left the card starts as it opens, in pixels.
+const STAMP: f32 = 16.0;
 /// Size of the on/off switch.
 const SWITCH: (f32, f32) = (34.0, 20.0);
 /// Width kept for a chevron at the end of a row.
@@ -116,6 +115,21 @@ pub(super) fn tiles(hardware: &Hardware, switches: Switches) -> Vec<Vec<Tile>> {
 }
 
 
+/// The corners of `rect` turned `degrees` about `centre`.
+fn tilted(rect: Rect, degrees: f32, (cx, cy): (f32, f32)) -> [(f32, f32); 4] {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let turn = |(x, y): (f32, f32)| {
+        let (dx, dy) = (x - cx, y - cy);
+        (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos)
+    };
+    [
+        turn((rect.x, rect.y)),
+        turn((rect.right(), rect.y)),
+        turn((rect.right(), rect.bottom())),
+        turn((rect.x, rect.bottom())),
+    ]
+}
+
 /// `balanced` → `Balanced`.
 fn capitalised(word: &str) -> String {
     let mut chars = word.chars();
@@ -153,6 +167,12 @@ enum Trailing<'a> {
 impl Panel {
     pub(super) fn paint(&mut self, canvas: &mut Canvas<'_>, now: Instant) -> Paint {
         let presence = self.presence.get(now);
+        let warm = if self.night == Some(true) { 1.0 } else { 0.0 };
+        let toggle = self.ctx.motion.apply(kirei_core::Transition::TOGGLE);
+        match &mut self.warmth {
+            Some(warmth) => warmth.set(warm, toggle, now),
+            None => self.warmth = Some(kirei_core::Tween::new(warm)),
+        }
         let base = self.ctx.config.appearance.font_size;
         let look = Look {
             colors: self.ctx.theme.colors.clone(),
@@ -163,6 +183,11 @@ impl Panel {
             icon_width: if canvas.glyphs() { 28.0 } else { 38.0 },
         };
 
+        // Opening, the card lands whole, at the size of what it holds as
+        // that arrives; once open, it grows and shrinks with it.
+        if presence < 1.0 && !self.presence.is_closing() {
+            self.height.jump(self.height.target());
+        }
         let rest = self.card_rect(canvas.bounds(), self.height.get(now));
         let (card, presence) = if self.perch.island.is_some() {
             // It grows out of the bar's status island; what it holds shows
@@ -170,15 +195,23 @@ impl Panel {
             let card = self.perch.card(canvas, rest, presence, &look.colors);
             (card, self.perch.shown(presence))
         } else {
-            // The card eases in from the edge it hangs off.
-            let from = match self.mode {
-                PanelMode::Dropdown(Edge::Bottom) => 1.0,
-                _ => -1.0,
-            };
-            let card = rest.translate(0.0, from * (1.0 - presence) * space::MD);
-            canvas.set_opacity(presence);
-            canvas.card(card, look.colors.surface, look.colors.highlight_med);
-            (card, presence)
+            // kirei's stamp: the card lands on its shadow from up and to
+            // the left, whole from the first frame; a card faded up would
+            // show its own shadow through it. Leaving, it fades as it lifts.
+            let up = (1.0 - presence) * STAMP;
+            let card = rest.translate(-up, -up);
+            if self.presence.is_closing() {
+                canvas.set_opacity(presence);
+                canvas.card(card, look.colors.surface, look.colors.highlight_med);
+            } else if presence > 0.0 {
+                canvas.lift(rest, radius::CARD, 1.0);
+                canvas.fill(card, radius::CARD, look.colors.surface);
+                canvas.ink(card, radius::CARD);
+            }
+            // What it holds comes with it, whole too: faded, each tile
+            // would show its shadow through it.
+            let shown = if self.presence.is_closing() { presence } else { 1.0 };
+            (card, shown)
         };
         self.card = card;
         self.hits.clear();
@@ -230,6 +263,8 @@ impl Panel {
                 ]
                 .into_iter()
                 .any(|tween| tween.is_animating(now))
+                || self.warmth.is_some_and(|warmth| warmth.is_animating(now))
+                || self.levels.iter().any(|(_, level)| level.is_animating(now))
                 || self
                     .prompt
                     .as_ref()
@@ -259,12 +294,16 @@ impl Panel {
             let word = Text::new("kirei", look.small, colors.base).bold();
             let w = canvas.measure(&word).w + 2.0 * space::SM;
             let tag = Rect::new(inner.x, y + 2.0, w, HEADER - 10.0);
-            canvas.with_tilt(-3.0, tag.x + tag.w / 2.0, tag.y + tag.h / 2.0, |canvas| {
-                canvas.fill(tag.translate(3.0, 3.0), 0.0, ink);
-                canvas.fill(tag, 0.0, look.accent);
-                canvas.ink(tag, 0.0);
-                canvas.text_in(&word, tag, Align::Center);
-            });
+            // Turned as shapes, not as a layer: a layer is the size of the
+            // surface, the whole screen when the card grows from the bar,
+            // and turning it each frame costs more than all the rest. The
+            // word stays level; at three degrees it reads as printed on.
+            let centre = tag.center();
+            let turned = |rect: Rect| tilted(rect, -3.0, centre);
+            canvas.polygon(&turned(tag.translate(3.0, 3.0)), ink);
+            canvas.polygon(&turned(tag), ink);
+            canvas.polygon(&turned(tag.inset(kirei_core::style::depth::INK)), look.accent);
+            canvas.text_in(&word, tag, Align::Center);
             let lower = self.ctx.theme.name.to_lowercase();
             let name = Text::new(&lower, look.small, colors.subtle).medium();
             // The theme's name, and a two-way arrow: one click turns to the
@@ -374,7 +413,7 @@ impl Panel {
                 break;
             }
             match *item {
-                Item::Slider(dial) => self.paint_slider(canvas, row, index, dial, look),
+                Item::Slider(dial) => self.paint_slider(canvas, row, index, dial, look, now),
                 Item::Open(page) => self.paint_entry(canvas, row, index, page, look, now),
                 _ => {}
             }
@@ -392,16 +431,22 @@ impl Panel {
         index: usize,
         dial: Dial,
         look: &Look,
+        now: Instant,
     ) {
         let Some((percent, muted)) = self.dial(dial) else {
             return;
         };
+        let shown = self.level(dial, percent, now);
         let colors = &look.colors;
         let content = row.inset_xy(space::SM, 0.0);
-        let warm = dial == Dial::Brightness && self.night == Some(true);
+        // How far night light has come in: the sun gives way to the moon,
+        // and the level warms to ember, together.
+        let warmth = if dial == Dial::Brightness {
+            self.warmth.as_ref().map_or(0.0, |tween| tween.get(now))
+        } else {
+            0.0
+        };
         let glyph = match dial {
-            // Night light on: the sun turns to the moon.
-            Dial::Brightness if warm => icon::SLEEP,
             Dial::Brightness => icon::BRIGHTNESS,
             Dial::Mic if muted => icon::MICROPHONE_OFF,
             Dial::Mic => icon::MICROPHONE,
@@ -417,7 +462,12 @@ impl Panel {
             time: None,
             amount: (dial == Dial::Brightness).then(|| f32::from(percent.min(100)) / 100.0),
         };
-        canvas.icon_live(glyph, size, if warm { look.accent } else { colors.subtle }, button, Align::Start, live);
+        if warmth < 1.0 {
+            canvas.icon_live(glyph, size, colors.subtle.alpha(1.0 - warmth), button, Align::Start, live);
+        }
+        if warmth > 0.0 {
+            canvas.icon(icon::SLEEP, size, look.accent.alpha(warmth), button, Align::Start);
+        }
 
         // Every slider keeps the chevron's room, so the tracks line up.
         let mut right = content.right() - CHEVRON - space::XS;
@@ -450,16 +500,14 @@ impl Panel {
         const KNOB: f32 = 0.0;
         const BAR: f32 = 22.0;
         let track = Rect::new(left, content.y + (content.h - BAR) / 2.0, right - left, BAR);
-        let knob = track.x + track.w * f32::from(percent.min(100)) / 100.0;
+        let knob = track.x + track.w * shown.clamp(0.0, 100.0) / 100.0;
         canvas.fill(track.translate(3.0, 3.0), 0.0, kirei_core::look::cast());
         canvas.fill(track, 0.0, colors.base);
         let fill = if muted {
             colors.muted
-        } else if warm {
-            // Warmed: the level glows ember, not daylight.
-            colors.love.mix(colors.gold, 0.45)
         } else if dial == Dial::Brightness {
-            colors.gold
+            // Warmed: the level glows ember, not daylight.
+            colors.gold.mix(colors.love.mix(colors.gold, 0.45), warmth)
         } else {
             look.accent
         };
@@ -506,6 +554,24 @@ impl Panel {
         } else {
             self.hits.push((row, Hit::Item(index)));
         }
+    }
+
+    /// Where `dial`'s level is drawn, its value `percent`: dragged, it
+    /// keeps with the pointer; clicked or set elsewhere, it glides there.
+    fn level(&mut self, dial: Dial, percent: u8, now: Instant) -> f32 {
+        let target = f32::from(percent.min(100));
+        let glide = self.ctx.motion.apply(kirei_core::Transition::HOVER);
+        let dragged = self.dragging.is_some_and(|(held, _)| held == dial);
+        let Some((_, level)) = self.levels.iter_mut().find(|(held, _)| *held == dial) else {
+            self.levels.push((dial, kirei_core::Tween::new(target)));
+            return target;
+        };
+        if dragged && !level.is_animating(now) && (level.target() - target).abs() <= 8.0 {
+            level.jump(target);
+        } else {
+            level.set(target, glide, now);
+        }
+        level.get(now)
     }
 
     /// A row of the first page that opens another: Wi-Fi, Bluetooth, Theme.
@@ -705,7 +771,7 @@ impl Panel {
                 Item::Network(i) => self.paint_network(canvas, row, i, selected, look),
                 Item::Device(i) => self.paint_device(canvas, row, i, selected, look),
                 Item::Theme(i) => self.paint_theme(canvas, row, i, look),
-                Item::Slider(dial) => self.paint_slider(canvas, row, index, dial, look),
+                Item::Slider(dial) => self.paint_slider(canvas, row, index, dial, look, now),
                 Item::Output(i) => self.paint_sound_device(canvas, row, false, i, selected, look),
                 Item::Input(i) => self.paint_sound_device(canvas, row, true, i, selected, look),
                 Item::Heading(section) => self.paint_heading(canvas, row, section, look, now),

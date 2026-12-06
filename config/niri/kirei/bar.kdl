@@ -5,8 +5,12 @@ spawn-at-startup "kirei-bar"
 layout {
     // The bar reserves its full 36px, but its islands stop 4px short of
     // that, so the gap under them reads as 4 + 16. Pull windows up to leave
-    // 8px under the islands. (0 gives the full gap back; -16 touches the bar.)
+    // 8px under the islands, and in to 8px from the other edges, half the
+    // gap between windows. (0 gives the full gap back; -16 touches.)
     struts {
         top -12
+        left -8
+        right -8
+        bottom -8
     }
 }

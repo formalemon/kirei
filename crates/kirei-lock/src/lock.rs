@@ -163,7 +163,7 @@ pub struct Lock {
     backdrop_shown: Tween<f32>,
     /// The backdrop fitted to each screen size in use.
     fitted: Vec<Picture>,
-    /// The ensō above the clock: painted in as the lock appears.
+    /// The ensō above the clock, whole and still.
     mark: Mark,
     /// The battery, read with the clock: said at the foot of the screen
     /// once it runs low, so a laptop left locked doesn't die unnoticed.
@@ -312,7 +312,6 @@ impl Lock {
             return false;
         }
         self.refresh_clock();
-        self.mark.show(&self.ctx.motion, now);
         true
     }
 
@@ -633,7 +632,6 @@ impl Screens for Lock {
             self.revealed = true;
             self.presence
                 .set(1.0, self.ctx.motion.apply(Transition::REVEAL), now);
-            self.mark.paint(&self.ctx.motion, now);
         }
         let presence = self.presence.get(now);
 
@@ -751,8 +749,7 @@ impl Screens for Lock {
             rolling
                 || self.presence.is_animating(now)
                 || self.field.is_animating(now)
-                || self.backdrop_shown.is_animating(now)
-                || self.mark.pace(now) == Pace::Frames,
+                || self.backdrop_shown.is_animating(now),
         )
     }
 }

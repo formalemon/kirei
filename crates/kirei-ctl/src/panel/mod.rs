@@ -472,6 +472,12 @@ pub struct Panel {
     mic_switch: Tween<f32>,
     before_sleep_switch: Tween<f32>,
     quiet_switch: Tween<f32>,
+    /// How warm the screen's row looks, `0..=1`, following night light:
+    /// `None` until first drawn, so opening doesn't play it.
+    warmth: Option<Tween<f32>>,
+    /// Where each slider's level is drawn, in percent: gliding to a click
+    /// or a level set elsewhere, with the pointer while it drags.
+    levels: Vec<(Dial, Tween<f32>)>,
     /// Keeping awake is on and its tile shows: the steam over its cup
     /// drifts, a frame at a time.
     steaming: bool,
@@ -549,6 +555,8 @@ impl Panel {
             mic_switch: Tween::new(0.0),
             before_sleep_switch: Tween::new(0.0),
             quiet_switch: Tween::new(0.0),
+            warmth: None,
+            levels: Vec::new(),
             steaming: false,
             presses: kirei_ui::press::Presses::new(true),
             quiet: false,
@@ -2150,6 +2158,13 @@ impl App for Panel {
             }) => {
                 self.dragging = None;
                 if self.tapping.take().is_some() {
+                    // A tap like any other click: stamped.
+                    if self.ctx.motion.is_enabled()
+                        && let Some((row, _)) =
+                            self.hits.iter().find(|(_, hit)| *hit == Hit::NightLight)
+                    {
+                        self.presses.press(*row, Instant::now());
+                    }
                     self.toggle_night();
                     Outcome::Changed
                 } else {

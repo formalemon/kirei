@@ -248,7 +248,18 @@ fn the_first_page_shows_readings_sliders_and_entries() {
         let (mut panel, _requests) = panel(&format!("main-{theme}"));
         kirei_core::theme::set_active(&panel.ctx.paths, theme).unwrap();
         panel.ctx.reload_theme();
-        let frame = render(&mut panel);
+        // The ink and the cast are the process's, and tests running beside
+        // this one load themes of their own: draw again until a frame is
+        // drawn wholly in this theme's.
+        let mut frame = render(&mut panel);
+        for _ in 0..50 {
+            kirei_core::look::set(&panel.ctx.theme.colors);
+            let before = (kirei_core::look::ink(), kirei_core::look::cast());
+            frame = render(&mut panel);
+            if (kirei_core::look::ink(), kirei_core::look::cast()) == before {
+                break;
+            }
+        }
 
         assert_eq!(
             panel.items(),

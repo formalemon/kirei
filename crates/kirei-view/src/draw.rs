@@ -4,12 +4,12 @@
 use std::{f32::consts::TAU, path::Path, time::Instant};
 
 use kirei_core::{
-    Rgba, Transition,
-    style::{icon, opacity, radius, space, stroke, type_scale},
+    Easing, Rgba, Transition, Tween,
+    style::{icon, opacity, space, stroke, type_scale},
 };
 use kirei_media::clock;
 use kirei_ui::{
-    Align, Canvas, Paint, Rect, Text,
+    Align, Canvas, Image, Offscreen, Paint, Rect, Text,
     widget::{
         Form, Part, controls, toast,
         wave::{self, Wave},
@@ -21,6 +21,69 @@ use crate::{
     video,
     viewer::{HEADER, Hit, PANE, PANE_FROM, RESIZE, STATUS, STRIP, TILE, TILE_GAP, Viewer},
 };
+
+/// How far the one shown stands up off the strip, and one under the
+/// pointer, in pixels.
+pub(crate) const RAISED: f32 = 5.0;
+const HOVER_LIFT: f32 = 4.0;
+/// Room round a print drawn askew on its own: its turn and its shadow.
+const SHEET_PAD: f32 = 10.0;
+/// Leaving: quick and plain.
+/// How far up and to the left a print arriving starts, in pixels.
+const DROP: f32 = 12.0;
+const LEAVE: Transition = Transition::new(150, Easing::OutCubic);
+
+/// What an askew print on the strip was drawn with: drawn again when any
+/// of it changes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct TileKey {
+    ready: bool,
+    video: bool,
+    skew: u32,
+    scale: u32,
+    look: TileLook,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct TileLook {
+    shadow: Rgba,
+    low: Rgba,
+    muted: Rgba,
+    accent: Rgba,
+}
+
+/// One print on the strip at `tile`, its shadow `drop` down and right.
+fn print_tile(
+    canvas: &mut Canvas<'_>,
+    tile: Rect,
+    drop: f32,
+    thumb: Option<&Image>,
+    video: bool,
+    look: TileLook,
+) {
+    canvas.fill(tile.translate(drop, drop), 0.0, look.shadow);
+    match thumb {
+        Some(image) => canvas.image(image, tile, 0.0),
+        None => {
+            canvas.fill(tile, 0.0, look.low);
+            let figure = if video { icon::PLAY } else { icon::FILE };
+            canvas.icon(figure, 18.0, look.muted, tile, Align::Center);
+        }
+    }
+    if video {
+        // A little play mark in the corner.
+        let badge = Rect::new(tile.right() - 19.0, tile.bottom() - 19.0, 15.0, 15.0);
+        kirei_ui::sticker::chip(canvas, badge, look.accent);
+        canvas.icon(
+            icon::PLAY,
+            9.0,
+            kirei_ui::sticker::on_chip(),
+            badge.translate(0.5, 0.0),
+            Align::Center,
+        );
+    }
+    canvas.ink(tile, 0.0);
+}
 
 /// The wave rolls on slowly: crests a second.
 const ROLL: f32 = 0.5;
@@ -150,9 +213,10 @@ impl Viewer {
         }
         let offset = self.slide.offset(stage.w, now);
         let (arrive, faded) = self.slide.arrival(now);
-        // Arriving, a print drops onto the mat: its shadow wide at first,
-        // closing in as it lands.
-        self.print_drop = (1.0 - faded).clamp(0.0, 1.0) * 14.0;
+        // Arriving, a print is stamped onto the mat: it lands on its
+        // shadow from up and to the left, the shadow lying still.
+        let landed = ((faded - 0.35) / 0.65).clamp(0.0, 1.0);
+        self.print_drop = (1.0 - landed) * DROP;
         let shift = -offset * stage.w + arrive;
         let mut animating = self.slide.is_animating(now);
 
@@ -162,9 +226,9 @@ impl Viewer {
             .and_then(|path| self.read.get(path).cloned());
         match (self.item().cloned(), read) {
             (Some(item), _) => {
-                canvas.with_opacity((faded * 2.5).min(1.0), |canvas| {
-                    self.draw_item(canvas, &item, shift, now);
-                });
+                // Opaque throughout: a print faded up shows its own shadow
+                // through it.
+                self.draw_item(canvas, &item, shift, now);
             }
             (None, Some(Err(err))) => {
                 let said = format!("Can't show it: {err}");
@@ -215,7 +279,7 @@ impl Viewer {
     fn draw_item(&mut self, canvas: &mut Canvas<'_>, item: &Item, shift: f32, now: Instant) {
         match item {
             Item::Picture { photo, .. } => {
-                let placed = self.placement(photo).translate(shift, 0.0);
+                let placed = self.lifted(self.placement(photo).translate(shift, 0.0));
                 let level = photo.level_for(placed.w * self.scale);
                 self.print_under(canvas, placed);
                 canvas.pixels(&level.rgba, level.width, level.height, placed);
@@ -225,7 +289,7 @@ impl Viewer {
                 let Some(own) = &media.video else { return };
                 let room = self.room();
                 let rect =
-                    fitted(room, (own.width, own.height), self.scale, true).translate(shift, 0.0);
+                    self.lifted(fitted(room, (own.width, own.height), self.scale, true).translate(shift, 0.0));
                 self.print_under(canvas, rect);
                 let frame = self
                     .video
@@ -266,11 +330,21 @@ impl Viewer {
         let Some(still) = item.still() else { return };
         let Some(size) = item.size() else { return };
         let room = if self.fullscreen { stage } else { self.room() };
-        let rect = fitted(room, size, self.scale, item.is_video()).translate(shift, 0.0);
+        let rect = self.lifted(fitted(room, size, self.scale, item.is_video()).translate(shift, 0.0));
         let level = still.level_for(rect.w * self.scale);
         self.print_under(canvas, rect);
         canvas.pixels(&level.rgba, level.width, level.height, rect);
         self.print_over(canvas, rect);
+    }
+
+    /// Where a print is drawn while it lands: up and to the left of its
+    /// place, by as much as it has still to fall.
+    fn lifted(&self, rect: Rect) -> Rect {
+        if self.fullscreen {
+            rect
+        } else {
+            rect.translate(-self.print_drop, -self.print_drop)
+        }
     }
 
     /// Under a picture in the window: its hard shadow, as a print on the mat.
@@ -314,17 +388,17 @@ impl Viewer {
             let transition = if wanted {
                 Transition::REVEAL
             } else {
-                Transition::DISMISS
+                LEAVE
             };
             self.controls.set(target, self.transition(transition), now);
         }
         let waving = if playing { 1.0 } else { 0.0 };
         if self.waving.target() != waving {
             self.waving
-                .set(waving, self.transition(Transition::SCENE), now);
+                .set(waving, self.transition(Transition::TOGGLE), now);
         }
         let shown = self.controls.get(now);
-        let animating = self.controls.is_animating(now) || self.waving.is_animating(now);
+        let mut animating = self.controls.is_animating(now) || self.waving.is_animating(now);
 
         // Not started (or played out): one big button, the lightest thing
         // on the stage.
@@ -335,13 +409,14 @@ impl Viewer {
                 START,
                 START,
             );
-            let glow = if self.hover == Some(Hit::Start) {
-                1.0
-            } else {
-                0.0
-            };
-            // A big sticker on the accent: lifted under the pointer.
-            let lift = 3.0 * glow;
+            // A big sticker on the accent: lifted under the pointer, its
+            // shadow growing.
+            let hovered = self.hover == Some(Hit::Start);
+            let transition = self.transition(if hovered { Transition::HOVER } else { LEAVE });
+            self.start_lift
+                .set(if hovered { HOVER_LIFT } else { 0.0 }, transition, now);
+            let lift = self.start_lift.get(now);
+            animating |= self.start_lift.is_animating(now);
             let button = button.translate(-lift, -lift);
             canvas.fill(button.translate(5.0 + lift, 5.0 + lift), 0.0, kirei_core::look::ink());
             canvas.fill(button, 0.0, accent);
@@ -467,65 +542,128 @@ impl Viewer {
         // It follows the fingers while they swipe.
         let at = self.strip_at.get(now) + self.slide.offset(self.stage.w, now);
         let middle = area.x + area.w / 2.0;
-        let y = area.y + (area.h - TILE) / 2.0;
+        let y = (area.y + (area.h - TILE) / 2.0).round();
         let reach = (area.w / 2.0 / pitch).ceil() + 1.0;
         let first = (at - reach).floor().max(0.0) as usize;
         let last = ((at + reach).ceil().max(0.0) as usize + 1).min(self.album.len());
+        let low = colors.highlight_low;
+        let muted = colors.muted;
+        let cast = kirei_core::look::cast();
+        let scale = canvas.scale();
+        let animating = self.lift_prints(now);
         let mut hits = Vec::new();
         // No clip: the window's edge and the pane (drawn after) bound the
         // strip, and a clip is a mask the size of the window each frame.
-        {
-            for index in first..last {
-                let x = middle + (index as f32 - at) * pitch - TILE / 2.0;
-                let current = index == self.album.at;
-                let hovered = self.hover == Some(Hit::Thumb(index));
-                // A contact sheet: each print a little askew, the current
-                // one straight and raised on the accent's shadow.
-                let lift = if current { 5.0 } else if hovered { 3.0 } else { 0.0 };
-                let tile = Rect::new(x.round() - lift, y - lift, TILE, TILE);
-                let skew = if current || hovered {
-                    0.0
-                } else {
-                    ((index as f32 * 2.399).sin()) * 5.0
-                };
+        for index in first..last {
+            let x = middle + (index as f32 - at) * pitch - TILE / 2.0;
+            let current = index == self.album.at;
+            // A contact sheet: each print a little askew, the current one
+            // straight and raised on the accent's shadow, one under the
+            // pointer straightened and lifted. It lifts off its shadow,
+            // which stays where it lay.
+            let lift = self
+                .lifts
+                .iter()
+                .find(|(at, _)| *at == index)
+                .map_or(0.0, |(_, lift)| lift.get(now));
+            let rest = (index as f32 * 2.399).sin() * 5.0;
+            let skew = rest * (1.0 - (lift / HOVER_LIFT).min(1.0));
+            let tile = Rect::new(x.round() - lift, y - lift, TILE, TILE);
+            // Fading towards the strip's ends.
+            let room = (tile.x - area.x).min(area.right() - tile.right());
+            let alpha = 0.2 + 0.8 * (room / (pitch * 1.5)).clamp(0.0, 1.0);
+            let path = &self.album.items[index];
+            let video = crate::album::is_video(path);
+            let thumb = self.thumbs.get(path).and_then(Option::as_ref);
+            let shadow = if current { accent } else { cast };
+            let look = TileLook { shadow, low, muted, accent };
+            if skew.abs() < 0.01 {
+                canvas.with_opacity(alpha, |canvas| {
+                    print_tile(canvas, tile, 3.0 + lift, thumb, video, look);
+                });
+            } else if lift > 0.0 {
+                // On its way up or down: turned as it goes, for a moment.
                 let (tx, ty) = tile.center();
-                // Fading towards the strip's ends.
-                let room = (tile.x - area.x).min(area.right() - tile.right());
-                let alpha = 0.2 + 0.8 * (room / (pitch * 1.5)).clamp(0.0, 1.0);
-                let path = &self.album.items[index];
-                let video = crate::album::is_video(path);
-                canvas.with_opacity(alpha, |canvas| canvas.with_tilt(skew, tx, ty, |canvas| {
-                    let drop = 3.0 + lift;
-                    let shadow = if current { accent } else { kirei_core::look::cast() };
-                    canvas.fill(tile.translate(drop, drop), 0.0, shadow);
-                    match self.thumbs.get(path) {
-                        Some(Some(image)) => canvas.image(image, tile, radius::CONTROL),
-                        _ => {
-                            canvas.fill(tile, radius::CONTROL, colors.highlight_low);
-                            let figure = if video { icon::PLAY } else { icon::FILE };
-                            canvas.icon(figure, 18.0, colors.muted, tile, Align::Center);
-                        }
+                canvas.with_opacity(alpha, |canvas| {
+                    canvas.with_tilt(skew, tx, ty, |canvas| {
+                        print_tile(canvas, tile, 3.0 + lift, thumb, video, look);
+                    });
+                });
+            } else {
+                // At rest askew: turned once, then laid down as it is.
+                let key = TileKey {
+                    ready: thumb.is_some(),
+                    video,
+                    skew: skew.to_bits(),
+                    scale: scale.to_bits(),
+                    look,
+                };
+                let side = TILE + 2.0 * SHEET_PAD;
+                let fresh = !matches!(self.sheet.get(path), Some((held, _)) if *held == key);
+                if fresh {
+                    let at = Rect::new(SHEET_PAD, SHEET_PAD, TILE, TILE);
+                    let (cx, cy) = at.center();
+                    let drawn = Offscreen::render(
+                        &mut self.sheet_text,
+                        (side as u32, side as u32),
+                        scale.ceil().max(1.0) as u32,
+                        |canvas| {
+                            canvas.with_tilt(skew, cx, cy, |canvas| {
+                                print_tile(canvas, at, 3.0, thumb, video, look);
+                            });
+                        },
+                    );
+                    if self.sheet.len() > 400 {
+                        self.sheet.clear();
                     }
-                    if video {
-                        // A little play mark in the corner.
-                        let badge =
-                            Rect::new(tile.right() - 19.0, tile.bottom() - 19.0, 15.0, 15.0);
-                        kirei_ui::sticker::chip(canvas, badge, accent);
-                        canvas.icon(
-                            icon::PLAY,
-                            9.0,
-                            kirei_ui::sticker::on_chip(),
-                            badge.translate(0.5, 0.0),
-                            Align::Center,
-                        );
-                    }
-                    canvas.ink(tile, 0.0);
-                }));
-                hits.push((tile.inset(-TILE_GAP / 2.0), Hit::Thumb(index)));
+                    self.sheet.insert(path.clone(), (key, drawn));
+                }
+                if let Some((_, drawn)) = self.sheet.get(path) {
+                    let dest = Rect::new(tile.x - SHEET_PAD, tile.y - SHEET_PAD, side, side);
+                    canvas.with_opacity(alpha, |canvas| {
+                        canvas.pixels(&drawn.rgba, drawn.width, drawn.height, dest);
+                    });
+                }
             }
+            hits.push((Rect::new(x.round(), y, TILE, TILE).inset(-TILE_GAP / 2.0), Hit::Thumb(index)));
         }
         self.hits.extend(hits);
-        self.strip_at.is_animating(now)
+        self.strip_at.is_animating(now) || animating
+    }
+
+    /// Glide each print on the strip towards its lift: the one shown
+    /// raised, the one under the pointer lifted, the rest flat. Returns
+    /// whether any is still moving.
+    fn lift_prints(&mut self, now: Instant) -> bool {
+        let shown = self.album.at;
+        let hovered = match self.hover {
+            Some(Hit::Thumb(index)) => Some(index),
+            _ => None,
+        };
+        let wanted = |index: usize| {
+            if index == shown {
+                RAISED
+            } else if Some(index) == hovered {
+                HOVER_LIFT
+            } else {
+                0.0
+            }
+        };
+        for index in [Some(shown), hovered].into_iter().flatten() {
+            if !self.lifts.iter().any(|(at, _)| *at == index) {
+                self.lifts.push((index, Tween::new(0.0)));
+            }
+        }
+        let rise = self.transition(Transition::HOVER);
+        let fall = self.transition(LEAVE);
+        for (index, lift) in &mut self.lifts {
+            let target = wanted(*index);
+            let transition = if target > lift.target() { rise } else { fall };
+            lift.set(target, transition, now);
+        }
+        self.lifts
+            .retain(|(index, lift)| wanted(*index) > 0.0 || lift.is_animating(now));
+        self.lifts.iter().any(|(_, lift)| lift.is_animating(now))
     }
 
     // ---- The title row, the status line, the details -----------------------

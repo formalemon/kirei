@@ -48,7 +48,14 @@ pub struct Osd {
     fill: Tween<f32>,
     /// When to fold away, while showing.
     hide_at: Option<Instant>,
+    /// The last knock, and how hard: degrees the island tips, which way
+    /// the level went.
+    knocked: Option<(Instant, f32)>,
 }
+
+/// How far a level arriving tips the island, and a change while it shows.
+const KNOCK: f32 = 4.0;
+const NUDGE: f32 = 2.0;
 
 impl Osd {
     pub fn new() -> Self {
@@ -59,12 +66,21 @@ impl Osd {
             shown: Tween::new(0.0),
             fill: Tween::new(0.0),
             hide_at: None,
+            knocked: None,
         }
     }
 
     /// Show `gauge` at `level` percent (`muted`: heard as nothing).
     pub fn show(&mut self, gauge: Gauge, level: u8, muted: bool, now: Instant, motion: &Motion) {
         let fill = f32::from(level.min(100)) / 100.0;
+        // Tipped toward where it went: up is clockwise, down the other way.
+        if motion.is_enabled() {
+            let arriving = self.shown.target() == 0.0 || self.gauge != gauge;
+            let way = if level < self.level && !arriving { -1.0 } else { 1.0 };
+            if arriving || level != self.level || muted != self.muted {
+                self.knocked = Some((now, way * if arriving { KNOCK } else { NUDGE }));
+            }
+        }
         // A new gauge, or one coming up from folded away, starts where it
         // is; a level changing while shown glides there.
         if self.gauge != gauge || self.shown.target() == 0.0 {
@@ -85,7 +101,8 @@ impl Osd {
     pub fn tick(&mut self, now: Instant, motion: &Motion) -> bool {
         if self.hide_at.is_some_and(|at| now >= at) {
             self.hide_at = None;
-            self.shown.set(0.0, motion.apply(Transition::DISMISS), now);
+            // Leaving takes 150 ms.
+            self.shown.set(0.0, motion.apply(Transition::new(150, kirei_core::Easing::InCubic)), now);
             return true;
         }
         false
@@ -102,7 +119,17 @@ impl Osd {
     }
 
     pub fn is_animating(&self, now: Instant) -> bool {
-        self.shown.is_animating(now) || self.fill.is_animating(now)
+        self.shown.is_animating(now) || self.fill.is_animating(now) || self.knock(now) != 0.0
+    }
+
+    /// The island's tip now, in degrees: up fast in 60 ms, then settling
+    /// back in 160 ms, without going past level.
+    pub fn knock(&self, now: Instant) -> f32 {
+        let Some((at, degrees)) = self.knocked else { return 0.0 };
+        let t = now.saturating_duration_since(at).as_secs_f32();
+        let rise = kirei_core::Easing::OutCubic.apply((t / 0.06).min(1.0));
+        let fall = kirei_core::Easing::InOutCubic.apply(((t - 0.06) / 0.16).clamp(0.0, 1.0));
+        if t >= 0.22 { 0.0 } else { degrees * rise * (1.0 - fall) }
     }
 
     fn figure(&self) -> Figure {

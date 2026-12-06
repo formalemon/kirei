@@ -19,6 +19,8 @@ use crate::{config::View, kind::Kind};
 pub(super) const ZOOMS: [f32; 4] = [88.0, 120.0, 168.0, 232.0];
 /// The default size.
 pub(super) const ZOOM: usize = 1;
+/// How long a tile takes to lift or settle, in seconds.
+const LIFT: f32 = 0.14;
 
 /// Thumbnails in memory: each with the size it was made at, or `None` if
 /// there's none to be had.
@@ -140,6 +142,9 @@ impl Files {
         let mut hits = Vec::new();
         let renaming = self.renaming.as_ref().map(|renaming| renaming.path.clone());
         let mut rename_at = None;
+        let moving = self.ctx.motion.is_enabled();
+        let mut lifting = false;
+        let mut seen = Vec::new();
 
         canvas.with_clip(list, |canvas| {
             for index in first..last {
@@ -154,7 +159,22 @@ impl Files {
                 // cursor's) or chosen lifts, on the accent's shadow (a chosen
                 // one's on iris).
                 let here = cursor == Some(index) && !self.behind;
-                let lift = if here || selected { 4.0 } else { 0.0 };
+                // A tile first seen just lies as it is; a change glides.
+                let up = here || selected;
+                let settled = now.checked_sub(std::time::Duration::from_secs(1)).unwrap_or(now);
+                let (was, since) = *self.lifts.entry(path.clone()).or_insert((up, settled));
+                let since = if was == up {
+                    since
+                } else {
+                    let at = if moving { now } else { settled };
+                    self.lifts.insert(path.clone(), (up, at));
+                    at
+                };
+                let t = (now.saturating_duration_since(since).as_secs_f32() / LIFT).min(1.0);
+                lifting |= t < 1.0;
+                let eased = kirei_core::Easing::OutCubic.apply(t);
+                let lift = 4.0 * if up { eased } else { 1.0 - eased };
+                seen.push(path.clone());
                 let card = tile.inset(4.0).translate(-lift, -lift);
                 let shadow = if selected {
                     colors.iris
@@ -163,8 +183,9 @@ impl Files {
                 } else {
                     kirei_core::look::cast()
                 };
+                // The shadow stays on the table as the card rises off it.
                 if lift > 0.0 {
-                    canvas.fill(card.translate(4.0 + lift, 4.0 + lift), 0.0, shadow);
+                    canvas.fill(card.translate(2.0 * lift, 2.0 * lift), 0.0, shadow);
                 }
                 canvas.fill(card, 0.0, if selected { colors.iris.mix(colors.surface, 0.8) } else { colors.surface });
                 canvas.ink(card, 0.0);
@@ -262,6 +283,11 @@ impl Files {
                 Hit::ScrollBar,
             ));
         }
-        self.scroll.is_animating(now)
+        // Only the tiles in view are remembered.
+        if self.lifts.len() > seen.len() {
+            let seen: std::collections::HashSet<_> = seen.into_iter().collect();
+            self.lifts.retain(|path, _| seen.contains(path));
+        }
+        self.scroll.is_animating(now) || lifting
     }
 }

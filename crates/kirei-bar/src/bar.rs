@@ -178,11 +178,8 @@ pub struct Bar {
     battery: Option<Battery>,
     /// How the machine is online, if it has the hardware to be.
     link: Option<Link>,
-    /// The output's volume, if there is an output: what scrolling on the
-    /// status island steps from.
+    /// The output's volume, if there is an output.
     sound: Option<Level>,
-    /// Scrolling on the status island, on its way to a volume step.
-    scroll: sound::Scroll,
     /// When the clock next needs redrawing.
     clock_due: Instant,
     /// When to look at the network and battery again.
@@ -332,7 +329,6 @@ impl Bar {
             battery: None,
             link: None,
             sound: None,
-            scroll: sound::Scroll::default(),
             clock_due: Instant::now(),
             poll_due: Instant::now(),
             status_glow: Tween::new(0.0),
@@ -975,15 +971,25 @@ impl Bar {
         let w = canvas.measure(&word).w.ceil() + h * 0.5;
         let x0 = self.workspaces_end.max(strip.x) + space::SM;
         let off = (1.0 - land) * 16.0;
-        let tag = Rect::new(x0 + 18.0 - off, strip.y - off, w, h);
-        canvas.with_opacity(fade * land.max(0.2), |canvas| {
+        // It lands on its own shadow, which waits where it will come down.
+        let rest = Rect::new(x0 + 18.0, strip.y, w, h);
+        let tag = rest.translate(-off, -off);
+        canvas.with_opacity(fade, |canvas| {
             // The stripes, running out from the minimaps to the tag.
             let run = (tag.x - x0).max(0.0) * land;
             for (k, color) in [colors.gold, colors.iris, colors.rose].iter().enumerate() {
                 let y = tag.y + h * (0.3 + k as f32 * 0.2);
                 canvas.fill(Rect::new(x0, y - 1.5, run, 3.0), 0.0, *color);
             }
-            canvas.fill(tag.translate(3.0, 3.0), 0.0, ink);
+            // As an L round the tag's corner, so nothing shows through
+            // the tag while it fades.
+            let s = 3.0;
+            canvas.fill(Rect::new(rest.right(), rest.y + s, s, rest.h), 0.0, ink);
+            canvas.fill(Rect::new(rest.x + s, rest.bottom(), rest.w - s, s), 0.0, ink);
+            if off > 0.0 {
+                let under = Rect::new(rest.x + s, rest.y + s, rest.w - s, rest.h - s);
+                canvas.fill(under, 0.0, ink);
+            }
             canvas.fill(tag, 0.0, colors.rose);
             canvas.ink(tag, 0.0);
             canvas.text_in(&word, tag, Align::Center);
@@ -1011,8 +1017,7 @@ impl Bar {
             return false;
         }
         let now = Instant::now();
-        let mut swing = self.ctx.motion.apply(Transition::TOGGLE);
-        swing.easing = kirei_core::Easing::OutBack;
+        let swing = self.ctx.motion.apply(Transition::new(200, kirei_core::Easing::OutCubic));
         let settle = self.ctx.motion.apply(Transition::TOGGLE);
         if let Some(old) = self.tilted {
             self.tilt[old].set(0.0, settle, now);
@@ -1027,7 +1032,11 @@ impl Bar {
     /// How far piece `piece` is tilted now, in degrees, and about where.
     fn tilt_of(&self, piece: usize, now: Instant) -> (f32, f32, f32) {
         let rich = if self.ctx.motion.is_rich() { 1.5 } else { 1.0 };
-        let degrees = TILT[piece] * rich * self.tilt[piece].get(now);
+        let mut degrees = TILT[piece] * rich * self.tilt[piece].get(now);
+        if piece == 2 {
+            // A level changing from the keyboard knocks the island.
+            degrees += self.osd.knock(now) * rich;
+        }
         let (cx, cy) = self.pieces()[piece].map_or((0.0, 0.0), |rect| rect.center());
         (degrees, cx, cy)
     }
@@ -1360,15 +1369,24 @@ impl Bar {
         sticker(canvas, island, ground);
         let t = now.saturating_duration_since(self.epoch).as_secs_f32();
 
-        if shown > 0.0 {
+        // The icons go in the first half of the change and the level comes
+        // in the second, so the two are never seen over each other. The
+        // level is laid out at its full width from the right, and shows
+        // as far as the island has grown.
+        let level_in = (shown * 2.0 - 1.0).clamp(0.0, 1.0);
+        let icons_in = (1.0 - shown * 2.0).clamp(0.0, 1.0);
+        if level_in > 0.0 {
             let osd = &self.osd;
-            canvas.with_opacity(shown, |canvas| {
-                let look = crate::osd::Look {
-                    scale,
-                    size,
-                    colors: &colors,
-                };
-                osd.draw(canvas, island, look, now);
+            let full = Rect::new(right - level_width, bar.y, level_width, bar.h);
+            canvas.with_clip(island, |canvas| {
+                canvas.with_opacity(level_in, |canvas| {
+                    let look = crate::osd::Look {
+                        scale,
+                        size,
+                        colors: &colors,
+                    };
+                    osd.draw(canvas, full, look, now);
+                });
             });
         }
 
@@ -1400,7 +1418,7 @@ impl Bar {
             1.0
         };
         self.stamping = since < 0.5;
-        canvas.with_opacity(1.0 - shown, |canvas| {
+        canvas.with_opacity(icons_in, |canvas| {
             for (n, (item, width)) in items.into_iter().zip(widths).enumerate() {
                 let tint = self.tint(item);
                 let ink = icons::Ink {
@@ -1676,16 +1694,6 @@ impl App for Bar {
                     cx.redraw();
                 }
             }
-            // Scrolling on the status island turns the volume.
-            Event::Pointer(PointerEvent::Scroll { dy, .. }) if self.status_hovered => {
-                if let Some(level) = self.sound
-                    && let Some(volume) = self.scroll.level(dy, level.volume)
-                {
-                    // Counted from at once; the sound server confirms it shortly.
-                    self.sound = Some(Level { volume, ..level });
-                    sound::set(volume);
-                }
-            }
             // A middle click on the clock plays or pauses.
             Event::Pointer(PointerEvent::Press {
                 button: Button::Middle,
@@ -1694,7 +1702,6 @@ impl App for Bar {
                 self.music.play_pause();
             }
             Event::Pointer(PointerEvent::Leave) => {
-                self.scroll.reset();
                 if self.hover(None) | self.point(None) {
                     cx.redraw();
                 }
@@ -1838,7 +1845,8 @@ impl App for Bar {
         }
         let want = if room >= want { want } else { 0.0 };
         if (self.stage_width.target() - want).abs() > 0.5 {
-            let length = if want > self.stage_width.get(now) { 420 } else { 260 };
+            // Coming in 220 ms, going in 150, as every piece does.
+            let length = if want > self.stage_width.get(now) { 220 } else { 150 };
             self.stage_width
                 .set(want, self.ctx.motion.apply(Transition::new(length, kirei_core::Easing::OutCubic)), now);
         }
@@ -1867,20 +1875,18 @@ impl App for Bar {
             canvas.with_tilt(d, x, y, |canvas| {
                 let fill = if lit { colors.overlay.mix(self.ctx.accent(), 0.25) } else { colors.surface };
                 piece(canvas, stage, fill, glass());
-                // The scene is laid out at its full width and revealed as
-                // the piece grows, from the middle.
-                let inner_full = Rect::new(stage.x + (shown - full) / 2.0 + 5.0, stage.y + 4.0, full - 10.0, stage.h - 8.0);
+                // The scene is laid out at its full width, from the middle,
+                // and revealed as the piece grows: nothing in it slides
+                // about while the piece opens or closes.
                 let window = stage.inset_xy(5.0, 4.0);
+                let inner = Rect::new(stage.x + (shown - full) / 2.0 + 5.0, stage.y + 4.0, full - 10.0, stage.h - 8.0);
                 canvas.with_clip(window, |canvas| {
-                    // Laid out in what shows, so the boards are always in view.
-                    let inner = window;
-                    let _ = inner_full;
                     let sea = if awake { 0.2 } else { 0.5 };
                     let dry = inner.x + inner.w * crate::stage::dry_from(sea, playing);
                     // Always wholly on the sand in view.
                     let boards = playing.then_some(dry.min(inner.right() - inner.h * 1.35));
                     let beach_s = if playing { play_s } else { 99.0 };
-                    crate::stage::beach(canvas, inner, t, beach_s, &colors, sea, playing, boards);
+                    crate::stage::beach(canvas, inner, window, t, beach_s, &colors, sea, playing, boards);
                     if awake {
                         let after = if playing { dry + inner.h * 1.3 } else { dry };
                         let sand = Rect::new(after, inner.y, inner.right() - after - 2.0, inner.h);
@@ -1891,7 +1897,7 @@ impl App for Bar {
                         } else {
                             kirei_core::Rgba::rgb(255, 255, 255)
                         };
-                        crate::stage::play(canvas, sand, t, awake_s, leaving, fur, colors.rose);
+                        crate::stage::play(canvas, sand, window, t, awake_s, leaving, fur, colors.rose);
                     }
                 });
             });

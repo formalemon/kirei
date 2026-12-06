@@ -297,6 +297,8 @@ pub struct Files {
     ticket: Vec<(PathBuf, Instant)>,
     /// The ticket is still arriving.
     ticket_moving: bool,
+    /// Each tile in view: whether it's lifted, and since when.
+    lifts: std::collections::HashMap<PathBuf, (bool, Instant)>,
     /// A new folder to name as soon as it's listed.
     rename_after: Option<PathBuf>,
     undo: Vec<kirei_fs::ops::Done>,
@@ -421,6 +423,7 @@ impl Files {
             renaming: None,
             ticket: Vec::new(),
             ticket_moving: false,
+            lifts: std::collections::HashMap::new(),
             rename_after: None,
             undo: Vec::new(),
             redo: Vec::new(),
