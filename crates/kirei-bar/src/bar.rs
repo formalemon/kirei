@@ -940,13 +940,27 @@ impl Bar {
         self.clock_rest = Some(bar.centered(natural, bar.h));
         // Laid out at the width it is heading for, and clipped to the
         // island as it grows: the words never squeeze or spill.
-        let text = Text::new(&says, size, colors.text)
+        let cut_early = if colors.base.luminance() < colors.text.luminance() {
+            colors.base
+        } else {
+            colors.text
+        };
+        let text = Text::new(&says, size, cut_early)
             .medium()
             .tabular()
             .max_width((natural - 2.0 * space::LG).max(1.0));
         let island = bar.centered(width, bar.h);
         self.clock_island = Some(island);
-        sticker(canvas, island, colors.base);
+        // The clock is a block of the accent, its words cut out of it in the
+        // ground's colour.
+        let accent = self.ctx.accent();
+        sticker(canvas, island, accent);
+        // Words on the accent: the darker of the ground and the text.
+        let cut = if colors.base.luminance() < colors.text.luminance() {
+            colors.base
+        } else {
+            colors.text
+        };
         let fill = self.water.get(now);
         let t = now.saturating_duration_since(self.epoch).as_secs_f32();
         // Dusk: a sea along the foot of the pill, under the words — iris far
@@ -966,8 +980,8 @@ impl Bar {
         let inside = island.inset_xy(space::SM, 0.0);
         canvas.with_clip(inside, |canvas| match &parts {
             Some((date, time)) => {
-                let date = Text::new(date, size, colors.subtle).tabular();
-                let time = Text::new(time, size, colors.text).medium().tabular();
+                let date = Text::new(date, size, cut.mix(accent, 0.3)).tabular();
+                let time = Text::new(time, size, cut).medium().tabular();
                 let left = island.x + (island.w - words) / 2.0;
                 let d = canvas.measure(&date).w;
                 canvas.text_in(&date, Rect::new(left, island.y, d, island.h), Align::Start);
@@ -1213,8 +1227,9 @@ impl Bar {
         let icon_h = scale.icon();
         let mut x = island.right() - resting + scale.pad();
         let mut share = None;
+        let count = items.len();
         canvas.with_opacity(1.0 - shown, |canvas| {
-            for (item, width) in items.into_iter().zip(widths) {
+            for (n, (item, width)) in items.into_iter().zip(widths).enumerate() {
                 let tint = self.tint(item);
                 let ink = icons::Ink {
                     on: tint.mix(colors.text, glow * 0.5),
@@ -1246,6 +1261,15 @@ impl Bar {
                         if let Some(layout) = &layout {
                             canvas.text_in(layout, slot, Align::Center);
                         }
+                    }
+                }
+                // A ticket's tear line between one reading and the next.
+                if n + 1 < count {
+                    let line = x + width + scale.gap() / 2.0 - 0.5;
+                    let mut y = island.y + 5.0;
+                    while y < island.bottom() - 5.0 {
+                        canvas.fill(Rect::new(line, y, 1.5, 3.0), 0.0, colors.subtle.alpha(0.7));
+                        y += 6.0;
                     }
                 }
                 x += width + scale.gap();
@@ -1725,7 +1749,7 @@ mod tests {
                 0,
                 "gap between islands should be transparent"
             );
-            assert_eq!(frame.pixel(900, 20), on_island(&bar, base), "clock island");
+            assert_eq!(frame.pixel(900, 20), on_island(&bar, bar.ctx.accent()), "clock island");
             snapshot(&frame, &format!("bar-{theme}"));
         }
     }
@@ -1994,7 +2018,8 @@ mod tests {
         let centre = ((clock.x + clock.w / 2.0) * 2.0) as u32;
         assert_ne!(wet.pixel(centre, low), dry.pixel(centre, low));
         assert_eq!(wet.pixel(centre, high), dry.pixel(centre, high));
-        let text = bar.ctx.theme.colors.text;
+        // The words are cut out of the accent in the ground's colour.
+        let text = bar.ctx.theme.colors.base;
         let lit = (0..wet.height)
             .flat_map(|y| {
                 ((clock.x * 2.0) as u32..(clock.right() * 2.0) as u32).map(move |x| (x, y))
