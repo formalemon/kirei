@@ -24,7 +24,7 @@ use std::{
 
 use kirei_core::{
     Context, Icon, Rgba, Transition, Tween,
-    style::{edge, icon, opacity, radius, space, stroke, type_scale},
+    style::{edge, icon, opacity, space, stroke, type_scale},
 };
 use kirei_sys::mpris::{Mpris, Player, Status};
 use kirei_ui::{
@@ -720,13 +720,17 @@ impl Card {
 
         // The cover, or a quiet square where it would be.
         match self.cover_of(player) {
-            Some(cover) => canvas.image(&cover.image, layout.cover, radius::CONTROL + 2.0),
+            Some(cover) => {
+                canvas.fill(layout.cover.translate(3.0, 3.0), 0.0, kirei_core::look::cast());
+                canvas.image(&cover.image, layout.cover, 0.0);
+                canvas.ink(layout.cover, 0.0);
+            }
             None => {
-                canvas.fill(layout.cover, radius::CONTROL + 2.0, colors.highlight_med);
+                kirei_ui::sticker::sticker(canvas, layout.cover, colors.iris);
                 canvas.icon(
                     icon::PLAY,
                     COVER * 0.4,
-                    colors.muted,
+                    kirei_ui::sticker::on_chip(),
                     layout.cover,
                     Align::Center,
                 );
@@ -811,12 +815,7 @@ impl Card {
         {
             let glow = glow(if i == 0 { 0 } else { 2 });
             if enabled && glow > 0.0 {
-                canvas.circle(
-                    rect.x + rect.w / 2.0,
-                    rect.y + rect.h / 2.0,
-                    rect.w / 2.0,
-                    colors.highlight_low.alpha(glow),
-                );
+                canvas.fill(rect.inset(4.0), 0.0, colors.highlight_low.alpha(glow));
             }
             let color = if enabled {
                 colors.text
@@ -830,19 +829,19 @@ impl Card {
         // The one big button: the lightest thing on the card, its glyph cut
         // in the ground's colour. The accent is the wave's — what has
         // played — not the button's.
-        canvas.circle(
-            play.x + play.w / 2.0,
-            play.y + play.h / 2.0,
-            play.w / 2.0,
-            colors.text.mix(colors.subtle, 0.1 * (1.0 - glow)),
-        );
+        // A sticker in the accent, nudged toward its shadow as it's pointed at.
+        let nudge = glow * 1.5;
+        canvas.fill(play.translate(3.0, 3.0), 0.0, kirei_core::look::cast());
+        let face = play.translate(nudge, nudge);
+        canvas.fill(face, 0.0, accent);
+        canvas.ink(face, 0.0);
         // Play turns into pause as the wave rises, and back.
         crossfade(
             canvas,
             (icon::PLAY, icon::PAUSE),
             playing,
             icon_size,
-            colors.base,
+            kirei_ui::sticker::on_chip(),
             layout.play,
         );
     }

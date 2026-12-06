@@ -704,7 +704,8 @@ fn draw_row(
         Urgency::Normal => look.accent,
         Urgency::Low => colors.muted,
     };
-    canvas.circle(x + 3.0, y + line / 2.0, 3.0, dot);
+    // A tiny inked square: where it came from.
+            kirei_ui::sticker::chip(canvas, Rect::new(x - 1.0, y + line / 2.0 - 4.5, 9.0, 9.0), dot);
     if !note.app_name.is_empty() {
         let room = width - 12.0 - age_width - space::SM;
         canvas.text_in(&caption, Rect::new(x + 12.0, y, room, line), Align::Start);

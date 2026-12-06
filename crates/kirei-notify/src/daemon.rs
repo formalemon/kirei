@@ -629,7 +629,8 @@ impl Daemon {
                 Urgency::Low => colors.muted,
             };
             let line = caption.line_height();
-            canvas.circle(x + 3.0, y + line / 2.0, 3.0, dot);
+            // A tiny inked square: where it came from.
+            kirei_ui::sticker::chip(canvas, Rect::new(x - 1.0, y + line / 2.0 - 4.5, 9.0, 9.0), dot);
             canvas.text_in(
                 &caption,
                 Rect::new(x + 12.0, y, width - 12.0, line),
@@ -651,11 +652,11 @@ impl Daemon {
         if let Some(percent) = note.progress {
             y += space::SM;
             let track = Rect::new(inner.x, y, inner.w, PROGRESS);
-            canvas.pill(track, colors.highlight_med);
+            canvas.fill(track, 0.0, colors.highlight_med);
             let filled = inner.w * f32::from(percent.min(100)) / 100.0;
             if filled > 0.0 {
                 let level = Rect::new(inner.x, y, filled.max(PROGRESS), PROGRESS);
-                canvas.pill(level, self.ctx.accent());
+                canvas.fill(level, 0.0, self.ctx.accent());
             }
             y += PROGRESS;
         }
@@ -672,7 +673,7 @@ impl Daemon {
                 } else {
                     colors.overlay
                 };
-                canvas.fill(rect, radius::CONTROL, fill);
+                kirei_ui::sticker::sticker(canvas, rect, fill);
                 let label = Text::new(&action.label, self.size() * type_scale::SMALL, colors.text)
                     .medium()
                     .max_width(each - 2.0 * space::SM);
