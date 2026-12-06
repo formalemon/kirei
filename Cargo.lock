@@ -1253,7 +1253,6 @@ version = "0.7.3"
 dependencies = [
  "kirei-core",
  "kirei-ui",
- "niri-ipc",
 ]
 
 [[package]]

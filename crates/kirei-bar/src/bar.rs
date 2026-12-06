@@ -256,6 +256,10 @@ pub struct Bar {
     signal_at: (Option<u8>, Instant, bool),
     /// The bars are still stamping up.
     stamping: bool,
+    /// The workspace now shown, and when it was switched to: its number is
+    /// stamped beside the minimaps a moment.
+    shown_workspace: Option<u8>,
+    switched: Option<(u8, Instant)>,
     /// How far the clock has turned over to the date (`0..=1`).
     clock_flip: Tween<f32>,
     /// The pointer is on the stage.
@@ -369,6 +373,8 @@ impl Bar {
             clock_flip: Tween::new(0.0),
             signal_at: (None, Instant::now() - std::time::Duration::from_secs(5), false),
             stamping: false,
+            shown_workspace: None,
+            switched: None,
             ribbon: None,
             tilted: None,
             tilt: std::array::from_fn(|_| Tween::new(0.0)),
@@ -655,6 +661,14 @@ impl Bar {
 
     fn set_workspaces(&mut self, workspaces: Vec<Workspace>) {
         let now = Instant::now();
+        // A change of workspace (not the first we hear of) is stamped.
+        let active = workspaces.iter().find(|ws| ws.active).map(|ws| ws.index);
+        if let Some(index) = active {
+            if self.shown_workspace.is_some_and(|before| before != index) && self.ctx.motion.is_enabled() {
+                self.switched = Some((index, now));
+            }
+            self.shown_workspace = Some(index);
+        }
         let select = self.ctx.motion.apply(Transition::SELECT);
         // Something seen for the first time appears in its final state.
         let settle = |tweens: &mut HashMap<u64, Tween<f32>>, id: u64, on: bool| {
@@ -928,6 +942,47 @@ impl Bar {
                 .values()
                 .chain(self.activity.values())
                 .any(|tween| tween.is_animating(now))
+    }
+
+    /// The workspace just switched to: its number on a small accent tag,
+    /// stamped down beside the minimaps from up and to the left, with three
+    /// thin stripes running out behind it; held a moment, then gone.
+    /// Returns whether it is still showing.
+    fn draw_switched(&mut self, canvas: &mut Canvas<'_>, strip: Rect, now: Instant) -> bool {
+        const LAND: f32 = 0.22;
+        const HOLD: f32 = 0.9;
+        const LEAVE: f32 = 0.15;
+        let Some((index, at)) = self.switched else { return false };
+        let t = now.saturating_duration_since(at).as_secs_f32();
+        if t >= LAND + HOLD + LEAVE {
+            self.switched = None;
+            return false;
+        }
+        let colors = self.ctx.theme.colors.clone();
+        let ink = kirei_core::look::ink();
+        let land = kirei_core::Easing::OutCubic.apply((t / LAND).clamp(0.0, 1.0));
+        let fade = 1.0 - ((t - LAND - HOLD) / LEAVE).clamp(0.0, 1.0);
+        let h = strip.h;
+        let size = h * 0.62;
+        let digits = format!("{index:02}");
+        let word = Text::new(&digits, size, ink).bold();
+        let w = canvas.measure(&word).w.ceil() + h * 0.5;
+        let x0 = self.workspaces_end.max(strip.x) + space::SM;
+        let off = (1.0 - land) * 16.0;
+        let tag = Rect::new(x0 + 18.0 - off, strip.y - off, w, h);
+        canvas.with_opacity(fade * land.max(0.2), |canvas| {
+            // The stripes, running out from the minimaps to the tag.
+            let run = (tag.x - x0).max(0.0) * land;
+            for (k, color) in [colors.gold, colors.iris, colors.rose].iter().enumerate() {
+                let y = tag.y + h * (0.3 + k as f32 * 0.2);
+                canvas.fill(Rect::new(x0, y - 1.5, run, 3.0), 0.0, *color);
+            }
+            canvas.fill(tag.translate(3.0, 3.0), 0.0, ink);
+            canvas.fill(tag, 0.0, colors.rose);
+            canvas.ink(tag, 0.0);
+            canvas.text_in(&word, tag, Align::Center);
+        });
+        true
     }
 
     /// The pieces' rectangles from the last frame, in [`TILT`]'s order.
@@ -1833,7 +1888,8 @@ impl App for Bar {
                 .into_iter()
                 .flatten()
                 .any(|at| now.saturating_duration_since(at) < std::time::Duration::from_millis(3600));
-        Paint::when(animating || reflowing || glowing || ticking || tilting || self.stamping || pressing || stage_moving || arriving)
+        let switching = self.draw_switched(canvas, strip, now);
+        Paint::when(animating || reflowing || glowing || ticking || tilting || self.stamping || pressing || stage_moving || arriving || switching)
     }
 }
 

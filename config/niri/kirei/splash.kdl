@@ -1,3 +1,0 @@
-// The change of workspace, marked: a quick curtain with the workspace's
-// number (kirei-splash --workspaces). Off with motion off.
-spawn-at-startup "kirei-splash" "--workspaces"
