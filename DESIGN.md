@@ -15,8 +15,8 @@ follows the rules below, and both palettes use the same rules.
 - Depth is a solid offset shadow with no blur: 5 px for windows, 6 px for
   the control centre, 3 px for bar pieces and tiles. It is bubblegum pink in
   Vapor Sunset and ink in Strawberry Milk.
-- Only the focused window casts a shadow. That is how focus shows; there is
-  no coloured ring.
+- Windows have a 3 px ink border. The focused one's border is the accent,
+  and only it casts a shadow: 7 px, in ink, so it shows on either sky.
 - Never blur, glow or use grey shadows.
 
 ## Shape

@@ -71,10 +71,10 @@ pub fn render(job: &Job<'_>) -> String {
     let theme: &Theme = job.theme;
     let c = job.colors();
     let (base, accent, quiet, urgent) = (c.base, c.iris, c.highlight_med, c.love);
-    // kirei's windows: a 2px border of ink, and a hard shadow of the
-    // theme's cast under the focused one only.
+    // kirei's windows: a border of ink; the focused one's in the accent,
+    // standing on a hard shadow of ink, which shows on any sky.
     let ink = c.ink.unwrap_or(if theme.is_dark() { c.base } else { c.text });
-    let shadow = c.shadow.unwrap_or(c.rose);
+    let lit = job.accent();
     let rose = c.rose;
     let clear = "#00000000";
     let corner = radius::PANEL;
@@ -101,13 +101,13 @@ layout {{
     }}
 
     border {{
-        active-color "{ink}"
+        active-color "{lit}"
         inactive-color "{ink}"
         urgent-color "{urgent}"
     }}
 
     shadow {{
-        color "{shadow}"
+        color "{ink}"
         inactive-color "{clear}"
     }}
 

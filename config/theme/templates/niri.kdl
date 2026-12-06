@@ -18,13 +18,13 @@ layout {
     }
 
     border {
-        active-color   "{{ink}}"
+        active-color   "{{rose}}"
         inactive-color "{{ink}}"
         urgent-color   "{{love}}"
     }
 
     shadow {
-        color          "{{shadow}}"
+        color          "{{ink}}"
         inactive-color "#00000000"
     }
 

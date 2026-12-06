@@ -14,14 +14,15 @@ layout {
 
     default-column-width { proportion 0.5; }
 
-    // Every window is outlined in ink. Focus shows as a shadow, not a ring.
+    // Every window is outlined in ink; the focused one in the accent, on a
+    // deep shadow of ink, so it stands out on either sky.
     focus-ring {
         off
     }
 
     border {
         on
-        width 2
+        width 3
     }
 
     // A solid offset shadow with no blur, on the focused window only: its
@@ -30,7 +31,7 @@ layout {
         on
         softness 0
         spread 0
-        offset x=5 y=5
+        offset x=7 y=7
     }
 
     tab-indicator {

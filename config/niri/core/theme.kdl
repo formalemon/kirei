@@ -18,13 +18,13 @@ layout {
     }
 
     border {
-        active-color   "#0c0918"
+        active-color   "#ffb3d9"
         inactive-color "#0c0918"
         urgent-color   "#ff8fab"
     }
 
     shadow {
-        color          "#ffb3d9"
+        color          "#0c0918"
         inactive-color "#00000000"
     }
 

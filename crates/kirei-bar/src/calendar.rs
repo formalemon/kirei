@@ -137,7 +137,9 @@ impl Calendar {
 
     fn card_rect(&self) -> Rect {
         let height = Self::card_height(self.weeks());
-        let x = ((self.bounds.w - WIDTH) / 2.0).round();
+        // Under the clock, which ends the bar on the right: right edges
+        // in line, as every card that drops from the bar.
+        let x = (self.bounds.w - edge::SCREEN - SHADOW_ROOM - WIDTH).round();
         let y = match self.edge {
             Edge::Top => DROP_GAP,
             Edge::Bottom => self.bounds.bottom() - DROP_GAP - height,
@@ -305,8 +307,8 @@ impl App for Calendar {
                 NAME,
                 Layer::Overlay,
                 match self.edge {
-                    Edge::Top => Anchor::TOP,
-                    Edge::Bottom => Anchor::BOTTOM,
+                    Edge::Top => Anchor::TOP | Anchor::RIGHT,
+                    Edge::Bottom => Anchor::BOTTOM | Anchor::RIGHT,
                 },
             )
         }
