@@ -12,6 +12,7 @@
 
 mod splash;
 pub mod wallpaper;
+mod voxel;
 
 use std::process::ExitCode;
 

@@ -18,7 +18,7 @@ impl Seed {
 }
 
 /// A vertical blend through `stops` (position, colour) in bands.
-fn sky(canvas: &mut Canvas<'_>, area: Rect, stops: &[(f32, Rgba)]) {
+pub(crate) fn sky(canvas: &mut Canvas<'_>, area: Rect, stops: &[(f32, Rgba)]) {
     let bands = (area.h / 2.0).ceil() as usize;
     for i in 0..bands {
         let f = i as f32 / bands as f32;
@@ -29,8 +29,38 @@ fn sky(canvas: &mut Canvas<'_>, area: Rect, stops: &[(f32, Rgba)]) {
     }
 }
 
+/// Stars across `area`, thinning toward its foot; a few are crosses.
+pub(crate) fn stars(canvas: &mut Canvas<'_>, area: Rect, color: Rgba, seed: u32) {
+    let mut seed = Seed(seed | 1);
+    for _ in 0..(area.w * area.h / 7000.0) as usize {
+        let (x, y) = (area.x + seed.next() * area.w, area.y + seed.next().powi(2) * area.h);
+        let s = 1.0 + seed.next() * 2.0;
+        let a = 0.35 + seed.next() * 0.6;
+        canvas.fill(Rect::new(x, y, s, s), 0.0, color.alpha(a));
+        if seed.next() > 0.93 {
+            canvas.fill(Rect::new(x - s * 2.5, y + s / 2.0 - 0.5, s * 6.0, 1.0), 0.0, color.alpha(a * 0.7));
+            canvas.fill(Rect::new(x + s / 2.0 - 0.5, y - s * 2.5, 1.0, s * 6.0), 0.0, color.alpha(a * 0.7));
+        }
+    }
+}
+
+/// The striped sun, `r` across, at (`sx`, `sy`).
+pub(crate) fn sun(canvas: &mut Canvas<'_>, sx: f32, sy: f32, r: f32, c: &kirei_core::Palette) {
+    let bands = 18;
+    for i in 0..bands {
+        let f = i as f32 / bands as f32;
+        let y0 = sy - r + f * 2.0 * r;
+        let step = 2.0 * r / bands as f32;
+        let gap = if f > 0.45 { (f - 0.45) * step * 1.3 } else { 0.0 };
+        canvas.with_clip(Rect::new(sx - r, y0, 2.0 * r, (step - gap).max(0.0)), |canvas| {
+            canvas.circle(sx, sy, r, c.gold.mix(c.rose, f * 1.1));
+        });
+    }
+}
+
 /// Vapor Sunset: a dusk sky with stars, a striped sun going down behind
 /// inked mountains, and a grid running to the horizon.
+#[allow(dead_code)]
 pub fn vapor(canvas: &mut Canvas<'_>, theme: &Theme) {
     let c = &theme.colors;
     let b = canvas.bounds();
@@ -109,6 +139,7 @@ pub fn vapor(canvas: &mut Canvas<'_>, theme: &Theme) {
 
 /// Strawberry Milk: cream gingham, a scatter of inked strawberries, and
 /// little sparkles.
+#[allow(dead_code)]
 pub fn milk(canvas: &mut Canvas<'_>, theme: &Theme) {
     let c = &theme.colors;
     let b = canvas.bounds();
@@ -193,8 +224,8 @@ fn berry(canvas: &mut Canvas<'_>, x: f32, y: f32, r: f32, turn: f32, c: &kirei_c
 /// The wallpaper for a theme: kirei's own two have one.
 pub fn draw(canvas: &mut Canvas<'_>, theme: &Theme) -> bool {
     match theme.id.as_str() {
-        "vapor-sunset" => vapor(canvas, theme),
-        "strawberry-milk" => milk(canvas, theme),
+        "vapor-sunset" => crate::voxel::vapor(canvas, &theme.colors),
+        "strawberry-milk" => crate::voxel::milk(canvas, &theme.colors),
         _ => return false,
     }
     true
