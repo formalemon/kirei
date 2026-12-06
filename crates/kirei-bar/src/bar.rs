@@ -267,6 +267,10 @@ pub struct Bar {
     stamping: bool,
     /// How far the clock has turned over to the date (`0..=1`).
     clock_flip: Tween<f32>,
+    /// The pointer is on the stage.
+    stage_hovered: bool,
+    /// Clicks still moving: kirei's stamp around what was clicked.
+    presses: kirei_ui::press::Presses,
     /// Where the workspace tiles end, from the last frame.
     workspaces_end: f32,
     /// The day ribbon, from the last frame.
@@ -356,6 +360,8 @@ impl Bar {
             clock_width: None,
             clock_tick: (String::new(), Instant::now() - std::time::Duration::from_secs(60)),
             workspaces_end: 0.0,
+            stage_hovered: false,
+            presses: kirei_ui::press::Presses::new(true),
             clock_flip: Tween::new(0.0),
             signal_at: (None, Instant::now() - std::time::Duration::from_secs(5), false),
             stamping: false,
@@ -565,6 +571,7 @@ impl Bar {
     /// opening one.
     fn follow_clock(&mut self, pointer: Option<(f32, f32)>, cx: &mut Cx<'_>) {
         self.clock_hover(pointer);
+        self.stage_hover(pointer);
         self.arm(cx);
     }
 
@@ -577,7 +584,6 @@ impl Bar {
         });
         if hovered != self.clock_hovered {
             self.clock_hovered = hovered;
-            self.playing.tell(hovered);
             self.calendar.tell(hovered);
             // Resting on the clock turns it over to the date; nothing opens
             // until it is clicked.
@@ -585,14 +591,33 @@ impl Bar {
             turn.duration = turn.duration.mul_f32(1.6);
             self.clock_flip.set(if hovered { 1.0 } else { 0.0 }, turn, Instant::now());
         }
-        self.playing_due = None;
+    }
+
+    /// Track the pointer against the stage: resting on it while music
+    /// plays opens what's playing.
+    fn stage_hover(&mut self, pointer: Option<(f32, f32)>) {
+        let on = pointer.is_some_and(|(x, _)| self.ribbon.is_some_and(|r| x >= r.x && x < r.right()));
+        if on != self.stage_hovered {
+            self.stage_hovered = on;
+            self.playing.tell(on);
+        }
+        if !on {
+            self.playing_due = None;
+        } else if self.playing_due.is_none()
+            && self.is_playing
+            && self.config.now_playing
+            && !self.playing.is_open()
+        {
+            self.playing_due = Some(Instant::now() + HOVER_INTENT);
+        }
     }
 
     /// When the small motions next move on: the steam over the cup while
     /// the machine is kept awake. Nothing, when nothing moves.
     fn ambient_next(&self, now: Instant) -> Option<Instant> {
         let charging = self.battery.as_ref().is_some_and(|b| b.is_plugged_in() && b.percent < 100);
-        (self.ctx.motion.is_enabled() && (charging || self.status_items().contains(&Item::Awake)))
+        let playing = self.is_playing && self.config.now_playing;
+        (self.ctx.motion.is_enabled() && (charging || playing || self.status_items().contains(&Item::Awake)))
             .then(|| now + kirei_ui::figure::TICK)
     }
 
@@ -1572,12 +1597,8 @@ impl App for Bar {
                     self.playing_due = None;
                     // What's playing while something plays; otherwise the
                     // month.
-                    if self.clock_hovered {
-                        if self.is_playing && self.config.now_playing {
-                            self.playing.open(self.config.position);
-                        } else if self.config.calendar {
-                            self.calendar.open(self.config.position);
-                        }
+                    if self.stage_hovered && self.is_playing && self.config.now_playing {
+                        self.playing.open(self.config.position);
                     }
                 }
                 if self.bell_due.is_some_and(|due| now >= due) {
@@ -1625,7 +1646,7 @@ impl App for Bar {
             Event::Pointer(PointerEvent::Press {
                 button: Button::Middle,
                 ..
-            }) if self.clock_hovered && self.config.now_playing => {
+            }) if (self.clock_hovered || self.stage_hovered) && self.config.now_playing => {
                 self.music.play_pause();
             }
             Event::Pointer(PointerEvent::Leave) => {
@@ -1653,6 +1674,15 @@ impl App for Bar {
                     }
                     return;
                 }
+                // Stamp what was clicked: a workspace's tile, or the piece.
+                if self.ctx.motion.is_enabled() {
+                    let tile = self.hits.iter().find(|(rect, _)| rect.contains(x, y)).map(|(rect, _)| *rect);
+                    let piece = self.pieces().into_iter().flatten().find(|r| r.contains(x, y));
+                    if let Some(rect) = tile.or(piece) {
+                        self.presses.press(rect, Instant::now());
+                        cx.redraw();
+                    }
+                }
                 if self.bell_hovered {
                     self.click_bell();
                 } else if self.status_hovered {
@@ -1660,12 +1690,14 @@ impl App for Bar {
                 }
                 // A click on the clock opens what's playing while something
                 // plays, and the month otherwise.
-                if self.clock_hovered {
-                    if self.is_playing && self.config.now_playing {
-                        self.playing.open(self.config.position);
-                    } else if self.config.calendar {
-                        self.calendar.open(self.config.position);
-                    }
+                // A click on the clock opens the month; on the stage, what's
+                // playing.
+                if self.clock_hovered && self.config.calendar {
+                    self.calendar.open(self.config.position);
+                    cx.redraw();
+                }
+                if self.stage_hovered && self.is_playing && self.config.now_playing {
+                    self.playing.open(self.config.position);
                     cx.redraw();
                 }
                 let target = self.hits.iter().find(|(rect, _)| rect.contains(x, y));
@@ -1725,10 +1757,47 @@ impl App for Bar {
         let ribbon = Rect::new(left + (room - wide) / 2.0, strip.y, wide, strip.h);
         // The day ribbon is set aside for now: a ruler of hours read as
         // clutter. It comes back when it has the day's events to show.
-        let _ = (d, x, y, ribbon, &mut ticking);
+        let _ = (ribbon, &mut ticking);
+        // The stage, in the middle: there while music plays or the machine
+        // is kept awake.
+        let awake = self.status_items().contains(&Item::Awake);
+        let playing = self.is_playing && self.config.now_playing;
+        let u = strip.h;
+        let want = if playing { u * 3.8 } else { 0.0 }
+            + if awake { u * 3.6 } else { 0.0 }
+            + if playing && awake { 10.0 } else { 0.0 };
         self.ribbon = None;
+        if want > 0.0 && room >= want {
+            let colors = self.ctx.theme.colors.clone();
+            let centre = (strip.x + strip.right()) / 2.0;
+            let at = (centre - want / 2.0).clamp(left, end - want);
+            let stage = Rect::new(at.round(), strip.y, want.round(), strip.h);
+            self.ribbon = Some(stage);
+            let t = now.saturating_duration_since(self.epoch).as_secs_f32();
+            let t = if self.ctx.motion.is_enabled() { t } else { 0.0 };
+            let lit = self.stage_hovered;
+            canvas.with_tilt(d, x, y, |canvas| {
+                let fill = if lit { colors.overlay.mix(self.ctx.accent(), 0.25) } else { colors.surface };
+                piece(canvas, stage, fill, glass());
+                let inner = stage.inset_xy(10.0, 7.0);
+                let mut x = inner.x;
+                if playing {
+                    let eq = Rect::new(x, inner.y, u * 1.3, inner.h);
+                    crate::stage::equaliser(canvas, eq, t, self.ctx.accent(), 5);
+                    let words = Text::new("ON AIR", u * 0.36, colors.text).bold();
+                    let said = Rect::new(eq.right() + 8.0, inner.y, u * 3.8 - u * 1.3 - 28.0, inner.h);
+                    canvas.text_in(&words, said, Align::Start);
+                    x += u * 3.8 + 10.0;
+                }
+                if awake {
+                    let room = Rect::new(x, inner.y, inner.right() - x, inner.h);
+                    crate::stage::cat(canvas, room, t, colors.gold, colors.rose, kirei_core::look::ink());
+                }
+            });
+        }
         self.note_islands(canvas.bounds().w);
-        Paint::when(animating || reflowing || glowing || ticking || tilting || self.stamping)
+        let pressing = self.presses.draw(canvas, now, self.ctx.accent());
+        Paint::when(animating || reflowing || glowing || ticking || tilting || self.stamping || pressing)
     }
 }
 
@@ -1848,6 +1917,20 @@ mod tests {
             }
             let (tilt, _) = frame(&mut bar, later());
             tilt.save_png(dir.join(format!("bar-{theme}-tilt.png"))).unwrap();
+            // The stage, a few moments apart.
+            for tween in &mut bar.tilt {
+                tween.jump(0.0);
+            }
+            bar.is_playing = true;
+            bar.awake = kirei_core::awake::Awake::On;
+            for (n, ms) in [0u64, 400, 900].into_iter().enumerate() {
+                let mut text = TextEngine::new(&bar.ctx.config.appearance);
+                let at = later() + Duration::from_millis(ms);
+                let image = Offscreen::render(&mut text, (900, 36), 2, |canvas| {
+                    bar.draw(canvas, at);
+                });
+                image.save_png(dir.join(format!("bar-{theme}-stage{n}.png"))).unwrap();
+            }
         }
     }
 
@@ -2192,6 +2275,23 @@ mod tests {
         bar.clock_hover(Some((clock.x - 1.0, 18.0)));
         assert!(!bar.clock_hovered);
         assert_eq!(bar.clock_flip.target(), 0.0);
+    }
+
+    /// The stage: music playing and the machine kept awake bring it up in
+    /// the middle; with neither it is gone.
+    #[test]
+    fn the_stage_shows_whats_going_on() {
+        let mut bar = sample("rose-pine-moon");
+        frame(&mut bar, later());
+        assert_eq!(bar.ribbon, None);
+        bar.is_playing = true;
+        bar.awake = kirei_core::awake::Awake::On;
+        let mut text = TextEngine::new(&bar.ctx.config.appearance);
+        let wide = Offscreen::render(&mut text, (1400, 36), 2, |canvas| {
+            bar.draw(canvas, later());
+        });
+        assert!(bar.ribbon.is_some());
+        snapshot(&wide, "bar-stage");
     }
 
     #[test]

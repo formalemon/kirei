@@ -55,6 +55,8 @@ pub struct Settings {
     /// The rail's block, sliding to the page on show.
     marker: Tween<f32>,
     hits: Vec<(Rect, Hit)>,
+    /// Clicks still moving: kirei's stamp around what was clicked.
+    presses: kirei_ui::press::Presses,
     hover: Option<Hit>,
     pointer: Option<(f32, f32)>,
 }
@@ -69,6 +71,7 @@ impl Settings {
             switches: HashMap::new(),
             marker: Tween::new(page as f32),
             hits: Vec::new(),
+            presses: kirei_ui::press::Presses::new(true),
             hover: None,
             pointer: None,
         };
@@ -246,7 +249,10 @@ impl App for Settings {
                 cx.redraw();
             }
             Event::Pointer(PointerEvent::Press { x, y, button: Button::Left }) => {
-                if let Some((_, hit)) = self.hits.iter().find(|(r, _)| r.contains(x, y)).cloned() {
+                if let Some((rect, hit)) = self.hits.iter().find(|(r, _)| r.contains(x, y)).cloned() {
+                    if self.ctx.motion.is_enabled() {
+                        self.presses.press(rect, Instant::now());
+                    }
                     self.press(hit);
                     cx.redraw();
                 }
@@ -459,7 +465,8 @@ impl App for Settings {
             self.hits.extend(targets);
             y += ROW + GAP;
         }
-        Paint::when(moving)
+        let pressing = self.presses.draw(canvas, now, self.ctx.accent());
+        Paint::when(moving || pressing)
     }
 }
 

@@ -469,6 +469,8 @@ pub struct Panel {
     /// Keeping awake is on and its tile shows: the steam over its cup
     /// drifts, a frame at a time.
     steaming: bool,
+    /// Clicks still moving: kirei's stamp around what was clicked.
+    presses: kirei_ui::press::Presses,
     /// Do not disturb, as it stands now.
     quiet: bool,
     /// The screens, as niri last said, while the Displays page is open.
@@ -542,6 +544,7 @@ impl Panel {
             before_sleep_switch: Tween::new(0.0),
             quiet_switch: Tween::new(0.0),
             steaming: false,
+            presses: kirei_ui::press::Presses::new(true),
             quiet: false,
             displays: Vec::new(),
             night: None,
@@ -1746,6 +1749,13 @@ impl Panel {
     }
 
     fn on_press(&mut self, x: f32, y: f32) -> Outcome {
+        // Every click is stamped, but a slider's: that one is dragged.
+        if let Some((rect, hit)) = self.hits.iter().find(|(rect, _)| rect.contains(x, y))
+            && !matches!(hit, Hit::Slider(..))
+            && self.ctx.motion.is_enabled()
+        {
+            self.presses.press(*rect, Instant::now());
+        }
         match self.hit(x, y) {
             Some(Hit::Slider(index, dial, track)) => {
                 self.selected = index;

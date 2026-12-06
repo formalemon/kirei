@@ -273,9 +273,11 @@ impl Panel {
             self.paint_dots(canvas, card, &look);
         }
         canvas.set_opacity(1.0);
+        let pressing = self.presses.draw(canvas, now, look.accent);
 
         Paint::when(
-            self.presence.is_animating(now)
+            pressing
+                || self.presence.is_animating(now)
                 || [
                     &self.highlight,
                     &self.height,
