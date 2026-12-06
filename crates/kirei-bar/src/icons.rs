@@ -133,19 +133,107 @@ pub fn draw_live(
     figure::draw_fitted_live(canvas, figure, rect, ink.look(), 0.0, live);
 }
 
-/// The bell, swung `swing` radians about its knob. With `dot`, a small dot
-/// in that colour sits just clear of its shoulder — no ring is cut around
-/// it, because the island behind may be see-through and a ring would show.
-pub fn bell(canvas: &mut Canvas<'_>, rect: Rect, swing: f32, dot: Option<Rgba>, ink: Ink) {
-    figure::draw_fitted(canvas, Figure::Bell, rect, ink.look(), swing);
+/// kirei's signal: four square bars stepping up, inked, those the signal
+/// reaches filled. `landed` is how far each bar has come up since the
+/// signal last changed (`0..=1`, a little past as it settles): they stamp
+/// up one after another. `lit` is the bars' fill.
+pub fn signal(canvas: &mut Canvas<'_>, rect: Rect, bars: u8, since: f32, lit: Rgba, quiet: Rgba) {
+    let ink = kirei_core::look::ink();
+    let gap = (rect.w * 0.08).max(1.0).round();
+    let w = ((rect.w - 3.0 * gap) / 4.0).floor().max(2.0);
+    let left = rect.x + ((rect.w - (4.0 * w + 3.0 * gap)) / 2.0).round();
+    for i in 0..4u8 {
+        let delay = f32::from(i) * 0.06;
+        let p = ((since - delay) / 0.22).clamp(0.0, 1.0);
+        let rise = kirei_core::Easing::OutBack.apply(p);
+        let full = rect.h * (0.4 + 0.2 * f32::from(i));
+        let h = (full * rise).max(2.0);
+        let bar = Rect::new(left + f32::from(i) * (w + gap), rect.bottom() - h, w, h);
+        let on = i < bars;
+        canvas.fill(bar, 0.0, if on { lit } else { quiet.alpha(0.35) });
+        if on {
+            outline(canvas, bar, ink);
+        }
+    }
+}
+
+/// A thin ink edge, inside `rect`.
+fn outline(canvas: &mut Canvas<'_>, rect: Rect, ink: Rgba) {
+    let w = 1.5_f32.min(rect.w / 2.0).min(rect.h / 2.0);
+    canvas.fill(Rect::new(rect.x, rect.y, rect.w, w), 0.0, ink);
+    canvas.fill(Rect::new(rect.x, rect.bottom() - w, rect.w, w), 0.0, ink);
+    canvas.fill(Rect::new(rect.x, rect.y, w, rect.h), 0.0, ink);
+    canvas.fill(Rect::new(rect.right() - w, rect.y, w, rect.h), 0.0, ink);
+}
+
+/// kirei's cell: a chunky inked battery, its charge a solid block, and on
+/// power, stripes running through the block at `t` seconds.
+pub fn cell(canvas: &mut Canvas<'_>, rect: Rect, percent: u8, plugged: bool, t: f32, fill: Rgba, ground: Rgba) {
+    let ink = kirei_core::look::ink();
+    let nub_w = (rect.w * 0.09).max(2.0).round();
+    let body = Rect::new(rect.x, rect.y, rect.w - nub_w, rect.h);
+    let nub = Rect::new(body.right(), rect.y + rect.h * 0.3, nub_w, rect.h * 0.4);
+    canvas.fill(body, 0.0, ground.alpha(0.6));
+    canvas.fill(nub, 0.0, ink);
+    let inner = body.inset(3.0);
+    let level = Rect::new(inner.x, inner.y, inner.w * f32::from(percent.min(100)) / 100.0, inner.h);
+    canvas.fill(level, 0.0, fill);
+    if plugged && level.w > 2.0 {
+        // On power: stripes slide through the charge, like a barber's pole.
+        let stripe = inner.h * 0.9;
+        let shift = (t * 14.0) % (stripe * 2.0);
+        canvas.with_clip(level, |canvas| {
+            let mut x = level.x - stripe * 2.0 + shift;
+            while x < level.right() + stripe {
+                let shape = [
+                    (x, level.bottom()),
+                    (x + stripe * 0.5, level.bottom()),
+                    (x + stripe * 0.5 + level.h, level.y),
+                    (x + level.h, level.y),
+                ];
+                canvas.polygon(&shape, ink.alpha(0.35));
+                x += stripe * 2.0;
+            }
+        });
+    }
+    outline(canvas, body, ink);
+    let w = 2.0;
+    canvas.fill(Rect::new(body.x, body.y, body.w, w), 0.0, ink);
+    canvas.fill(Rect::new(body.x, body.bottom() - w, body.w, w), 0.0, ink);
+    canvas.fill(Rect::new(body.x, body.y, w, body.h), 0.0, ink);
+    canvas.fill(Rect::new(body.right() - w, body.y, w, body.h), 0.0, ink);
+}
+
+/// kirei's bell: a solid dome of `fill`, inked, a lip across its foot and
+/// a square clapper under it, swung `swing` radians about its top.
+pub fn kirei_bell(canvas: &mut Canvas<'_>, rect: Rect, swing: f32, fill: Rgba, dot: Option<Rgba>) {
+    let ink = kirei_core::look::ink();
+    let (cx, _) = rect.center();
+    let degrees = swing.to_degrees();
+    canvas.with_tilt(degrees, cx, rect.y, |canvas| {
+        let w = rect.h * 0.78;
+        let r = w / 2.0;
+        let top = rect.y + rect.h * 0.08;
+        let body = Rect::new(cx - r, top + r, w, rect.h * 0.42);
+        let lip = Rect::new(cx - r - rect.h * 0.1, body.bottom() - 1.0, w + rect.h * 0.2, rect.h * 0.14);
+        let clapper = Rect::new(cx - rect.h * 0.1, lip.bottom(), rect.h * 0.2, rect.h * 0.16);
+        // Ink first, a little larger: the outline.
+        let e = 1.6;
+        canvas.circle(cx, top + r, r + e, ink);
+        canvas.fill(body.inset(-e), 0.0, ink);
+        canvas.fill(lip.inset(-e), 0.0, ink);
+        canvas.fill(clapper.inset(-e), 0.0, ink);
+        canvas.circle(cx, top + r, r, fill);
+        canvas.fill(body, 0.0, fill);
+        canvas.fill(lip, 0.0, fill);
+        canvas.fill(clapper, 0.0, fill);
+        // A highlight down its shoulder: a printed one, flat.
+        canvas.fill(Rect::new(cx - r * 0.55, top + r * 0.7, r * 0.22, body.h * 0.9), 0.0, kirei_core::Rgba::rgb(255, 255, 255).alpha(0.45));
+    });
     if let Some(color) = dot {
-        let (cx, _) = rect.center();
-        canvas.circle(
-            cx + rect.h * 0.47,
-            rect.y + rect.h * 0.12,
-            rect.h * 0.15,
-            color,
-        );
+        let d = Rect::new(rect.right() - rect.h * 0.18, rect.y - rect.h * 0.08, rect.h * 0.36, rect.h * 0.36);
+        canvas.fill(d.inset(-1.5), 0.0, ink);
+        canvas.fill(d, 0.0, color);
     }
 }
 
@@ -205,14 +293,21 @@ impl Battery {
     }
 
     /// The whole width, for words this wide.
-    pub fn width(self, words: f32, plugged: bool) -> f32 {
-        let (bolt, _, gap) = self.bolt();
-        let bolt = if plugged { bolt + gap } else { 0.0 };
-        (bolt + words).ceil()
+    pub fn width(self, words: f32, _plugged: bool) -> f32 {
+        let (cell, _) = self.cell();
+        let (_, _, gap) = self.bolt();
+        (cell + gap + words).ceil()
+    }
+
+    /// The cell's width and height.
+    fn cell(self) -> (f32, f32) {
+        let h = (self.scale.icon() * 0.95).round();
+        ((h * 1.75).round(), h)
     }
 
     /// Draw it in `slot`: the bolt (on power) in foam, the figures in their
     /// colour, and the percent sign a step quieter, as a unit is.
+    #[allow(clippy::too_many_arguments)]
     pub fn draw(
         self,
         canvas: &mut Canvas<'_>,
@@ -221,16 +316,32 @@ impl Battery {
         figures: &Text<'_>,
         glow: f32,
         colors: &Palette,
+        t: f32,
     ) {
-        let (bolt_w, bolt_h, gap) = self.bolt();
+        let (_, _, gap) = self.bolt();
         let (_, middle) = slot.center();
         let mut x = slot.x;
-        if charge.plugged {
-            let y = (middle - bolt_h / 2.0).round();
-            let shape = BOLT_SHAPE.map(|(u, v)| (x + u * bolt_w, y + v * bolt_h));
-            canvas.polygon(&shape, colors.foam.mix(colors.text, glow * 0.25));
-            x += bolt_w + gap;
-        }
+        let (cw, ch) = self.cell();
+        let fill = if charge.plugged {
+            colors.foam
+        } else if charge.percent <= 15 {
+            colors.love
+        } else if charge.percent <= 30 {
+            colors.gold
+        } else {
+            colors.foam
+        };
+        cell(
+            canvas,
+            Rect::new(x, (middle - ch / 2.0).round(), cw, ch),
+            charge.percent,
+            charge.plugged,
+            t,
+            fill,
+            colors.base,
+        );
+        x += cw + gap;
+        let _ = BOLT_SHAPE;
         let number = Text {
             color: charge.ink.mix(colors.text, glow * 0.5),
             ..*figures
@@ -286,11 +397,7 @@ mod tests {
             let w = (h * figure::aspect(figure, PEN)).round();
             let rect = Rect::new(40.0, 40.0, w, h);
             let image = Offscreen::render(&mut text, (260, 180), 1, |canvas| {
-                if figure == Figure::Bell {
-                    bell(canvas, rect, 0.0, None, ink);
-                } else {
-                    draw(canvas, figure, rect, ink);
-                }
+                draw(canvas, figure, rect, ink);
             });
             let (mut x0, mut y0, mut x1, mut y1) = (u32::MAX, u32::MAX, 0, 0);
             for y in 0..image.height {
