@@ -41,6 +41,11 @@ const WIDGETS_3: &str = include_str!("gtk3.css");
 
 /// The preference in dconf, as GSettings' `org.gnome.desktop.interface` has it.
 const COLOR_SCHEME: &str = "/org/gnome/desktop/interface/color-scheme";
+/// GTK's theme name. Running GTK programs reload their stylesheets, the
+/// user's `gtk.css` and so kirei's included, when it changes; kirei names
+/// Adwaita's dark or light variant, which differs between its two themes,
+/// so every switch is a change and every running GTK program follows.
+const GTK_THEME: &str = "/org/gnome/desktop/interface/gtk-theme";
 /// GTK 3's own switch, in `[Settings]` of its `settings.ini`.
 const PREFER_DARK: &str = "gtk-application-prefer-dark-theme";
 /// The GTK 3 program that outlives a theme change: the file chooser's.
@@ -55,7 +60,10 @@ pub fn apply(job: &Job<'_>) -> Result<Outcome, String> {
 
     // The preference itself, where there is a session to hold it.
     let told = host.session
-        && match kirei_sys::dconf::set_strings(&[(COLOR_SCHEME, &format!("prefer-{scheme}"))]) {
+        && match kirei_sys::dconf::set_strings(&[
+            (COLOR_SCHEME, &format!("prefer-{scheme}")),
+            (GTK_THEME, if dark { "Adwaita-dark" } else { "Adwaita" }),
+        ]) {
             Ok(()) => true,
             // No dconf on this machine: nothing keeps such a setting.
             Err(err) if err.is_unavailable() => false,

@@ -109,15 +109,6 @@ pub fn draw(canvas: &mut Canvas<'_>, figure: Figure, rect: Rect, ink: Ink) {
     figure::draw_fitted(canvas, figure, rect, ink.look(), 0.0);
 }
 
-/// [`draw`], at `t` seconds: for a figure that moves, the cup's steam.
-pub fn draw_at(canvas: &mut Canvas<'_>, figure: Figure, rect: Rect, ink: Ink, t: f32) {
-    let live = figure::Live {
-        time: Some(t),
-        amount: None,
-    };
-    draw_live(canvas, figure, rect, ink, live);
-}
-
 /// [`draw`], at a moment or an amount (see [`figure::Live`]).
 pub fn draw_live(
     canvas: &mut Canvas<'_>,

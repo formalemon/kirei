@@ -26,7 +26,7 @@ use std::{
 };
 
 use kirei_core::{
-    Awake, Context, Easing, Figure, Notices, Rgba, Transition, Tween, awake, island,
+    Awake, Context, Figure, Notices, Rgba, Transition, Tween, awake, island,
     style::{edge, space, type_scale},
 };
 use kirei_sys::{
@@ -47,7 +47,6 @@ use crate::{
     niri::{self, Around, Seen, Workspace},
     osd::{Gauge, Osd},
     sound::{self, Heard, Level, Mic},
-    water,
 };
 
 /// Gap between the islands and the screen edges.
@@ -93,8 +92,6 @@ pub enum Message {
     Playing(bool),
 }
 
-/// How slowly the clock's water fills and drains.
-const POUR: Transition = Transition::new(900, Easing::InOutCubic);
 
 /// The widest a window's name gets in the clock island.
 const MAX_TITLE: f32 = 420.0;
@@ -111,8 +108,6 @@ enum Item {
     Mic(bool),
     /// The output is muted.
     Muted,
-    /// Kept awake: the idle lock is held off.
-    Awake,
     /// The keyboard layout, when there are several.
     Layout,
     Network(Link),
@@ -228,10 +223,6 @@ pub struct Bar {
     playing: Dropdown,
     /// Whether anything plays, and a click on the clock to play or pause.
     music: Music,
-    /// How full of water the clock is (`0..=1`): full while playing.
-    water: Tween<f32>,
-    /// When the water next moves on, while it moves.
-    water_due: Option<Instant>,
     /// When the bar started: the water's clock.
     epoch: Instant,
     /// What the notification daemon last reported.
@@ -343,8 +334,6 @@ impl Bar {
             playing_due: None,
             playing: Dropdown::now_playing(),
             music: Music::new(),
-            water: Tween::new(0.0),
-            water_due: None,
             epoch: Instant::now(),
             notices: Notices::default(),
             ringing: None,
@@ -493,7 +482,6 @@ impl Bar {
         let due = self.intent_due.map_or(due, |intent| intent.min(due));
         let due = self.playing_due.map_or(due, |intent| intent.min(due));
         let due = self.bell_due.map_or(due, |intent| intent.min(due));
-        let due = self.water_due.map_or(due, |tick| tick.min(due));
         let due = self.osd.due().map_or(due, |hide| hide.min(due));
         let due = self.ambient_due.map_or(due, |tick| tick.min(due));
         cx.wake_in(due.saturating_duration_since(Instant::now()));
@@ -617,15 +605,10 @@ impl Bar {
     fn ambient_next(&self, now: Instant) -> Option<Instant> {
         let charging = self.battery.as_ref().is_some_and(|b| b.is_plugged_in() && b.percent < 100);
         let playing = self.is_playing && self.config.now_playing;
-        (self.ctx.motion.is_enabled() && (charging || playing || self.status_items().contains(&Item::Awake)))
+        (self.ctx.motion.is_enabled() && (charging || playing || self.kept_awake()))
             .then(|| now + kirei_ui::figure::TICK)
     }
 
-    /// Whether the water is moving: filling, draining, or rippling while it
-    /// plays (and still, when motion is turned down).
-    fn water_moving(&self, now: Instant) -> bool {
-        self.water.is_animating(now) || (self.water.target() > 0.0 && self.ctx.motion.is_enabled())
-    }
 
     /// Whether resting on the status island opens the control center: not
     /// when that is switched off. Over the notification history too: the
@@ -686,11 +669,6 @@ impl Bar {
         self.workspaces = workspaces;
         // The island may have changed size under a pointer that is not moving.
         self.hover(self.pointer);
-    }
-
-    /// An island's fill: its colour, as see-through as the config asks.
-    fn island_color(&self, color: Rgba) -> Rgba {
-        color.alpha(self.opacity())
     }
 
     /// How solid the islands are.
@@ -1043,19 +1021,6 @@ impl Bar {
         let card = Rect::new(island.x, cy - island.h * fold / 2.0, island.w, (island.h * fold).max(2.0));
         let face = if back { colors.gold } else { accent };
         piece(canvas, card, face, 1.0);
-        let fill = self.water.get(now);
-        let t = now.saturating_duration_since(self.epoch).as_secs_f32();
-        water::draw(
-            canvas,
-            card,
-            fill,
-            t,
-            water::Look {
-                deep: self.island_color(colors.base.mix(colors.iris, 0.5)),
-                shallow: self.island_color(colors.rose.mix(colors.base, 0.1)),
-                foam: colors.rose.mix(colors.text, 0.45),
-            },
-        );
         // Words on the card: the darker of the ground and the text.
         let cut = if colors.base.luminance() < colors.text.luminance() {
             colors.base
@@ -1114,15 +1079,18 @@ impl Bar {
         if self.sound.is_some_and(|level| level.muted) {
             items.push(Item::Muted);
         }
-        if self.awake.is_on(awake::unix_now()) {
-            items.push(Item::Awake);
-        }
+        // Kept awake is told by the cat on the stage, not by an icon here.
         if self.around.layout.is_some() {
             items.push(Item::Layout);
         }
         items.extend(self.link.map(Item::Network));
         items.extend(self.charge().map(Item::Battery));
         items
+    }
+
+    /// Whether the machine is being kept awake.
+    fn kept_awake(&self) -> bool {
+        self.awake.is_on(awake::unix_now())
     }
 
     /// An item's colour: quiet, and the bell bright when something went by
@@ -1137,7 +1105,7 @@ impl Bar {
             // Being heard or seen is worth noticing.
             Item::Share | Item::Mic(false) => colors.love,
             Item::Layout => colors.text,
-            Item::Network(_) | Item::Bell | Item::Mic(true) | Item::Muted | Item::Awake => {
+            Item::Network(_) | Item::Bell | Item::Mic(true) | Item::Muted => {
                 colors.subtle
             }
         }
@@ -1170,7 +1138,6 @@ impl Bar {
                 Figure::Microphone
             }),
             Item::Muted => Some(Figure::SpeakerMuted),
-            Item::Awake => Some(Figure::Cup),
             Item::Network(link) => Some(network(link)),
             Item::Bell => Some(if self.quiet {
                 Figure::BellOff
@@ -1370,10 +1337,6 @@ impl Bar {
                         share = Some(slot.inset_xy(-scale.gap() / 2.0, 0.0));
                         icons::draw(canvas, figure, icon, ink);
                     }
-                    // Kept awake: the steam over the cup drifts.
-                    (Item::Awake, Some(figure)) if self.ctx.motion.is_enabled() => {
-                        icons::draw_at(canvas, figure, icon, ink, t)
-                    }
                     // Wi-Fi: kirei's bars, stamped up one after another.
                     (Item::Network(Link::Wifi { bars }), _) => {
                         icons::signal(canvas, icon, bars, since, colors.foam.mix(colors.text, glow * 0.3), colors.subtle);
@@ -1537,12 +1500,10 @@ impl App for Bar {
                 cx.redraw();
             }
             Event::Message(Message::Playing(playing)) => {
-                self.is_playing = playing;
-                let now = Instant::now();
-                let target = if playing { 1.0 } else { 0.0 };
-                if self.water.target() != target {
-                    self.water.set(target, self.ctx.motion.apply(POUR), now);
-                    self.water_due = Some(now);
+                if self.is_playing != playing {
+                    self.is_playing = playing;
+                    // The stage comes or goes, and its motion with it.
+                    self.ambient_due = self.ambient_next(Instant::now());
                     self.arm(cx);
                     cx.redraw();
                 }
@@ -1576,7 +1537,7 @@ impl App for Bar {
                     // the bell rings again, once that's up.
                     let awake = self.awake.is_on(awake::unix_now());
                     let read = self.read_settings();
-                    if self.poll() || read || awake != self.status_items().contains(&Item::Awake) {
+                    if self.poll() || read || awake != self.kept_awake() {
                         cx.redraw();
                     }
                     // A card that has closed is cleaned up after here,
@@ -1584,10 +1545,6 @@ impl App for Bar {
                     self.dropdown.is_open();
                     self.playing.is_open();
                     self.calendar.is_open();
-                }
-                if self.water_due.is_some_and(|due| now >= due) {
-                    cx.redraw();
-                    self.water_due = self.water_moving(now).then(|| now + water::TICK);
                 }
                 if self.ambient_due.is_some_and(|due| now >= due) {
                     cx.redraw();
@@ -1760,11 +1717,11 @@ impl App for Bar {
         let _ = (ribbon, &mut ticking);
         // The stage, in the middle: there while music plays or the machine
         // is kept awake.
-        let awake = self.status_items().contains(&Item::Awake);
+        let awake = self.kept_awake();
         let playing = self.is_playing && self.config.now_playing;
         let u = strip.h;
-        let want = if playing { u * 3.8 } else { 0.0 }
-            + if awake { u * 3.6 } else { 0.0 }
+        let want = if playing { u * 3.6 } else { 0.0 }
+            + if awake { u * 4.6 } else { 0.0 }
             + if playing && awake { 10.0 } else { 0.0 };
         self.ribbon = None;
         if want > 0.0 && room >= want {
@@ -1779,19 +1736,17 @@ impl App for Bar {
             canvas.with_tilt(d, x, y, |canvas| {
                 let fill = if lit { colors.overlay.mix(self.ctx.accent(), 0.25) } else { colors.surface };
                 piece(canvas, stage, fill, glass());
-                let inner = stage.inset_xy(10.0, 7.0);
+                let inner = stage.inset_xy(5.0, 4.0);
                 let mut x = inner.x;
                 if playing {
-                    let eq = Rect::new(x, inner.y, u * 1.3, inner.h);
-                    crate::stage::equaliser(canvas, eq, t, self.ctx.accent(), 5);
-                    let words = Text::new("ON AIR", u * 0.36, colors.text).bold();
-                    let said = Rect::new(eq.right() + 8.0, inner.y, u * 3.8 - u * 1.3 - 28.0, inner.h);
-                    canvas.text_in(&words, said, Align::Start);
-                    x += u * 3.8 + 10.0;
+                    // The beach: waves rolling in while the music plays.
+                    let sea = Rect::new(x, inner.y, u * 3.6 - 10.0, inner.h);
+                    crate::stage::beach(canvas, sea, t, &colors);
+                    x = sea.right() + 6.0;
                 }
                 if awake {
                     let room = Rect::new(x, inner.y, inner.right() - x, inner.h);
-                    crate::stage::cat(canvas, room, t, colors.gold, colors.rose, kirei_core::look::ink());
+                    crate::stage::chase(canvas, room, t, colors.gold, colors.iris);
                 }
             });
         }
@@ -1997,7 +1952,13 @@ mod tests {
             255
         );
         bar.config.opacity = f32::NAN;
-        assert_eq!(bar.island_color(colors.base).a, 255);
+        let (nan_frame, _) = frame(&mut bar, later());
+        let island = bar.status.unwrap();
+        assert_eq!(
+            nan_frame.pixel(((island.x + 6.0) * 2.0) as u32, ((island.y + 6.0) * 2.0) as u32)[3],
+            255
+        );
+        let _ = &colors;
     }
 
     /// The pictures held to a reference in `snapshots/`; the rest are
@@ -2295,37 +2256,6 @@ mod tests {
     }
 
     #[test]
-    fn the_clock_fills_with_the_sea_while_something_plays() {
-        let mut bar = sample("rose-pine-moon");
-        let (dry, _) = frame(&mut bar, later());
-        let clock = bar.clock_island.expect("the clock is drawn");
-        bar.water.jump(1.0);
-        let (wet, _) = frame(&mut bar, later());
-        snapshot(&wet, "bar-playing");
-        // The sea along the pill's foot; above it, the words keep the
-        // island's own ground.
-        let low = ((clock.bottom() - 3.0) * 2.0) as u32;
-        let high = ((clock.y + 3.0) * 2.0) as u32;
-        let centre = ((clock.x + clock.w / 2.0) * 2.0) as u32;
-        assert_ne!(wet.pixel(centre, low), dry.pixel(centre, low));
-        assert_eq!(wet.pixel(centre, high), dry.pixel(centre, high));
-        // The words are cut out of the accent in the ground's colour.
-        let text = bar.ctx.theme.colors.base;
-        let lit = (0..wet.height)
-            .flat_map(|y| {
-                ((clock.x * 2.0) as u32..(clock.right() * 2.0) as u32).map(move |x| (x, y))
-            })
-            .filter(|&(x, y)| wet.pixel(x, y)[..3] == [text.r, text.g, text.b])
-            .count();
-        assert!(lit > 50, "{lit}");
-        // Playing, the sea moves; stopped, it ebbs and stills.
-        bar.water.set(1.0, Transition::INSTANT, Instant::now());
-        assert!(bar.water_moving(Instant::now()));
-        bar.water.set(0.0, Transition::INSTANT, Instant::now());
-        assert!(!bar.water_moving(later()));
-    }
-
-    #[test]
     fn the_bell_says_when_something_is_waiting() {
         let mut bar = sample("rose-pine-moon");
         let colors = bar.ctx.theme.colors.clone();
@@ -2475,7 +2405,6 @@ mod tests {
                     Item::Mic(true) => "mic off",
                     Item::Mic(false) => "mic",
                     Item::Muted => "muted",
-                    Item::Awake => "awake",
                     Item::Layout => "layout",
                 })
                 .collect()

@@ -23,7 +23,6 @@ mod niri;
 mod osd;
 mod sound;
 mod stage;
-mod water;
 
 use std::process::ExitCode;
 

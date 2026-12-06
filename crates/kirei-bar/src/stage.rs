@@ -1,79 +1,177 @@
 //! The bar's stage: the piece in the middle, there only while something is
-//! going on. Music playing: a little equaliser that dances, and the words.
-//! Kept awake: a cat batting a ball back and forth.
+//! going on. Music playing: a beach, its waves rolling in. Kept awake: a cat
+//! running a loop after a butterfly.
 
 use kirei_core::Rgba;
 use kirei_ui::{Canvas, Rect};
 
-/// A square of `color`, inked.
-fn block(canvas: &mut Canvas<'_>, rect: Rect, color: Rgba, ink: Rgba) {
-    canvas.fill(rect.inset(-1.5), 0.0, ink);
-    canvas.fill(rect, 0.0, color);
-}
-
-/// The equaliser: `count` inked bars in `color` bobbing at `t` seconds,
-/// each to its own beat.
-pub fn equaliser(canvas: &mut Canvas<'_>, rect: Rect, t: f32, color: Rgba, count: usize) {
+/// A beach in `rect`, `t` seconds in: the sea on the left, its waves
+/// rolling in onto the sand and drawing back, a line of foam along their
+/// edge and wet sand where they have been.
+pub fn beach(canvas: &mut Canvas<'_>, rect: Rect, t: f32, c: &kirei_core::Palette) {
     let ink = kirei_core::look::ink();
-    let gap = 3.0;
-    let w = ((rect.w - gap * (count as f32 - 1.0)) / count as f32).floor().max(2.0);
-    for i in 0..count {
-        let f = i as f32;
-        let beat = (t * (5.0 + f * 1.3) + f * 1.7).sin() * 0.5 + 0.5;
-        let beat = beat * 0.7 + 0.3 * ((t * 9.0 + f).sin() * 0.5 + 0.5);
-        let h = (rect.h * (0.2 + 0.8 * beat)).round().max(3.0);
-        let bar = Rect::new(rect.x + f * (w + gap), rect.bottom() - h, w, h);
-        block(canvas, bar, color, ink);
+    // Dry sand everywhere first.
+    canvas.fill(rect, 0.0, c.gold.mix(c.base, 0.25));
+    // Where the water reaches: in and out, a slow breath with a ripple.
+    let reach = |t: f32| 0.42 + 0.16 * (t * 1.1).sin() + 0.03 * (t * 2.7).sin();
+    let shore = |y: f32, at: f32| {
+        let f = (y - rect.y) / rect.h;
+        rect.x + rect.w * at + (f * 6.0 + t * 3.0).sin() * rect.h * 0.08 - f * rect.h * 0.25
+    };
+    let rows = (rect.h / 2.0).ceil() as usize;
+    let now = reach(t);
+    let before = reach(t - 0.6).max(now);
+    for i in 0..rows {
+        let y = rect.y + i as f32 * 2.0;
+        // Wet sand, where the wave was a moment ago.
+        let wet = shore(y, before) - rect.x;
+        canvas.fill(Rect::new(rect.x, y, wet.max(0.0), 2.0), 0.0, c.gold.mix(c.base, 0.55));
+        // The sea, deepening away from the shore.
+        let edge = shore(y, now);
+        let sea = edge - rect.x;
+        canvas.fill(Rect::new(rect.x, y, sea.max(0.0), 2.0), 0.0, c.foam.mix(c.iris, 0.45));
+        canvas.fill(Rect::new(rect.x, y, (sea * 0.55).max(0.0), 2.0), 0.0, c.iris.mix(c.base, 0.35));
+        // Foam along the edge.
+        canvas.fill(Rect::new(edge - 2.5, y, 3.0, 2.0), 0.0, c.text.alpha(0.9));
     }
-}
-
-/// A cat at the left of `rect` batting a ball, `t` seconds in. Drawn of
-/// blocks, inked, in `fur`; the ball in `ball`.
-pub fn cat(canvas: &mut Canvas<'_>, rect: Rect, t: f32, fur: Rgba, ball: Rgba, eyes: Rgba) {
-    let ink = kirei_core::look::ink();
-    let u = (rect.h / 6.0).max(1.0);
-    let floor = rect.bottom();
-    // The ball rolls out and back; the cat reaches when it comes near.
-    let swing = (t * 1.6).sin();
-    let near = ((swing + 1.0) / 2.0).powf(0.6);
-    let cat_x = rect.x + u;
-    // Body: a loaf, rising a little with each breath.
-    let breath = (t * 2.2).sin() * 0.3 * u;
-    let body = Rect::new(cat_x, floor - 5.0 * u - breath, 8.0 * u, 5.0 * u + breath);
-    // Tail: three blocks swishing.
+    // Crests rolling in toward the shore.
     for k in 0..3 {
         let k = k as f32;
-        let sway = (t * 3.0 - k * 0.8).sin() * u * (0.6 + k * 0.5);
-        let seg = Rect::new(cat_x - u * (1.2 + k * 0.9), floor - u * (2.5 + k * 1.3) + sway * 0.3, 1.4 * u, 1.4 * u);
-        block(canvas, seg.translate(sway * 0.4, 0.0), fur, ink);
+        let p = ((t * 0.35 + k / 3.0) % 1.0).powf(0.8);
+        let x = rect.x + (shore(rect.y, now) - rect.x) * p;
+        let y = rect.y + rect.h * (0.25 + 0.25 * k);
+        let w = rect.w * 0.12 * (1.0 - p * 0.5);
+        let left = (x - w).max(rect.x + 2.0);
+        if x > left {
+            canvas.fill(Rect::new(left, y, x - left, 1.5), 0.0, c.text.alpha(0.55 * (1.0 - p)));
+        }
     }
-    block(canvas, body, fur, ink);
-    // Head, with two ears, leaning toward the ball.
-    let lean = (1.0 - near) * u * 0.8;
-    let head = Rect::new(body.right() - 2.5 * u + lean, body.y - 3.0 * u, 4.5 * u, 4.0 * u);
-    for ear in [head.x + 0.3 * u, head.right() - 1.6 * u] {
-        canvas.polygon(&[(ear - 0.6, head.y + 0.5), (ear + 0.65 * u, head.y - 1.8 * u), (ear + 1.9 * u, head.y + 0.5)], ink);
-        canvas.polygon(&[(ear + 0.4, head.y + 0.5), (ear + 0.65 * u, head.y - 1.0 * u), (ear + 1.1 * u, head.y + 0.5)], fur);
+    // A little sun, low over the water.
+    canvas.circle(rect.x + rect.w * 0.12, rect.y + rect.h * 0.28, rect.h * 0.16, c.rose.mix(c.gold, 0.4));
+    // Inked all round, like every piece.
+    let e = 1.5;
+    canvas.fill(Rect::new(rect.x, rect.y, rect.w, e), 0.0, ink);
+    canvas.fill(Rect::new(rect.x, rect.bottom() - e, rect.w, e), 0.0, ink);
+    canvas.fill(Rect::new(rect.x, rect.y, e, rect.h), 0.0, ink);
+    canvas.fill(Rect::new(rect.right() - e, rect.y, e, rect.h), 0.0, ink);
+}
+
+/// A cat running a loop in `rect` after a butterfly, `t` seconds in. The
+/// loop is seen from the side, so it is a flat ellipse: on its far side
+/// both are a little smaller and drawn first.
+pub fn chase(canvas: &mut Canvas<'_>, rect: Rect, t: f32, fur: Rgba, wings: Rgba) {
+    let ink = kirei_core::look::ink();
+    let (cx, cy) = rect.center();
+    let u = (rect.h / 8.5).max(1.0);
+    let rx = rect.w / 2.0 - 6.5 * u;
+    let ry = rect.h * 0.14;
+    let a_cat = t * 1.5;
+    let a_fly = a_cat + 0.85;
+    let at = |a: f32| (cx + rx * a.cos(), cy + rect.h * 0.26 + ry * a.sin());
+    // Depth: the far side (sin < 0) is smaller.
+    let scale = |a: f32| 0.82 + 0.18 * (a.sin() * 0.5 + 0.5);
+    let facing = |a: f32| if a.sin() < 0.0 { 1.0 } else { -1.0 };
+    let draw_cat = |canvas: &mut Canvas<'_>| {
+        let (x, y) = at(a_cat);
+        cat(canvas, x, y, u * scale(a_cat), facing(a_cat), t, fur, ink);
+    };
+    let draw_fly = |canvas: &mut Canvas<'_>| {
+        let (x, y) = at(a_fly);
+        let flutter = (t * 5.0).sin() * u * 1.6;
+        butterfly(canvas, x, y - 3.5 * u + flutter, u * scale(a_fly), t, wings, ink);
+    };
+    if a_cat.sin() < a_fly.sin() {
+        draw_cat(canvas);
+        draw_fly(canvas);
+    } else {
+        draw_fly(canvas);
+        draw_cat(canvas);
     }
-    block(canvas, head, fur, ink);
-    // Eyes: wide while the ball is near, a contented line otherwise.
-    let blink = (t * 0.7).sin() > 0.97;
-    let eh = if blink { 0.3 * u } else if near < 0.4 { 1.2 * u } else { 0.5 * u };
-    for ex in [head.x + 1.0 * u, head.right() - 1.7 * u] {
-        canvas.fill(Rect::new(ex, head.y + 1.6 * u, 0.7 * u, eh), 0.0, eyes);
+}
+
+/// A cat in profile, its feet at (`x`, `y`), running toward `dir`
+/// (`1` right, `-1` left): legs in a gallop, tail streaming behind.
+#[allow(clippy::too_many_arguments)]
+fn cat(canvas: &mut Canvas<'_>, x: f32, y: f32, u: f32, dir: f32, t: f32, fur: Rgba, ink: Rgba) {
+    // A block `ox`..`ox + w` across from the cat's middle, mirrored when it
+    // runs left.
+    let block = |canvas: &mut Canvas<'_>, ox: f32, oy: f32, w: f32, h: f32| {
+        let left = if dir > 0.0 { x + ox } else { x - ox - w };
+        let r = Rect::new(left, y + oy, w, h);
+        canvas.fill(r.inset(-1.2), 0.0, ink);
+        canvas.fill(r, 0.0, fur);
+    };
+    let stride = t * 14.0;
+    let bob = stride.sin().abs() * 0.5 * u;
+    let leg = 1.3 * u;
+    let body_y = -leg - 2.4 * u - bob;
+    // Tail, streaming back and up.
+    for k in 0..4 {
+        let k = k as f32;
+        let wave = (stride * 0.5 - k * 0.8).sin() * 0.35 * u * k;
+        block(canvas, -3.4 * u - k * 0.6 * u, body_y - k * 0.75 * u + wave, 1.2 * u, 1.2 * u);
     }
-    // The ball: out toward the right and back, bouncing.
-    let reach_x = head.right() + u;
-    let far = rect.right() - 2.2 * u;
-    let bx = reach_x + (far - reach_x) * (1.0 - near);
-    let hop = ((t * 3.2).sin().abs()) * 2.5 * u * (1.0 - near);
-    let r = 1.5 * u;
-    canvas.circle(bx, floor - r - hop, r + 1.5, ink);
-    canvas.circle(bx, floor - r - hop, r, ball);
-    canvas.fill(Rect::new(bx - r * 0.5, floor - r - hop - r * 0.5, r * 0.5, r * 0.5), 0.0, Rgba::rgb(255, 255, 255).alpha(0.6));
-    // The paw: out to the ball when it is close.
-    if near < 0.35 {
-        let paw = Rect::new(body.right() - u, floor - 1.4 * u, (bx - r - body.right() + u).max(u), 1.4 * u);
-        block(canvas, paw, fur, ink);
+    // Legs: front and back pairs reaching and gathering in turn.
+    for (k, base) in [(0.0, -2.6), (1.0, -1.6), (0.0, 1.2), (1.0, 2.2)] {
+        let swing = (stride + k * std::f32::consts::PI).sin() * 0.6 * u;
+        block(canvas, base * u + swing, -leg - bob * 0.5, 0.8 * u, leg + bob * 0.5);
+    }
+    // Body, head, ears, eye.
+    block(canvas, -3.0 * u, body_y, 6.0 * u, 2.5 * u);
+    let head_y = body_y - 1.3 * u;
+    block(canvas, 2.2 * u, head_y, 2.8 * u, 2.5 * u);
+    for ear in [2.4, 4.0] {
+        block(canvas, ear * u, head_y - 0.9 * u, 0.8 * u, 1.6 * u);
+    }
+    // The head again over the ears' feet, so they grow out of it.
+    block(canvas, 2.2 * u, head_y, 2.8 * u, 2.5 * u);
+    let eye_x = if dir > 0.0 { x + 4.0 * u } else { x - 4.0 * u - 0.6 * u };
+    canvas.fill(Rect::new(eye_x, y + head_y + 0.8 * u, 0.6 * u, 0.7 * u), 0.0, ink);
+}
+
+/// A butterfly at (`x`, `y`), its wings beating at `t`.
+fn butterfly(canvas: &mut Canvas<'_>, x: f32, y: f32, u: f32, t: f32, wings: Rgba, ink: Rgba) {
+    let beat = (t * 22.0).sin().abs().max(0.2);
+    for side in [-1.0f32, 1.0] {
+        let reach = side * 2.2 * u * beat;
+        let upper = [(x, y - 0.2 * u), (x + reach, y - 2.0 * u), (x + reach * 0.9, y + 0.1 * u)];
+        let lower = [(x, y), (x + reach * 0.75, y + 1.6 * u), (x + reach * 0.3, y + 1.5 * u)];
+        let grow = |shape: [(f32, f32); 3]| shape.map(|(a, b)| (x + (a - x) * 1.25 + side * 0.6, y + (b - y) * 1.25));
+        canvas.polygon(&grow(upper), ink);
+        canvas.polygon(&grow(lower), ink);
+        canvas.polygon(&upper, wings);
+        canvas.polygon(&lower, wings.mix(Rgba::rgb(255, 255, 255), 0.35));
+    }
+    canvas.fill(Rect::new(x - 0.35 * u, y - 1.2 * u, 0.7 * u, 2.6 * u), 0.0, ink);
+    // Antennae.
+    canvas.fill(Rect::new(x - 0.8 * u, y - 2.0 * u, 0.4 * u, 0.8 * u), 0.0, ink);
+    canvas.fill(Rect::new(x + 0.4 * u, y - 2.0 * u, 0.4 * u, 0.8 * u), 0.0, ink);
+}
+
+#[cfg(test)]
+mod tests {
+    use kirei_core::{Context, Paths};
+    use kirei_ui::{Offscreen, TextEngine};
+
+    use super::*;
+
+    /// Frames of the stage, large, when KIREI_PREVIEW names a folder.
+    #[test]
+    fn stage_frames() {
+        let ctx = Context::load_from(Paths::rooted("/nonexistent/kirei-stage"));
+        let mut text = TextEngine::new(&ctx.config.appearance);
+        let dir = std::env::var_os("KIREI_PREVIEW").map(std::path::PathBuf::from);
+        let theme = ctx.themes.get("vapor-sunset").unwrap().clone();
+        let c = theme.colors.clone();
+        for (n, t) in [0.0f32, 0.5, 1.2, 2.1, 3.0].into_iter().enumerate() {
+            let image = Offscreen::render(&mut text, (300, 36), 4, |canvas| {
+                canvas.fill(Rect::new(0.0, 0.0, 300.0, 36.0), 0.0, c.surface);
+                beach(canvas, Rect::new(4.0, 4.0, 120.0, 28.0), t, &c);
+                chase(canvas, Rect::new(130.0, 4.0, 166.0, 28.0), t, c.gold, c.iris);
+            });
+            if let Some(dir) = &dir {
+                image.save_png(dir.join(format!("stage-{n}.png"))).unwrap();
+            }
+        }
     }
 }
