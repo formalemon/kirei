@@ -1,0 +1,24 @@
+# kirei's light palette: Strawberry Milk.
+# Milky pink with lavender and mint.
+
+name = "Strawberry Milk"
+variant = "light"
+
+[colors]
+base = "#fff4f5"
+surface = "#ffffff"
+overlay = "#f6d6dd"
+muted = "#9c7a84"
+subtle = "#866670"
+text = "#4a3239"
+love = "#d9667f"
+gold = "#e0a94a"
+rose = "#f4a3b5"
+pine = "#5f9e97"
+foam = "#9fd6cf"
+iris = "#b9a8e8"
+ink = "#3d2830"
+shadow = "#3d2830"
+highlight-low = "#fdedf0"
+highlight-med = "#efc3cd"
+highlight-high = "#e5adba"

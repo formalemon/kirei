@@ -1,0 +1,43 @@
+// Layout: spacing and geometry. Colours are in theme.kdl.
+// https://niri-wm.github.io/niri/Configuration:-Layout
+
+layout {
+    // Generous breathing room, the same on every side.
+    gaps 16
+    center-focused-column "never"
+
+    preset-column-widths {
+        proportion 0.33333
+        proportion 0.5
+        proportion 0.66667
+    }
+
+    default-column-width { proportion 0.5; }
+
+    // Every window is outlined in ink. Focus shows as a shadow, not a ring.
+    focus-ring {
+        off
+    }
+
+    border {
+        on
+        width 2
+    }
+
+    // A solid offset shadow with no blur, on the focused window only: its
+    // colour is set in theme.kdl and the inactive one is transparent.
+    shadow {
+        on
+        softness 0
+        spread 0
+        offset x=5 y=5
+    }
+
+    tab-indicator {
+        width 4
+        gap 6
+        length total-proportion=0.4
+        corner-radius 0
+        place-within-column
+    }
+}

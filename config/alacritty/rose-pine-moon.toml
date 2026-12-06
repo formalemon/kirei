@@ -1,0 +1,80 @@
+# Rosé Pine Moon: the colours without enso. Written by theme/render from
+# theme/rose-pine-moon.toml and theme/templates/alacritty.toml; change
+# those, not this. With enso, its own file is imported after this and wins.
+
+[colors.primary]
+foreground = "#fbefff"
+background = "#1b1530"
+dim_foreground = "#b0a3d4"
+bright_foreground = "#fbefff"
+
+[colors.cursor]
+text = "#1b1530"
+cursor = "#ffb3d9"
+
+[colors.vi_mode_cursor]
+text = "#fbefff"
+cursor = "#564786"
+
+[colors.search.matches]
+foreground = "#b0a3d4"
+background = "#33285a"
+
+[colors.search.focused_match]
+foreground = "#1b1530"
+background = "#ffb3d9"
+
+[colors.hints.start]
+foreground = "#b0a3d4"
+background = "#261d40"
+
+[colors.hints.end]
+foreground = "#7e70a6"
+background = "#261d40"
+
+[colors.line_indicator]
+foreground = "None"
+background = "None"
+
+[colors.footer_bar]
+foreground = "#fbefff"
+background = "#261d40"
+
+[colors.selection]
+text = "#fbefff"
+background = "#43366f"
+
+[colors.normal]
+black = "#33285a"
+red = "#ff8fab"
+green = "#7f9cf0"
+yellow = "#ffd3a5"
+blue = "#9ff0e0"
+magenta = "#a5c8ff"
+cyan = "#ffb3d9"
+white = "#fbefff"
+
+[colors.bright]
+black = "#7e70a6"
+red = "#ff8fab"
+green = "#7f9cf0"
+yellow = "#ffd3a5"
+blue = "#9ff0e0"
+magenta = "#a5c8ff"
+cyan = "#ffb3d9"
+white = "#fbefff"
+
+[colors.dim]
+black = "#7e70a6"
+red = "#ff8fab"
+green = "#7f9cf0"
+yellow = "#ffd3a5"
+blue = "#9ff0e0"
+magenta = "#a5c8ff"
+cyan = "#ffb3d9"
+white = "#fbefff"
+
+# A hint of the wallpaper through the terminal. With enso, its own file is
+# imported after this and sets it for the theme (terminal_opacity).
+[window]
+opacity = 0.95

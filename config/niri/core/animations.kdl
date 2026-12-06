@@ -1,0 +1,37 @@
+// Animations: short and with no bounce, as in DESIGN.md (100 to 220 ms).
+// Springs are critically damped (damping-ratio 1.0) and stiffer than
+// niri's defaults, so the view settles fast and never overshoots.
+// https://niri-wm.github.io/niri/Configuration:-Animations
+
+animations {
+    // A window is set down like a sticker: quick in, quicker out.
+    window-open {
+        duration-ms 160
+        curve "ease-out-expo"
+    }
+
+    window-close {
+        duration-ms 120
+        curve "ease-out-quad"
+    }
+
+    workspace-switch {
+        spring damping-ratio=1.0 stiffness=1200 epsilon=0.0001
+    }
+
+    horizontal-view-movement {
+        spring damping-ratio=1.0 stiffness=1200 epsilon=0.0001
+    }
+
+    window-movement {
+        spring damping-ratio=1.0 stiffness=1200 epsilon=0.0001
+    }
+
+    window-resize {
+        spring damping-ratio=1.0 stiffness=1200 epsilon=0.0001
+    }
+
+    overview-open-close {
+        spring damping-ratio=1.0 stiffness=1200 epsilon=0.0001
+    }
+}

@@ -1,0 +1,52 @@
+// Colours — kirei. Written by theme/render from
+// theme/vapor-sunset.toml and theme/templates/niri.kdl; change those,
+// not this. With enso-ctl installed, the active enso theme's colours are
+// written over these (niri/enso/ctl.kdl), so niri follows theme switches
+// by itself.
+//
+//   base  #1b1530   overlay        #33285a   iris  #a5c8ff
+//   love  #ff8fab   highlight-med  #43366f   foam  #9ff0e0
+
+layout {
+    // Behind everything: the desktop, until a wallpaper is drawn over it.
+    background-color "#1b1530"            // base
+
+    focus-ring {
+        active-color   "#a5c8ff"          // iris
+        inactive-color "#43366f"          // highlight-med
+        urgent-color   "#ff8fab"          // love
+    }
+
+    border {
+        active-color   "#0c0918"
+        inactive-color "#0c0918"
+        urgent-color   "#ff8fab"
+    }
+
+    shadow {
+        color          "#ffb3d9"
+        inactive-color "#00000000"
+    }
+
+    tab-indicator {
+        active-color   "#a5c8ff"
+        inactive-color "#43366f"
+        urgent-color   "#ff8fab"
+    }
+
+    insert-hint {
+        color "#a5c8ff66"                 // iris, translucent
+    }
+}
+
+overview {
+    backdrop-color "#1b1530"              // base
+}
+
+recent-windows {
+    highlight {
+        active-color "#a5c8ff"
+        urgent-color "#ff8fab"
+        corner-radius 0
+    }
+}
