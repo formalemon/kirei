@@ -294,7 +294,7 @@ pub struct Files {
     running: Option<ops::Running>,
     renaming: Option<ops::Renaming>,
     /// The folder whose ticket shows, and when it was first shown.
-    ticket: Option<(PathBuf, Instant)>,
+    ticket: Vec<(PathBuf, Instant)>,
     /// The ticket is still arriving.
     ticket_moving: bool,
     /// A new folder to name as soon as it's listed.
@@ -419,7 +419,7 @@ impl Files {
             watch: None,
             running: None,
             renaming: None,
-            ticket: None,
+            ticket: Vec::new(),
             ticket_moving: false,
             rename_after: None,
             undo: Vec::new(),

@@ -1220,12 +1220,16 @@ impl Files {
         // A new folder: its ticket is stamped in afresh.
         let here = self.pane.location().to_owned();
         // (The first folder needs none: the window stamps in with it.)
-        if self.ticket.as_ref().is_none_or(|(path, _)| *path != here) {
-            let fresh = self.ticket.is_some() && self.ctx.motion.is_enabled();
+        // Each pane keeps its own; a split's two don't take turns restamping.
+        if !self.ticket.iter().any(|(path, _)| *path == here) {
+            let fresh = !self.ticket.is_empty() && self.ctx.motion.is_enabled();
             let at = if fresh { now } else { now.checked_sub(std::time::Duration::from_secs(1)).unwrap_or(now) };
-            self.ticket = Some((here, at));
+            self.ticket.push((here.clone(), at));
+            if self.ticket.len() > 4 {
+                self.ticket.remove(0);
+            }
         }
-        let since = self.ticket.as_ref().map_or(1.0, |(_, at)| now.saturating_duration_since(*at).as_secs_f32());
+        let since = self.ticket.iter().find(|(path, _)| *path == here).map_or(1.0, |(_, at)| now.saturating_duration_since(*at).as_secs_f32());
         let ease = |delay: f32, length: f32| kirei_core::Easing::OutCubic.apply(((since - delay) / length).clamp(0.0, 1.0));
         let (stamp, words, fill) = (ease(0.0, 0.18), ease(0.05, 0.2), ease(0.1, 0.32));
         let colors = self.ctx.theme.colors.clone();
