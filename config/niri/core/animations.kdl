@@ -8,16 +8,17 @@ animations {
     window-open {
         duration-ms 200
         curve "ease-out-expo"
-        // Stamped down: it lands from above and to the left, as kirei's
-        // cards do, its edge drawn in at once.
+        // Stamped down: it lands from above and to the left onto its own
+        // hard shadow, which shows in ink where it hasn't landed yet.
         custom-shader r"
             vec4 open_color(vec3 coords_geo, vec3 size_geo) {
                 float p = niri_clamped_progress;
-                vec2 off = (1.0 - p) * vec2(18.0) / size_geo.xy;
+                vec2 off = (1.0 - p) * vec2(22.0) / size_geo.xy;
                 vec3 c = coords_geo + vec3(off, 0.0);
-                if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0) return vec4(0.0);
-                vec4 color = texture2D(niri_tex, (niri_geo_to_tex * c).st);
-                return color * min(p * 1.6, 1.0);
+                float shown = min(p * 3.0, 1.0);
+                if (coords_geo.x < 0.0 || coords_geo.x > 1.0 || coords_geo.y < 0.0 || coords_geo.y > 1.0) return vec4(0.0);
+                if (c.x > 1.0 || c.y > 1.0) return vec4(0.075, 0.055, 0.12, 1.0) * shown;
+                return texture2D(niri_tex, (niri_geo_to_tex * c).st) * shown;
             }
         "
     }
@@ -25,15 +26,16 @@ animations {
     window-close {
         duration-ms 140
         curve "ease-out-quad"
-        // Lifted off: up and to the left, gone.
+        // Peeled up off its shadow, up and to the left, and gone.
         custom-shader r"
             vec4 close_color(vec3 coords_geo, vec3 size_geo) {
                 float p = niri_clamped_progress;
-                vec2 off = p * vec2(18.0) / size_geo.xy;
+                vec2 off = p * vec2(22.0) / size_geo.xy;
                 vec3 c = coords_geo + vec3(off, 0.0);
-                if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0) return vec4(0.0);
-                vec4 color = texture2D(niri_tex, (niri_geo_to_tex * c).st);
-                return color * (1.0 - p);
+                float left = 1.0 - p;
+                if (coords_geo.x < 0.0 || coords_geo.x > 1.0 || coords_geo.y < 0.0 || coords_geo.y > 1.0) return vec4(0.0);
+                if (c.x > 1.0 || c.y > 1.0) return vec4(0.075, 0.055, 0.12, 1.0) * left;
+                return texture2D(niri_tex, (niri_geo_to_tex * c).st) * left;
             }
         "
     }
