@@ -589,13 +589,14 @@ impl Daemon {
         now: Instant,
         buttons: &mut Vec<Hot>,
     ) {
-        let colors = &self.ctx.theme.colors;
         let presence = toast.presence(now);
-        // Arrive from the side; leave upward, toward the bar.
-        let (dx, dy) = if toast.is_leaving() {
-            (0.0, (presence - 1.0) * TRAVEL)
+        // Stamped down from up and to the left, as the workspace tag is;
+        // peeled off to the right when it goes, tipping as it lifts.
+        let leaving = toast.is_leaving();
+        let (dx, dy) = if leaving {
+            ((1.0 - presence) * TRAVEL * 3.0, (1.0 - presence) * -6.0)
         } else {
-            ((1.0 - presence) * TRAVEL, 0.0)
+            (-(1.0 - presence) * 16.0, -(1.0 - presence) * 16.0)
         };
         let card = Rect::new(
             SHADOW + dx,
@@ -604,7 +605,22 @@ impl Daemon {
             toast.height,
         );
 
-        canvas.set_opacity(presence);
+        let tip = if leaving { (1.0 - presence) * 7.0 } else { 0.0 };
+        let (tx, ty) = (card.right(), card.y);
+        canvas.with_tilt(tip, tx, ty, |canvas| self.paint_toast(canvas, toast, card, presence, leaving, buttons));
+    }
+
+    fn paint_toast(
+        &self,
+        canvas: &mut Canvas<'_>,
+        toast: &Toast,
+        card: Rect,
+        presence: f32,
+        leaving: bool,
+        buttons: &mut Vec<Hot>,
+    ) {
+        let colors = &self.ctx.theme.colors;
+        canvas.set_opacity(if leaving { presence.sqrt() } else { (presence * 3.0).min(1.0) });
         let outline = match toast.note.urgency {
             Urgency::Critical => colors.love,
             Urgency::Low | Urgency::Normal => colors.highlight_med,
@@ -679,7 +695,7 @@ impl Daemon {
                     .max_width(each - 2.0 * space::SM);
                 canvas.text_in(&label, rect, Align::Center);
                 // A toast on its way out takes no more clicks.
-                if !toast.is_leaving() {
+                if !leaving {
                     buttons.push(Hot {
                         rect,
                         id: note.id,
