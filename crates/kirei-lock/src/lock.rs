@@ -168,15 +168,15 @@ pub struct Lock {
     /// The battery, read with the clock: said at the foot of the screen
     /// once it runs low, so a laptop left locked doesn't die unnoticed.
     battery: Option<Battery>,
-    /// The desktop as it was just before locking: the cat rolls the lock
-    /// screen down over it, and back up off it on the way out.
+    /// The desktop as it was just before locking: the cat takes it away
+    /// as it falls, and on the way out it's lifted back up into view.
     stills: Vec<kirei_ui::still::Still>,
     /// When the lock screen first showed, and when it began to leave.
     shown_at: Option<Instant>,
     leaving_at: Option<Instant>,
 }
 
-/// How long the cat's roll takes, down on locking and up on leaving.
+/// How long the desktop takes to come back up on leaving.
 const ROLL: f32 = 0.9;
 
 /// At or below this, on battery, the lock screen says so.
@@ -725,15 +725,15 @@ impl Screens for Lock {
             .find(|still| still.name.is_some() && still.name == screen.name)
             .or(self.stills.first())
         {
-            let arrive = kirei_ui::roller::ARRIVE;
+            let ready = kirei_ui::roller::READY;
             let since = now.saturating_duration_since(shown_at).as_secs_f32();
             if let Some(at) = self.leaving_at {
                 let t = now.saturating_duration_since(at).as_secs_f32() / ROLL;
-                kirei_ui::roller::roll(canvas, &self.ctx.theme, still, since, (1.0 - t).max(0.0));
+                kirei_ui::roller::lift(canvas, &self.ctx.theme, still, t);
                 rolling = true;
-            } else if since < arrive + ROLL {
-                let rolled = ((since - arrive) / ROLL).clamp(0.0, 1.0);
-                kirei_ui::roller::roll(canvas, &self.ctx.theme, still, since, rolled);
+            } else if since < ready + kirei_ui::roller::END {
+                let after = (since >= ready).then_some(since - ready);
+                kirei_ui::roller::scene(canvas, &self.ctx.theme, still, since, after);
                 rolling = true;
             }
         }

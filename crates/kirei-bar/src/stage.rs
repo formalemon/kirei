@@ -214,7 +214,7 @@ fn scene(canvas: &mut Canvas<'_>, rect: Rect, t: f32, s: f32, leaving: Option<f3
             behind = false;
             y = ground;
             x = stand + run * run * (rect.right() + 8.0 * u - stand);
-            pose = Pose { lift: ((l - 1.3) / 0.4 * PI).sin().max(0.0) * 1.6 * u, step: t * 16.0, paw: 1.0 - run, crouch: 0.0 };
+            pose = Pose { lift: ((l - 1.3) / 0.4 * PI).sin().max(0.0) * 1.6 * u, step: t * 16.0, paw: 1.0 - run, crouch: 0.0, yawn: 0.0 };
         }
     }
     // The thread, trailing behind the ball in a lazy curl.

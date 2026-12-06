@@ -33,10 +33,15 @@ one program, in one design language.
   - The status readings sit on a ticket stub, separated by tear lines.
 - **The stamp.** Cards don't fade in. They're set down from the top left
   onto their own shadow.
-- **The cat paints the new theme.** No curtain, no loading screen. A
-  paint roller in the new theme's colours unrolls across the top, kirei's
-  cat drops onto it and waits while everything changes out of sight, then
-  runs on it like a log, rolling the new theme down over the old.
+- **The cat changes the theme.** No curtain, no loading screen. A box
+  drops in at the top of the screen; the cat peeks out and yawns while
+  everything changes out of sight. Then it hops out and falls down the
+  screen, taking the old theme with it, drops back into its box, and is
+  soon off after a butterfly. Locking the screen is the same cat.
+- **Everything is stamped.** Windows land on their own ink shadow and lift
+  off it when closed; notifications land from the top left and peel off
+  to the right; in the viewer, each picture drops onto the mat. Volume and
+  brightness show in the bar as kirei's own slider.
 - **Workspaces are stamped.** Switch workspace and its number lands on a
   small tag beside the workspace maps, then is gone.
 - **Night light without a button.** Tap the brightness row in the control

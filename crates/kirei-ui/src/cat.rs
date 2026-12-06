@@ -18,6 +18,8 @@ pub struct Pose {
     pub paw: f32,
     /// Legs stepping.
     pub step: f32,
+    /// A big yawn: eyes shut, mouth wide (0..1).
+    pub yawn: f32,
 }
 
 /// A chibi cat, its feet at (`x`, `y`), facing `dir` (`1` right).
@@ -53,6 +55,13 @@ pub fn cat(canvas: &mut Canvas<'_>, x: f32, y: f32, u: f32, dir: f32, t: f32, fu
     let body = Rect::new(x - 2.8 * u, body_cy - 1.5 * u, 5.6 * u, 3.0 * u);
     canvas.fill(body.inset(-line), 1.5 * u + line, ink);
     canvas.fill(body, 1.5 * u, fur);
+    // A pale belly, toward the front.
+    let cream = fur.mix(Rgba::rgb(255, 248, 235), 0.6);
+    canvas.fill(Rect::new(mx(0.2 * u) - 1.4 * u, body_cy - 0.2 * u, 2.8 * u, 1.5 * u), 0.75 * u, cream);
+    // Tabby stripes over the back.
+    for k in [-1.4f32, -0.5, 0.4] {
+        canvas.fill(Rect::new(mx(k * u) - 0.2 * u, body.y + 0.1 * u, 0.4 * u, 0.9 * u), 0.2 * u, ink.alpha(0.35));
+    }
     let (hx, hy) = (mx(2.6 * u), body_cy - 2.2 * u + pose.crouch * 0.9 * u);
     // A big round head: the cute part.
     let r = 2.8 * u;
@@ -72,12 +81,17 @@ pub fn cat(canvas: &mut Canvas<'_>, x: f32, y: f32, u: f32, dir: f32, t: f32, fu
     }
     canvas.circle(hx, hy, r + line, ink);
     canvas.circle(hx, hy, r, fur);
+    // A pale muzzle, and three tabby marks on the brow.
+    canvas.circle(hx + 0.8 * u * dir, hy + 1.0 * u, 1.25 * u, cream);
+    for k in [-0.6f32, 0.0, 0.6] {
+        canvas.fill(Rect::new(hx + (0.6 + k) * u * dir - 0.15 * u, hy - r + 0.3 * u, 0.3 * u, 0.9 * u - k.abs() * 0.4 * u), 0.15 * u, ink.alpha(0.4));
+    }
     for side in [-1.0f32, 1.0] {
         let bx = hx + side * 1.4 * u * dir;
         canvas.polygon(&[(bx - 0.45 * u, hy - 1.8 * u), (bx + side * 0.2 * u * dir, hy - r - 0.1 * u), (bx + 0.45 * u, hy - 1.8 * u)], blush.alpha(0.8));
     }
     // Big shiny eyes, two sparkles each; a blink now and then.
-    let blink = (t % 3.7) > 3.55;
+    let blink = (t % 3.7) > 3.55 || pose.yawn > 0.3;
     for ox in [0.0, 1.6] {
         let ex = hx + ox * u * dir;
         let ey = hy - 0.05 * u;
@@ -100,10 +114,16 @@ pub fn cat(canvas: &mut Canvas<'_>, x: f32, y: f32, u: f32, dir: f32, t: f32, fu
     }
     canvas.circle(hx - 0.7 * u * dir, hy + 0.9 * u, 0.45 * u, blush.alpha(0.6));
     canvas.circle(hx + 2.0 * u * dir, hy + 0.9 * u, 0.4 * u, blush.alpha(0.6));
-    // A little "w" mouth.
+    // A little "w" mouth — or, mid-yawn, wide open.
     let my = hy + 0.8 * u;
     let mxc = hx + 0.8 * u * dir;
-    canvas.fill(Rect::new(mxc - 0.45 * u, my, 0.4 * u, line * 0.8), 0.0, ink);
-    canvas.fill(Rect::new(mxc + 0.05 * u, my, 0.4 * u, line * 0.8), 0.0, ink);
+    if pose.yawn > 0.05 {
+        let open = pose.yawn;
+        canvas.fill(Rect::new(mxc - 0.55 * u - line, my - 0.1 * u - line, 1.1 * u + 2.0 * line, 1.3 * u * open + 2.0 * line), 0.55 * u, ink);
+        canvas.fill(Rect::new(mxc - 0.55 * u, my - 0.1 * u, 1.1 * u, 1.3 * u * open), 0.5 * u, Rgba::rgb(235, 110, 140));
+    } else {
+        canvas.fill(Rect::new(mxc - 0.45 * u, my, 0.4 * u, line * 0.8), 0.0, ink);
+        canvas.fill(Rect::new(mxc + 0.05 * u, my, 0.4 * u, line * 0.8), 0.0, ink);
+    }
 }
 

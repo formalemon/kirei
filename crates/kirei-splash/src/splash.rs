@@ -15,8 +15,6 @@ const COVERED: f32 = 0.42;
 /// When the curtain starts to pull away.
 const AWAY: f32 = 1.02;
 
-/// How long the roll down the screen takes.
-const WIPE: f32 = 1.1;
 /// The longest the old screen is held while everything changes behind it.
 const HOLD_MAX: Duration = Duration::from_millis(1400);
 
@@ -91,10 +89,10 @@ impl Screens for Splash {
                 let _ = wait.recv_timeout(HOLD_MAX);
                 // Everything a moment to redraw, and the cat time to land.
                 std::thread::sleep(
-                    Duration::from_millis(220).max(Duration::from_secs_f32(kirei_ui::roller::ARRIVE + 0.15).saturating_sub(begun.elapsed())),
+                    Duration::from_millis(220).max(Duration::from_secs_f32(kirei_ui::roller::READY).saturating_sub(begun.elapsed())),
                 );
                 proxy.send(Message::Wipe);
-                std::thread::sleep(Duration::from_secs_f32(WIPE) + Duration::from_millis(60));
+                std::thread::sleep(Duration::from_secs_f32(kirei_ui::roller::END) + Duration::from_millis(60));
                 proxy.send(Message::Done);
             });
             cx.redraw();
@@ -134,10 +132,10 @@ impl Screens for Splash {
                 .unwrap_or(&self.stills[0]);
             let start = *self.start.get_or_insert(now);
             let since = now.saturating_duration_since(start).as_secs_f32();
-            let t = self.wipe.map_or(0.0, |at| now.saturating_duration_since(at).as_secs_f32() / WIPE);
+            let after = self.wipe.map(|at| now.saturating_duration_since(at).as_secs_f32());
             canvas.clear(Rgba::new(0, 0, 0, 0));
-            kirei_ui::roller::roll(canvas, &self.theme, still, since, t.min(1.0));
-            return if self.wipe.is_none() || t < 1.0 { Paint::Animating } else { Paint::Idle };
+            kirei_ui::roller::scene(canvas, &self.theme, still, since, after);
+            return if after.is_none_or(|a| a < kirei_ui::roller::END) { Paint::Animating } else { Paint::Idle };
         }
         let start = *self.start.get_or_insert(now);
         let t = now.saturating_duration_since(start).as_secs_f32();
@@ -278,10 +276,10 @@ mod tests {
         }
     }
 
-    /// The roll: the old screen whole while the cat waits, half new
-    /// halfway, all new at the end.
+    /// The cat's scene: the old screen whole while it yawns, half new as
+    /// it falls, all new once it's back in its box.
     #[test]
-    fn the_cat_rolls_the_new_theme_down() {
+    fn the_cat_falls_and_the_theme_changes() {
         let ctx = Context::load_from(Paths::rooted("/nonexistent/kirei-splash"));
         let mut text = TextEngine::new(&ctx.config.appearance);
         let dir = std::env::var_os("KIREI_PREVIEW").map(std::path::PathBuf::from);
@@ -297,21 +295,32 @@ mod tests {
             }
         }
         let still = kirei_ui::still::Still { name: None, width: w, height: h, rgba };
-        let frames = [(0.15f32, 0.0f32), (0.35, 0.0), (0.8, 0.0), (1.0, 0.25), (1.2, 0.5), (1.4, 0.75), (1.7, 1.0)];
-        for (n, (since, rolled)) in frames.into_iter().enumerate() {
-            let image = Offscreen::render(&mut text, (w, h), 1, |canvas| kirei_ui::roller::roll(canvas, &theme, &still, since, rolled));
+        let frames = [
+            (0.5f32, None),
+            (0.95, None),
+            (1.5, Some(0.15f32)),
+            (1.9, Some(0.6)),
+            (2.4, Some(1.2)),
+            (2.7, Some(1.6)),
+            (3.1, Some(2.2)),
+            (3.8, Some(2.79)),
+        ];
+        for (n, (since, after)) in frames.into_iter().enumerate() {
+            let image = Offscreen::render(&mut text, (w, h), 1, |canvas| {
+                kirei_ui::roller::scene(canvas, &theme, &still, since, after);
+            });
             if let Some(dir) = &dir {
-                image.save_png(dir.join(format!("roll-{n}.png"))).unwrap();
+                image.save_png(dir.join(format!("box-{n}.png"))).unwrap();
             }
-            if rolled == 0.0 {
-                assert_eq!(image.pixel(w / 2, h - 2)[3], 255);
+            if after.is_none() {
+                assert_eq!(image.pixel(4, h - 2)[3], 255);
             }
-            if rolled == 0.5 {
-                assert_eq!(image.pixel(4, 20)[3], 0, "painted at the top");
-                assert_eq!(image.pixel(4, h - 2)[3], 255, "not yet at the bottom");
+            if after == Some(0.6) {
+                assert_eq!(image.pixel(4, 60)[3], 0, "new at the top");
+                assert_eq!(image.pixel(4, h - 2)[3], 255, "old at the bottom");
             }
-            if rolled == 1.0 {
-                assert_eq!(image.pixel(w / 2, h - 2)[3], 0);
+            if after.is_some_and(|a| a > 1.0) {
+                assert_eq!(image.pixel(4, h - 2)[3], 0);
             }
         }
     }
