@@ -69,23 +69,6 @@ impl Paths {
         self.config_dir.join("config.toml")
     }
 
-    /// Where users drop their own `*.toml` themes.
-    pub fn user_themes_dir(&self) -> PathBuf {
-        self.config_dir.join("themes")
-    }
-
-    /// Theme directories from lowest to highest priority (later ones win).
-    pub fn theme_dirs(&self) -> Vec<PathBuf> {
-        let mut dirs: Vec<PathBuf> = self
-            .data_dirs
-            .iter()
-            .rev()
-            .map(|d| d.join("themes"))
-            .collect();
-        dirs.push(self.user_themes_dir());
-        dirs
-    }
-
     /// File holding the id of the theme chosen with `kirei-ctl theme set`.
     pub fn active_theme_file(&self) -> PathBuf {
         self.state_dir.join("theme")

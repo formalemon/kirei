@@ -4,7 +4,8 @@
 #   theme/render           write the ones the palette changes
 #   theme/render --check   only say whether they are as it makes them
 #
-# The palette is theme/rose-pine-moon.toml, in kirei's own theme format.
+# The palette is Vapor Sunset, kirei's default, from the theme files kirei
+# itself is built with (crates/kirei-core/themes/vapor-sunset.toml).
 # Each template in theme/templates names colours by their role — {{base}},
 # {{rose}}, and {{iris}}66 for one with alpha — and becomes the file it
 # makes with the palette's colours in their place. Needs nothing but bash.
@@ -12,7 +13,7 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-palette=$here/theme/vapor-sunset.toml
+palette=$here/../crates/kirei-core/themes/vapor-sunset.toml
 check=0
 case ${1:-} in
     '') ;;
@@ -34,8 +35,8 @@ done <"$palette"
 
 # Each template, and the file it makes.
 declare -A makes=(
-    [alacritty.toml]=alacritty/rose-pine-moon.toml
-    [firefox.css]=firefox/rose-pine-moon.css
+    [alacritty.toml]=alacritty/vapor-sunset.toml
+    [firefox.css]=firefox/vapor-sunset.css
     [niri.kdl]=niri/core/theme.kdl
 )
 

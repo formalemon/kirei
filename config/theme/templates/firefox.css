@@ -1,7 +1,7 @@
-/* Rosé Pine Moon: Firefox's colours without kirei. Written by theme/render
-   from theme/rose-pine-moon.toml and theme/templates/firefox.css; change
-   those, not this. With kirei, userChrome.css imports its file after this
-   one, and that wins. */
+/* Vapor Sunset: Firefox's colours until kirei has written its own. Written
+   by theme/render from crates/kirei-core/themes/vapor-sunset.toml and
+   theme/templates/firefox.css; change those, not this. userChrome.css
+   imports kirei's file after this one, and that wins. */
 
 :root {
   /* The window: the tab strip and what frames the toolbars. */

@@ -190,14 +190,14 @@ mod tests {
     #[test]
     fn renders_the_palette() {
         let sandbox = Sandbox::new("niri-render");
-        let moon = render(&sandbox.job("rose-pine-moon"));
-        assert!(moon.starts_with("// Written by `kirei-ctl theme set` — Rosé Pine Moon"));
-        assert!(moon.contains(r##"background-color "#232136""##), "{moon}");
-        assert!(moon.contains(r##"active-color "#c4a7e7""##));
-        assert!(moon.contains(r##"color "#c4a7e766""##));
+        let moon = render(&sandbox.job("vapor-sunset"));
+        assert!(moon.starts_with("// Written by `kirei-ctl theme set` — Vapor Sunset"));
+        assert!(moon.contains(r##"background-color "#1b1530""##), "{moon}");
+        assert!(moon.contains(r##"active-color "#a5c8ff""##));
+        assert!(moon.contains(r##"color "#a5c8ff66""##));
         assert!(moon.contains(r##"inactive-color "#00000000""##));
-        let dawn = render(&sandbox.job("rose-pine-dawn"));
-        assert!(dawn.contains(r##"background-color "#faf4ed""##), "{dawn}");
+        let dawn = render(&sandbox.job("strawberry-milk"));
+        assert!(dawn.contains(r##"background-color "#fff4f5""##), "{dawn}");
         // Windows land on the theme's own ink.
         assert!(moon.contains("custom-shader") && moon.contains("vec4(0."), "{moon}");
         // Balanced braces: the cheapest check that Niri can read it.
@@ -211,7 +211,7 @@ mod tests {
         let mut sandbox = Sandbox::new("niri-qt");
         for (plugin, name) in [("libqgtk3.so", "gtk3"), ("libqt6ct.so", "qt6ct")] {
             qt::tests::install_plugin(&mut sandbox, plugin);
-            let text = render(&sandbox.job("rose-pine-moon"));
+            let text = render(&sandbox.job("vapor-sunset"));
             let tail = format!("\nenvironment {{\n    QT_QPA_PLATFORMTHEME \"{name}\"\n}}\n");
             assert!(text.ends_with(&tail), "{text}");
             assert_eq!(text.matches('{').count(), text.matches('}').count());
@@ -239,16 +239,16 @@ mod tests {
         let generated = ".local/state/kirei/niri.kdl";
 
         // No Niri at all: the file is written all the same, and nothing said.
-        let outcome = apply(&sandbox.job("rose-pine-dawn")).unwrap();
+        let outcome = apply(&sandbox.job("strawberry-milk")).unwrap();
         assert!(outcome.absent);
         assert_eq!(
             sandbox.read(generated),
-            render(&sandbox.job("rose-pine-dawn"))
+            render(&sandbox.job("strawberry-milk"))
         );
 
         // Niri without a config of the user's own: nowhere to add a line.
         sandbox.install("niri");
-        let outcome = apply(&sandbox.job("rose-pine-dawn")).unwrap();
+        let outcome = apply(&sandbox.job("strawberry-milk")).unwrap();
         assert!(
             outcome.note.starts_with("no Niri config found"),
             "{outcome:?}"
@@ -261,7 +261,7 @@ mod tests {
             ".config/niri/config.kdl",
             "// include \"~/.local/state/kirei/niri.kdl\"\n",
         );
-        let outcome = apply(&sandbox.job("rose-pine-dawn")).unwrap();
+        let outcome = apply(&sandbox.job("strawberry-milk")).unwrap();
         let step = outcome.step.unwrap();
         assert_eq!(step.what, "to use them, add to ~/.config/niri/config.kdl:");
         assert_eq!(
@@ -275,7 +275,7 @@ mod tests {
             "include optional=true \"~/.local/state/kirei/niri.kdl\"\n",
         );
         assert_eq!(
-            apply(&sandbox.job("rose-pine-dawn")).unwrap(),
+            apply(&sandbox.job("strawberry-milk")).unwrap(),
             Outcome::done("colours updated")
         );
     }

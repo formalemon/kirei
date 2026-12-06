@@ -30,7 +30,8 @@ one program, in one design language.
   - Each workspace is a tiny map of its window columns.
   - The clock is a solid block of the accent colour, with the time cut out
     of it.
-  - The status readings sit on a ticket stub, separated by tear lines.
+  - The readings (Wi-Fi, the battery) share one sticker; the bell has its
+    own, with waiting notifications piled under it.
 - **The stamp.** Cards don't fade in. They're set down from the top left
   onto their own shadow.
 - **The cat changes the theme.** No curtain, no loading screen. The
@@ -38,9 +39,18 @@ one program, in one design language.
   machine is kept awake; the cat peeks up from the sand and yawns while
   everything changes out of sight. Then it hops out, growing as it comes,
   and falls down the screen, taking the old theme with it; it falls back in
-  at the top, as if the screen were one rolled sheet, into its sand, watches a butterfly, then slips off the side of its sand as the stage
+  at the top, as if the screen were one rolled sheet, into its sand,
+  watches a butterfly, then slips off the side of its sand as the stage
   folds away.
   Locking the screen is the same cat.
+- **The cat keeps you awake.** Keep the machine awake and the cat wakes up
+  on its stage: an ear, a yawn, a stretch. Then it lives there, never the
+  same twice. It sits and looks about, washes, trots off, loafs, stalks a
+  butterfly and pounces, bats its ball of wool, has a mad dash and skids.
+  It follows the pointer along the bar, slow-blinks at you when you rest
+  on it, and is pleased when clicked. Near the end of a timed keep-awake
+  its eyes grow heavy; when it's over, it curls up asleep and the stage
+  folds away.
 - **Everything is stamped.** Windows land on their own ink shadow and lift
   off it when closed; notifications land from the top left and peel off
   to the right; in the viewer, each picture drops onto the mat. Volume and
@@ -58,8 +68,8 @@ one program, in one design language.
   - Set `[motion] style = "auto" | "snappy" | "rich"` to choose.
 - **No title bars.** Windows are inked rectangles with flat shadows, set by
   niri. Never chrome.
-- **Two palettes.**
-  - *Vapor Sunset*: dark, with pastel pink, lilac and peach.
+- **Two palettes, and only two.**
+  - *Vapor Sunset*: dark, with pastel pink, lilac and peach. The default.
   - *Strawberry Milk*: light.
 
 ![the control centre](docs/control-centre.png)

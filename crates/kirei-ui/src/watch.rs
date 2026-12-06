@@ -63,12 +63,12 @@ mod tests {
         watch_dir(&dir, move || tx.send(()).is_ok()).expect("start watching");
         let wait = Duration::from_secs(5);
 
-        std::fs::write(dir.join("theme"), "rose-pine-dawn\n").expect("write");
+        std::fs::write(dir.join("theme"), "strawberry-milk\n").expect("write");
         rx.recv_timeout(wait).expect("a direct write is reported");
 
         // `kirei-ctl theme set` writes a temporary file and renames it over.
         while rx.try_recv().is_ok() {}
-        std::fs::write(dir.join(".theme.tmp"), "rose-pine-main\n").expect("write");
+        std::fs::write(dir.join(".theme.tmp"), "vapor-sunset\n").expect("write");
         std::fs::rename(dir.join(".theme.tmp"), dir.join("theme")).expect("rename");
         rx.recv_timeout(wait)
             .expect("an atomic replacement is reported");

@@ -216,7 +216,7 @@ fn render(panel: &mut Panel) -> Offscreen {
 
 /// The pictures held to a reference in `snapshots/`; the rest are
 /// only written, to look at.
-const CHECKED: &[&str] = &["ctl-panel-rose-pine-moon"];
+const CHECKED: &[&str] = &["ctl-panel-vapor-sunset"];
 
 fn snapshot(frame: &Offscreen, name: &str) {
     if CHECKED.contains(&name) {
@@ -244,7 +244,7 @@ fn pixel(frame: &Offscreen, x: f32, y: f32) -> [u8; 4] {
 
 #[test]
 fn the_first_page_shows_readings_sliders_and_entries() {
-    for theme in ["rose-pine-moon", "rose-pine-dawn"] {
+    for theme in ["vapor-sunset", "strawberry-milk"] {
         let (mut panel, _requests) = panel(&format!("main-{theme}"));
         kirei_core::theme::set_active(&panel.ctx.paths, theme).unwrap();
         panel.ctx.reload_theme();

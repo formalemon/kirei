@@ -255,7 +255,7 @@ pub(crate) mod tests {
     #[test]
     fn renders_one_colour_per_role_and_state() {
         let sandbox = Sandbox::new("qt-render");
-        let job = sandbox.job("rose-pine-moon");
+        let job = sandbox.job("vapor-sunset");
         for roles in [21, 22] {
             let text = render(&job, roles);
             for key in ["active_colors", "inactive_colors", "disabled_colors"] {
@@ -271,14 +271,14 @@ pub(crate) mod tests {
         }
         let text = render(&job, 22);
         let active = colors(&text, "active_colors");
-        assert_eq!(active[0], "#ffe0def4"); // WindowText: text
-        assert_eq!(active[9], "#ff2a273f"); // Base: surface
-        assert_eq!(active[10], "#ff232136"); // Window: base
-        assert_eq!(active[12], "#ffea9a97"); // Highlight: the accent
-        assert_eq!(active[21], "#ffea9a97"); // Accent
+        assert_eq!(active[0], "#fffbefff"); // WindowText: text
+        assert_eq!(active[9], "#ff261d40"); // Base: surface
+        assert_eq!(active[10], "#ff1b1530"); // Window: base
+        assert_eq!(active[12], "#ffffb3d9"); // Highlight: the accent
+        assert_eq!(active[21], "#ffffb3d9"); // Accent
         assert_eq!(colors(&text, "inactive_colors"), active);
         let disabled = colors(&text, "disabled_colors");
-        assert_eq!(disabled[0], "#ff6e6a86"); // muted
+        assert_eq!(disabled[0], "#ff7e70a6"); // muted
         assert_eq!(disabled[10], active[10]);
     }
 
@@ -309,12 +309,12 @@ pub(crate) mod tests {
     #[test]
     fn writes_a_scheme_for_each_tool_there_is() {
         let mut sandbox = Sandbox::new("qt-apply");
-        assert!(apply(&sandbox.job("rose-pine-moon")).unwrap().absent);
+        assert!(apply(&sandbox.job("vapor-sunset")).unwrap().absent);
         assert!(!sandbox.root.join(".config/qt6ct").exists());
 
         // qt6ct installed but never run: its directory is made.
         sandbox.install("qt6ct");
-        let outcome = apply(&sandbox.job("rose-pine-moon")).unwrap();
+        let outcome = apply(&sandbox.job("vapor-sunset")).unwrap();
         assert_eq!(outcome.note, "palette written");
         assert_eq!(
             outcome.step.unwrap().what,
@@ -328,7 +328,7 @@ pub(crate) mod tests {
 
         // qt5ct known by its config directory; Qt 5 gets its 21 roles.
         sandbox.write(".config/qt5ct/qt5ct.conf", "[Appearance]\nstyle=Fusion\n");
-        let outcome = apply(&sandbox.job("rose-pine-moon")).unwrap();
+        let outcome = apply(&sandbox.job("vapor-sunset")).unwrap();
         assert!(outcome.step.unwrap().what.contains("qt5ct and qt6ct"));
         let scheme = sandbox.read(".config/qt5ct/colors/kirei.conf");
         assert_eq!(colors(&scheme, "active_colors").len(), 21);
@@ -347,13 +347,13 @@ pub(crate) mod tests {
             );
         }
         assert_eq!(
-            apply(&sandbox.job("rose-pine-dawn")).unwrap(),
+            apply(&sandbox.job("strawberry-milk")).unwrap(),
             Outcome::done("palette updated")
         );
         assert!(
             sandbox
                 .read(".config/qt6ct/colors/kirei.conf")
-                .contains("#fffaf4ed")
+                .contains("#fffff4f5")
         );
     }
 
@@ -370,18 +370,18 @@ pub(crate) mod tests {
     fn qt_is_pointed_at_gtk_when_it_can_be() {
         let mut sandbox = Sandbox::new("qt-gtk");
         // Without a plugin there is nothing to point at.
-        assert_eq!(platform_theme(&sandbox.job("rose-pine-moon")), None);
+        assert_eq!(platform_theme(&sandbox.job("vapor-sunset")), None);
 
         install_plugin(&mut sandbox, "libqgtk3.so");
-        assert_eq!(platform_theme(&sandbox.job("rose-pine-moon")), Some("gtk3"));
-        let outcome = apply(&sandbox.job("rose-pine-moon")).unwrap();
+        assert_eq!(platform_theme(&sandbox.job("vapor-sunset")), Some("gtk3"));
+        let outcome = apply(&sandbox.job("vapor-sunset")).unwrap();
         assert!(!outcome.absent);
         assert!(outcome.note.contains("QT_QPA_PLATFORMTHEME=gtk3"), "{outcome:?}");
 
         // qt5ct about: its scheme is written, but nothing asked of the
         // user, since Qt is not using it.
         sandbox.install("qt5ct");
-        let outcome = apply(&sandbox.job("rose-pine-moon")).unwrap();
+        let outcome = apply(&sandbox.job("vapor-sunset")).unwrap();
         assert_eq!(outcome.step, None);
         assert!(sandbox.root.join(".config/qt5ct/colors/kirei.conf").is_file());
 
@@ -389,18 +389,18 @@ pub(crate) mod tests {
         for places in [[Place::Niri, Place::Gtk], [Place::Qt, Place::Gtk]] {
             let job = Job {
                 places: &places,
-                ..sandbox.job("rose-pine-moon")
+                ..sandbox.job("vapor-sunset")
             };
             assert_eq!(platform_theme(&job), None);
         }
 
         // The session's own choice stays; one kirei gives is no choice.
         sandbox.host.qt_platform_theme = Some("kde".into());
-        assert_eq!(platform_theme(&sandbox.job("rose-pine-moon")), None);
-        let outcome = apply(&sandbox.job("rose-pine-moon")).unwrap();
+        assert_eq!(platform_theme(&sandbox.job("vapor-sunset")), None);
+        let outcome = apply(&sandbox.job("vapor-sunset")).unwrap();
         assert!(outcome.step.unwrap().what.contains("qt5ct"));
         sandbox.host.qt_platform_theme = Some("gtk3".into());
-        assert_eq!(platform_theme(&sandbox.job("rose-pine-moon")), Some("gtk3"));
+        assert_eq!(platform_theme(&sandbox.job("vapor-sunset")), Some("gtk3"));
     }
 
     #[test]
@@ -411,10 +411,10 @@ pub(crate) mod tests {
         sandbox.ctx.config.appearance.font = "Google Sans Flex".into();
         sandbox.ctx.config.appearance.mono_font = "monospace".into();
         sandbox.ctx.config.appearance.font_size = 14.0;
-        assert_eq!(platform_theme(&sandbox.job("rose-pine-moon")), Some("qt6ct"));
+        assert_eq!(platform_theme(&sandbox.job("vapor-sunset")), Some("qt6ct"));
 
         // Never run: the config is made, with everything kirei needs.
-        let outcome = apply(&sandbox.job("rose-pine-moon")).unwrap();
+        let outcome = apply(&sandbox.job("vapor-sunset")).unwrap();
         assert!(outcome.note.contains("QT_QPA_PLATFORMTHEME=qt6ct"), "{outcome:?}");
         assert_eq!(outcome.step, None);
         let scheme = sandbox.root.join(".config/qt6ct/colors/kirei.conf");
@@ -436,13 +436,13 @@ pub(crate) mod tests {
             "[Appearance]\nstyle=kvantum\nstandard_dialogs=gtk3\n\n\
              [Interface]\ndouble_click_interval=400\n",
         );
-        apply(&sandbox.job("rose-pine-dawn")).unwrap();
+        apply(&sandbox.job("strawberry-milk")).unwrap();
         let conf = sandbox.read(".config/qt6ct/qt6ct.conf");
         let get = |group, key| keyfile::get(&conf, group, key);
         assert_eq!(get("Appearance", "style"), Some("kvantum"));
         assert_eq!(get("Appearance", "standard_dialogs"), Some("xdgdesktopportal"));
         assert_eq!(get("Interface", "double_click_interval"), Some("400"));
-        assert!(sandbox.read(".config/qt6ct/colors/kirei.conf").contains("#fffaf4ed"));
+        assert!(sandbox.read(".config/qt6ct/colors/kirei.conf").contains("#fffff4f5"));
     }
 
     #[test]

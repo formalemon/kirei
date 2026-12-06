@@ -300,7 +300,7 @@ mod tests {
         let path = |file: &str| root.join(file).to_string_lossy().into_owned();
         WallConfig {
             default: Some(path("red.png")),
-            themes: [("rose-pine-dawn".to_owned(), path("blue.png"))].into(),
+            themes: [("strawberry-milk".to_owned(), path("blue.png"))].into(),
             fit: Fit::Cover,
         }
     }
@@ -353,7 +353,7 @@ mod tests {
         assert!(!wall.refresh(start));
 
         // Switching theme brings that theme's picture in gradually.
-        theme::set_active(&paths, "rose-pine-dawn").unwrap();
+        theme::set_active(&paths, "strawberry-milk").unwrap();
         assert!(wall.refresh(start));
         let (frame, paint) = render(&mut wall, start + Duration::from_millis(210));
         assert_eq!(paint, Paint::Animating);

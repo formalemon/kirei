@@ -22,8 +22,10 @@ What it comes to, in order:
 4. A quiet boot: no text, and the first console kept graphical.
 5. A boot splash (Plymouth): the login screen's terraces while Linux starts.
 6. A login screen (greetd and kirei-greet), straight into niri.
-7. Optional: the console in Rosé Pine Moon, and the ensō above a console
+7. Optional: the console in Vapor Sunset, and the ensō above a console
    login.
+8. Optional: two permissions kirei asks for, the power profile and
+   internal disks.
 
 Steps 2, 5 and 6 are kirei's. Without kirei, skip them; the rest still
 stands.
@@ -48,7 +50,7 @@ systemd-boot's entry says, so the kernel options (step 4) apply to both
 menus. systemd-boot stays underneath it.
 
 ```sh
-cd ~/dev/kirei
+cd ~/kirei
 cargo build --release -p kirei-boot --target x86_64-unknown-uefi
 cargo run --release -p kirei-boot -- install     # prints the steps
 ```
@@ -160,7 +162,7 @@ which asks who you are and starts your session.
 
 - **With kirei**, the greeter is kirei-greet: the terraces, your name and a
   password field, then niri. `kirei-greet enable` (which
-  `install` runs when `greet` is one of the kirei tools picked) writes its
+  `install` runs) writes its
   files and prints the lines to run as root. Run it again after
   rebuilding kirei.
 - **Without kirei**, greetd's own `agreety` asks at the console, with the
@@ -187,16 +189,17 @@ If the login screen doesn't come up: Ctrl+Alt+F2, log in there, and
 `sudo systemctl disable greetd && systemctl reboot` brings the console
 login back. `journalctl -b -1 -t kirei-greet` says what went wrong.
 
-## 7. Optional: the consoles in Rosé Pine Moon
+## 7. Optional: the consoles in Vapor Sunset
 
 These show on the text consoles: 2 and up, with step 4.
 
-**Colours.** The consoles' sixteen colours, from `theme/rose-pine-moon.toml`
+**Colours.** The consoles' sixteen colours, from Vapor Sunset
+(`crates/kirei-core/themes/vapor-sunset.toml`),
 the way the terminal maps them, except that black is the base colour, so
 the console's background is the desktop's. Add to the same `options` line:
 
 ```
-vt.default_red=35,235,62,246,156,196,234,224,110,235,62,246,156,196,234,224 vt.default_grn=33,111,143,193,207,167,154,222,106,111,143,193,207,167,154,222 vt.default_blu=54,146,176,119,216,231,151,244,134,146,176,119,216,231,151,244
+vt.default_red=27,255,127,255,159,165,255,251,126,255,127,255,159,165,255,251 vt.default_grn=21,143,156,211,240,200,179,239,112,143,156,211,240,200,179,239 vt.default_blu=48,171,240,165,224,255,217,255,166,171,240,165,224,255,217,255
 ```
 
 Colour 6 (cyan) is rose here, which the next part uses. If the palette
@@ -234,3 +237,28 @@ ART
 The last line keeps what a login prompt usually says: the system's name
 and the console (`\S` and `\l`, which both the console login and agreety
 understand). To undo: `sudo mv /etc/issue.orig /etc/issue`.
+
+## 8. Optional: the power profile and internal disks
+
+Two rules in `contrib/` at the top of this repository, each for the
+`wheel` group, each explained at its head:
+
+- **The power profile** (`90-kirei-power-profile.rules`, udev): lets
+  `kirei-ctl profile`, the control center's Profile tile and the lock
+  screen's low-power hold switch the platform profile without root.
+
+  ```sh
+  sudo install -m 644 contrib/90-kirei-power-profile.rules /etc/udev/rules.d/
+  sudo udevadm control --reload
+  sudo udevadm trigger --subsystem-match=platform-profile --action=add
+  ```
+
+- **Internal disks** (`50-kirei-udisks.rules`, polkit): lets kirei-files
+  mount a second drive or a Windows partition without a password. Only
+  mounting: formatting and partitioning still need root.
+
+  ```sh
+  sudo install -m 644 contrib/50-kirei-udisks.rules /etc/polkit-1/rules.d/
+  ```
+
+To undo either, remove the file it put in `/etc`.

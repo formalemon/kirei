@@ -164,7 +164,7 @@ fn widgets_draw_in_both_themes() {
         Button, Interaction, Item, Kind, Look, Menu, Scroll, TextField, Toggle, controls, field,
     };
 
-    for theme in ["rose-pine-moon", "rose-pine-dawn"] {
+    for theme in ["vapor-sunset", "strawberry-milk"] {
         let mut ctx = Context::load_from(Paths::rooted("/nonexistent/kirei-test"));
         ctx.theme = ctx.themes.resolve(theme).0.clone();
         let colors = ctx.theme.colors.clone();
@@ -283,7 +283,7 @@ fn widgets_draw_in_both_themes() {
         #[cfg(feature = "png")]
         {
             let name = format!("widgets-{theme}");
-            if theme == "rose-pine-moon" {
+            if theme == "vapor-sunset" {
                 frame.check(env!("CARGO_MANIFEST_DIR"), &name);
             } else {
                 frame.snapshot(env!("CARGO_MANIFEST_DIR"), &name);

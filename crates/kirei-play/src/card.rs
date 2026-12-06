@@ -664,7 +664,7 @@ impl Card {
             let (first, last) = (first.inset(3.0), last.inset(3.0));
             for rect in &layout.dots {
                 let dot = rect.inset(3.0);
-                canvas.circle(
+                canvas.dot(
                     dot.x + dot.w / 2.0,
                     dot.y + dot.h / 2.0,
                     dot.w / 2.0,
@@ -688,10 +688,11 @@ impl Card {
 
         // While something plays its wave rolls on: slowly, so a frame now
         // and then; arriving, sliding, and lighting up take every frame.
-        let rolling = self.playing.get(now) > 0.0
-            || beside
+        let rolling = self.ctx.motion.is_enabled()
+            && (self.playing.get(now) > 0.0
+                || beside
                 .as_ref()
-                .is_some_and(|other| other.status == Status::Playing);
+                .is_some_and(|other| other.status == Status::Playing));
         Paint::when(
             self.presence.is_animating(now)
                 || self.playing.is_animating(now)
@@ -775,7 +776,11 @@ impl Card {
         } else {
             0.0
         };
-        let phase = now.saturating_duration_since(self.opened).as_secs_f32() * ROLL * TAU;
+        let phase = if self.ctx.motion.is_enabled() {
+            now.saturating_duration_since(self.opened).as_secs_f32() * ROLL * TAU
+        } else {
+            0.0
+        };
         wave::draw(
             canvas,
             layout.track,

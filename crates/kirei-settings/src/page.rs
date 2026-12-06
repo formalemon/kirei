@@ -123,7 +123,7 @@ pub const PAGES: &[Page] = &[
     Page {
         id: "bar",
         title: "Bar",
-        blurb: "Workspaces as little maps, the clock, and the ticket of readings.",
+        blurb: "Workspaces as little maps, the cat's stage, the readings, and the clock.",
         themes: false,
         settings: &[
             Setting {

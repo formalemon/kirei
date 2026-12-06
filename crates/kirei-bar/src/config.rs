@@ -23,9 +23,9 @@ pub struct BarConfig {
     /// Open the control center (`kirei-ctl`, when installed) under the status
     /// island while the pointer rests on it. A click opens it either way.
     pub control_center: bool,
-    /// With `kirei-play` installed: the clock turns to sea while something plays,
-    /// what's playing under it while the pointer rests there, and a click on
-    /// it to play or pause.
+    /// With `kirei-play` installed: the stage opens on the sea while
+    /// something plays, what's playing under it while the pointer rests
+    /// there, and a click on it (or the clock) to play or pause.
     pub now_playing: bool,
     /// The month under the clock while the pointer rests there and nothing
     /// is playing.

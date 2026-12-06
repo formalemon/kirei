@@ -347,7 +347,7 @@ mod tests {
             dir: root.join("greet"),
             program: PathBuf::from("/build/kirei-greet"),
             user: "kai".to_owned(),
-            base: "#232136".to_owned(),
+            base: "#1b1530".to_owned(),
             private_font: private_font(&fonts, "Google Sans Flex")
                 .map(|dir| ("Google Sans Flex".to_owned(), dir)),
             backdrop: kirei_ui::Picture::solid(4, 3, kirei_core::Rgba::rgb(1, 2, 3)),
@@ -362,7 +362,7 @@ mod tests {
         let read = |name: &str| fs::read_to_string(setup.dir.join(name)).unwrap();
         let niri = read("kirei-greet.kdl");
         assert!(niri.contains(&format!("spawn-at-startup \"{PROGRAM}\"")));
-        assert!(niri.contains("background-color \"#232136\""));
+        assert!(niri.contains("background-color \"#1b1530\""));
         let greetd = read("config.toml");
         assert!(greetd.contains(&format!("niri -c {NIRI_CONFIG}\"")));
         assert!(greetd.contains("systemd-cat --identifier=kirei-greet"));
@@ -378,7 +378,7 @@ mod tests {
         assert!(said.contains("plymouth-set-default-theme kirei"));
         let script = read("plymouth/kirei.script");
         assert!(script.contains("Image(\"backdrop.png\")"));
-        assert!(script.contains("SetBackgroundTopColor(0.1373, 0.1294, 0.2118)"));
+        assert!(script.contains("SetBackgroundTopColor(0.1059, 0.0824, 0.1882)"));
         // Still: nothing on it is redrawn.
         assert!(!script.contains("SetRefreshFunction"));
         assert!(read("plymouth/kirei.plymouth").contains("ModuleName=script"));

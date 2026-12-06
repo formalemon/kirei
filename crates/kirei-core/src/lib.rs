@@ -78,8 +78,7 @@ impl Context {
         if let Err(err) = config.overlay_chosen(&paths) {
             warnings.push(format!("{err}; ignoring what was chosen in the interface"));
         }
-        let themes = Registry::load(&paths);
-        warnings.extend_from_slice(themes.warnings());
+        let themes = Registry::builtin();
 
         let (theme, warning) = themes.resolve(&active_theme_id(&paths, &config));
         let theme = theme.clone();
@@ -88,6 +87,7 @@ impl Context {
 
         let motion = Motion::new(config.motion);
         look::set_rich(motion.is_rich());
+        look::set_still(!motion.is_enabled());
         Self {
             paths,
             config,
@@ -98,9 +98,8 @@ impl Context {
         }
     }
 
-    /// Re-read the active theme (and theme files). Returns whether it changed.
+    /// Re-read the active theme. Returns whether it changed.
     pub fn reload_theme(&mut self) -> bool {
-        self.themes = Registry::load(&self.paths);
         let theme = self
             .themes
             .resolve(&active_theme_id(&self.paths, &self.config))
@@ -214,14 +213,14 @@ mod tests {
         let root = test_dir("precedence");
         let paths = Paths::rooted(&root);
         fs::create_dir_all(&paths.config_dir).unwrap();
-        fs::write(paths.config_file(), "theme = \"rose-pine-main\"\n").unwrap();
+        fs::write(paths.config_file(), "theme = \"strawberry-milk\"\n").unwrap();
 
         let mut ctx = Context::load_from(paths.clone());
-        assert_eq!(ctx.theme.id, "rose-pine-main");
+        assert_eq!(ctx.theme.id, "strawberry-milk");
 
-        theme::set_active(&paths, "rose-pine-dawn").unwrap();
+        theme::set_active(&paths, "vapor-sunset").unwrap();
         assert!(ctx.reload_theme());
-        assert_eq!(ctx.theme.id, "rose-pine-dawn");
+        assert_eq!(ctx.theme.id, "vapor-sunset");
         assert!(!ctx.reload_theme());
         fs::remove_dir_all(root).unwrap();
     }

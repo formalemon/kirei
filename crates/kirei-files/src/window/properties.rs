@@ -444,12 +444,12 @@ impl Files {
                 let tick = cell.centered(20.0, 20.0);
                 let hovered = self.hover == Some(Hit::Permission(bit));
                 if have == modes.len() && have > 0 {
-                    canvas.fill(tick, 5.0, accent);
+                    canvas.fill(tick, radius::CONTROL, accent);
                     canvas.icon(icon::CHECK, 14.0, look.base, tick, Align::Center);
                 } else if have > 0 {
                     // Some have it, some don't.
-                    canvas.stroke(tick, 5.0, stroke::FOCUS, accent);
-                    canvas.fill(tick.centered(8.0, 2.0), 1.0, accent);
+                    canvas.stroke(tick, radius::CONTROL, stroke::FOCUS, accent);
+                    canvas.fill(tick.centered(8.0, 2.0), radius::CONTROL, accent);
                 } else {
                     canvas.stroke(
                         tick,

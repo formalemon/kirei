@@ -1,7 +1,7 @@
 //! Motion tokens: easing curves, named transitions, and a retargetable tween.
 //!
 //! Everything animated in the suite goes through a [`Transition`] so the feel
-//! stays consistent — smooth, natural easing in the 180–250 ms range, never an
+//! stays consistent — smooth, natural easing in the 100–220 ms range, never an
 //! abrupt snap. This module is pure maths over [`Instant`]; drawing lives in
 //! `kirei-ui`.
 

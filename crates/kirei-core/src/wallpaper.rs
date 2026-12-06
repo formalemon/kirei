@@ -9,7 +9,7 @@
 //! default = "~/Pictures/walls/quiet.jpg"
 //!
 //! [wall.themes]
-//! rose-pine-dawn = "~/Pictures/walls/morning.png"
+//! strawberry-milk = "~/Pictures/walls/morning.png"
 //! ```
 //!
 //! and `kirei-wall set` records it in a state file, which wins — so a
@@ -19,8 +19,8 @@
 //! When none does there is no picture, and the theme's base colour stands in.
 //!
 //! This lives in `kirei-core` because more than one tool asks the question:
-//! `kirei-wall` to draw the wallpaper, `kirei-lock` to blur it behind the
-//! password field.
+//! `kirei-wall` to draw the wallpaper, `kirei-lock` to quieten it behind
+//! the password field.
 
 use std::{
     collections::BTreeMap,
@@ -209,12 +209,12 @@ mod tests {
 
         let mut chosen = Chosen::default();
         chosen.set(None, Path::new("/walls/default.jpg"));
-        chosen.set(Some("rose-pine-dawn"), Path::new("/walls/dawn.png"));
+        chosen.set(Some("strawberry-milk"), Path::new("/walls/dawn.png"));
         chosen.save(&paths).unwrap();
         assert_eq!(Chosen::load(&paths), chosen);
 
         assert!(chosen.unset(None));
-        assert!(!chosen.unset(Some("rose-pine-moon")));
+        assert!(!chosen.unset(Some("vapor-sunset")));
         fs::remove_dir_all(root).unwrap();
     }
 

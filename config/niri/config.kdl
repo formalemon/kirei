@@ -3,11 +3,11 @@
 // https://niri-wm.github.io/niri/Configuration:-Introduction
 //
 // core/ is niri on its own: these dotfiles need nothing else.
-// kirei/ holds what each kirei tool adds (what it starts, its keys, its
-// rules), one file per tool. ./install writes the list of the tools you
-// picked to ~/.local/state/kirei/niri-kirei.kdl; without it, niri is core/.
+// kirei/ holds what each kirei part adds (what it starts, its keys, its
+// rules), one file per part. ./install writes the list of them to
+// ~/.local/state/kirei/niri-kirei.kdl; without it, niri is core/.
 
-// What an kirei tool must say first: niri takes the first section it finds
+// What a kirei tool must say first: niri takes the first section it finds
 // for a screen, so screens kept by the control center's Displays page come
 // before core/outputs.kdl. ./install writes it; without kirei it's absent.
 include optional=true "~/.local/state/kirei/niri-kirei-first.kdl"
@@ -23,5 +23,5 @@ include "core/session.kdl"   // cursor, screenshots, overlays
 include "core/binds.kdl"     // keys
 include "core/switcher.kdl"  // Super+`: the recent windows
 
-// The kirei tools picked at install, each adding to the above.
+// kirei's parts, as ./install lists them, each adding to the above.
 include optional=true "~/.local/state/kirei/niri-kirei.kdl"

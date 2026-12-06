@@ -1,11 +1,10 @@
-# kirei
+# config
 
-Dotfiles for `ren@kiri`: Niri on Arch, dressed in Rosé Pine Moon — and,
-if you want it, the [kirei](https://github.com/formalemon/kirei) desktop (bar,
-launcher, control center, notifications, wallpaper, power menu, lock, file
-manager, image viewer, password prompt, keyring, what's playing, clipboard
-history, night light, login screen). The dotfiles stand on their own: each kirei tool
-adds its part only when it's picked at install.
+Everything around kirei: niri, the shell, the terminal, Neovim, Firefox,
+the fonts and the cursor, in kirei's two palettes (Vapor Sunset, the
+default, and Strawberry Milk). `./install` at the top of the repository
+links it all into place, builds kirei, and wires every part of it into
+niri.
 
 Each directory here is one directory of `~/.config`, linked into place.
 
@@ -17,17 +16,17 @@ niri/                 the compositor
     outputs.kdl           monitors
     input.kdl             keyboard, touchpad, mouse
     layout.kdl            gaps, column widths, ring and shadow geometry
-    theme.kdl             colours, from theme/ (kirei-ctl, if picked, writes
-                          the live ones)
+    theme.kdl             colours, from theme/ (kirei-ctl writes the live
+                          ones over them)
     rules.kdl             window and layer rules
     session.kdl           cursor behaviour, screenshots, overlays
     binds.kdl             keys (volume through wpctl, media keys through
                           busctl to the first MPRIS player)
-  kirei/                 what each kirei tool adds: what it starts, its keys,
+  kirei/                what each kirei part adds: what it starts, its keys,
                         its rules — bar, launch, ctl, notify, wall, power,
-                        lock, files, auth, play (Mod+P and the media
-                        keys), clip (Mod+Ctrl+V), dusk; included only for
-                        the tools picked (keyring and view have none)
+                        lock, files, auth, keyring, play (Mod+P and the
+                        media keys), clip (Mod+Ctrl+V), dusk, settings
+                        (Mod+Comma); install includes every one there is
     first/                what a tool must say before core/: the screens
                           the control center keeps (niri reads the first
                           section it finds for a screen)
@@ -58,12 +57,13 @@ firefox/              Firefox's interface, linked into each profile
                         kirei.css, which install links to where kirei writes
                         them); rules of your own below
   user.js               the preference that lets it be styled
-theme/                the colours, without kirei
-  rose-pine-moon.toml   the palette, in kirei's own theme format
+theme/                the colours until kirei has written its own
   templates/            alacritty, Firefox, and niri, colours by role
-  render                writes their colour files from the palette (install
-                        runs it; --check only looks)
-kirei/                 kirei's settings (linked only if a tool is picked)
+  render                writes their colour files from Vapor Sunset (the
+                        theme file kirei is built with, in
+                        crates/kirei-core/themes/); install runs it,
+                        --check only looks
+kirei/                kirei's settings
   config.toml           the fonts, the cursor, the wallpaper
   wallpapers/           pictures kirei-wall shows
 system/               how the machine starts, for root to set up by hand:
@@ -75,53 +75,44 @@ system/               how the machine starts, for root to set up by hand:
 ## Install
 
 ```sh
-git clone https://github.com/formalemon/kirei ~/dev/kirei
-~/dev/kirei/install                     # link everything, then ask about kirei
-~/dev/kirei/install --kirei              # …all the kirei tools, without asking
-~/dev/kirei/install --kirei=bar,files    # …just these
-~/dev/kirei/install --no-kirei           # …none: the dotfiles alone
-~/dev/kirei/install --kirei-dev          # kirei built from ~/dev/kirei, for working on it
+git clone https://github.com/formalemon/kirei ~/kirei
+~/kirei/install
 ```
 
 `install` links each directory into `~/.config` (and the two bash files into
-`~`, the only names bash reads), makes the directories the configs expect
-(`~/Pictures/Screenshots`), and fetches the cursor and the fonts. Then it
-asks about kirei: **Y**es, all of it (the default), **n**o, or **s**ome — one
-question per tool, your last answers the defaults. For the tools picked it
-puts kirei's release on `PATH` — the newest of the series `install` names
-(0.7: whichever v0.7.x is newest), fetched into `~/.local/share/kirei/release`
-and checked against the checksum published with it — links
-`kirei/`, writes
+`~`, the only names bash reads), writes the colour files above, makes the
+directories the configs expect (`~/Pictures/Screenshots`), and fetches the
+cursor and the fonts. Then it builds kirei from this checkout, copies it to
+`~/.local/share/kirei/bin/kirei` with a `kirei-<part>` link to it for each
+part in `~/.local/bin`, links `kirei/`, writes
 `~/.local/state/kirei/niri-kirei.kdl` (the list of `niri/kirei/` parts niri
-includes), has GTK import the control center's colours, and lets kirei-files
-set itself up as every app's file chooser and what folders open in
-(`kirei-files portal enable`), kirei-view as what pictures and videos open
-in (`kirei-view enable`), kirei-listen as what sound files open in
-(`kirei-listen enable`), and kirei-keyring as the session's keyring
-(`kirei-keyring enable`). With
-kirei-greet it runs `kirei-greet enable`, which readies the login screen and
-prints the few lines root has to run; kirei runs nothing as root. Tools
-dropped on a later run are taken away again. It can be run again at any
-time; it never overwrites a file that is not its own.
+includes), and has GTK import the control center's colours. It lets
+kirei-files set itself up as every app's file chooser and what folders open
+in (`kirei-files portal enable`), kirei-view as what pictures and videos
+open in, kirei-listen as what sound files open in, and kirei-keyring as the
+session's keyring. With kirei-greet it runs `kirei-greet enable`, which
+readies the login screen and prints the few lines root has to run; kirei
+runs nothing as root. Last it sets the theme: Vapor Sunset, unless
+Strawberry Milk is chosen already.
 
-Working on kirei itself, `--kirei-dev` builds the picked tools from
-`~/dev/kirei` (or `$KIREI`) and puts those on `PATH` instead, ahead of the
-release; the choice is remembered, and `--kirei-release` goes back. A new
-kirei release reaches a machine when the pin in `install` (two lines) moves
-to it and `install` runs again.
+It can be run again at any time. It never overwrites a file that is not its
+own, and takes away only what it put there itself: fonts it no longer uses,
+and links to files here that are gone.
 
-The cursor and the fonts come from their authors' own GitHub releases, not
+The cursor and the fonts come from their authors' own releases, not
 packages: [Bibata Modern Ice](https://github.com/ful1e5/Bibata_Cursor/releases)
-into `~/.local/share/icons`, and Google Sans —
-[Flex](https://github.com/googlefonts/googlesans-flex/releases) for the
-interface, [Code](https://github.com/googlefonts/googlesans-code/releases)
-for the terminal, both under the SIL Open Font License — into
-`~/.local/share/fonts`, with [Noto Color
-Emoji](https://github.com/googlefonts/noto-emoji) (the font file of a tagged
-release, same licence) behind them for emoji. `install` downloads the pinned versions, checks each
-against the SHA-256 written in the script, and unpacks it with `bsdtar`
-(pacman's own libarchive). kirei then tells every program to use them
-(`font`, `mono_font`, and `cursor` in `kirei/config.toml`).
+into `~/.local/share/icons`, and
+[Archivo](https://github.com/Omnibus-Type/Archivo) for the interface and
+[JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) for the
+terminal, both under the SIL Open Font License, into `~/.local/share/fonts`,
+with [Noto Color Emoji](https://github.com/googlefonts/noto-emoji) (the font
+file of a tagged release, same licence) behind them for emoji. `install`
+downloads the pinned versions, checks each against the SHA-256 written in
+the script, and unpacks it with `bsdtar` (pacman's own libarchive). kirei
+then tells every program to use them (`font`, `mono_font`, and `cursor` in
+`kirei/config.toml`). The glyphs (the prompt's, and behind every font)
+come from Symbols Nerd Font, which pacman has: `pacman -S
+ttf-nerd-fonts-symbols`; `install` says if it's missing.
 
 ## Keys worth knowing
 
@@ -131,6 +122,11 @@ With the kirei tools (each key comes with its tool):
 | --- | --- |
 | `Mod+Space` | launcher (`kirei-launch`) |
 | `Mod+C` | control center (`kirei-ctl`) |
+| `Mod+Comma` | every setting, in one window (`kirei-settings`) |
+| `Mod+N` | the notifications that came in (`kirei-notify`) |
+| `Mod+P` | what's playing (`kirei-play`) |
+| `Mod+Shift+A` | keep awake, or not: the cat wakes on the bar |
+| `Mod+Shift+X` | pick a colour from the screen: its hex is copied |
 | `Mod+Shift+E` | power menu (`kirei-power`): lock, sleep, log out, restart, shut down |
 | `Mod+Ctrl+V` | clipboard history (`kirei-clip`): Enter copies the one chosen |
 | `Super+Alt+L` | lock (`kirei-lock`) — also by itself after 5 minutes alone, and before sleep |
@@ -147,11 +143,11 @@ With the kirei tools (each key comes with its tool):
 - **Wallpaper:** drop a picture in `kirei/wallpapers/` and name it in
   `kirei/config.toml`, per theme if you like. `kirei-wall list` shows which
   theme gets which.
-- **Colours:** `kirei-ctl theme set <id>` recolours kirei, niri, Alacritty,
-  Neovim, GTK dialogs, Firefox, and the shell prompt together. Without
-  kirei they are `theme/rose-pine-moon.toml`'s: change it and run
-  `theme/render` (or install). If it no longer matches kirei's own
-  rose-pine-moon, install adds it to kirei as the theme `kirei` and picks it.
+- **Colours:** `kirei-ctl theme set vapor-sunset` (or `strawberry-milk`, or
+  `kirei-ctl theme next`) recolours kirei, niri, Alacritty, Neovim, GTK
+  dialogs, Firefox, and the shell prompt together. Those two are all there
+  is. Until kirei has run, the colours are Vapor Sunset's, from
+  `theme/render`.
 - **Cursor:** `cursor` and `cursor_size` in `kirei/config.toml`, or
   `kirei-ctl cursor set <name> [size]` to try one; `kirei-ctl cursor` lists
   what is installed. niri, GTK, and everything else follow at once.
@@ -161,7 +157,7 @@ With the kirei tools (each key comes with its tool):
 ## The prompt
 
 ```
-~/dev/kirei   main ⇡1 +2 !1 ?3   12s
+~/kirei   main ⇡1 +2 !1 ?3   12s
 ❯
 ```
 

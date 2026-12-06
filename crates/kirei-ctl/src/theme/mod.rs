@@ -498,13 +498,6 @@ fn run_on(
                 writeln!(out, "  {}{:<15} {rgba}", swatch(rgba, color), role.name()).map_err(io)?;
             }
         }
-        ThemeCommand::Dirs => {
-            writeln!(out, "built-in themes are compiled into every kirei tool").map_err(io)?;
-            for dir in ctx.paths.theme_dirs().iter().rev() {
-                let note = if dir.is_dir() { "" } else { "  (not created)" };
-                writeln!(out, "{}{note}", dir.display()).map_err(io)?;
-            }
-        }
     }
     Ok(())
 }
@@ -664,7 +657,7 @@ mod tests {
     fn lists_themes_and_marks_the_active_one() {
         let sandbox = Sandbox::new("list");
         let out = run_to_string(&sandbox, ThemeCommand::List).unwrap();
-        assert_eq!(out.lines().count(), 5);
+        assert_eq!(out.lines().count(), 2);
         let active: Vec<&str> = out.lines().filter(|line| line.starts_with('●')).collect();
         assert_eq!(active.len(), 1);
         assert!(active[0].contains("vapor-sunset"));
@@ -673,10 +666,10 @@ mod tests {
     #[test]
     fn set_persists_and_next_cycles() {
         let mut sandbox = Sandbox::new("set");
-        run_to_string(&sandbox, ThemeCommand::Set("rose-pine-dawn".into())).unwrap();
+        run_to_string(&sandbox, ThemeCommand::Set("strawberry-milk".into())).unwrap();
         assert_eq!(
             theme::active(&sandbox.ctx.paths).as_deref(),
-            Some("rose-pine-dawn")
+            Some("strawberry-milk")
         );
 
         // `next` moves on from whatever is active, wrapping around.
@@ -685,12 +678,12 @@ mod tests {
             run_to_string(&sandbox, ThemeCommand::Current)
                 .unwrap()
                 .trim(),
-            "rose-pine-dawn"
+            "strawberry-milk"
         );
         run_to_string(&sandbox, ThemeCommand::Next).unwrap();
         assert_eq!(
             theme::active(&sandbox.ctx.paths).as_deref(),
-            Some("rose-pine-main")
+            Some("vapor-sunset")
         );
     }
 
@@ -698,7 +691,7 @@ mod tests {
     fn unknown_theme_is_an_error_that_lists_alternatives() {
         let sandbox = Sandbox::new("unknown");
         let err = run_to_string(&sandbox, ThemeCommand::Set("nope".into())).unwrap_err();
-        assert!(err.contains("rose-pine-moon"), "{err}");
+        assert!(err.contains("vapor-sunset"), "{err}");
         assert_eq!(theme::active(&sandbox.ctx.paths), None);
     }
 
@@ -706,10 +699,10 @@ mod tests {
     fn show_prints_every_role() {
         let sandbox = Sandbox::new("show");
         let out =
-            run_to_string(&sandbox, ThemeCommand::Show(Some("rose-pine-main".into()))).unwrap();
+            run_to_string(&sandbox, ThemeCommand::Show(Some("vapor-sunset".into()))).unwrap();
         assert_eq!(out.lines().count(), 16);
         assert!(out.contains("highlight-high"));
-        assert!(out.contains("#191724"));
+        assert!(out.contains("#1b1530"));
     }
 
     /// On a machine with none of the programs, a switch says only that kirei
@@ -718,10 +711,10 @@ mod tests {
     #[test]
     fn a_bare_machine_is_themed_quietly() {
         let sandbox = Sandbox::new("bare");
-        let out = run_to_string(&sandbox, ThemeCommand::Set("rose-pine-dawn".into())).unwrap();
+        let out = run_to_string(&sandbox, ThemeCommand::Set("strawberry-milk".into())).unwrap();
         assert_eq!(
             out,
-            "Rosé Pine Dawn (rose-pine-dawn)\n  kirei      running tools recoloured\n"
+            "Strawberry Milk (strawberry-milk)\n  kirei      running tools recoloured\n"
         );
         for file in [
             "theme",
@@ -780,7 +773,7 @@ mod tests {
         let reports = apply_on(
             &sandbox.host,
             &sandbox.ctx,
-            sandbox.theme("rose-pine-dawn"),
+            sandbox.theme("strawberry-milk"),
             &[Place::Qt, Place::Niri, Place::Niri],
         );
         let places: Vec<&str> = reports.iter().map(|report| report.place).collect();
@@ -794,7 +787,7 @@ mod tests {
             &sandbox.host,
             &sandbox.ctx,
             &[Place::Qt, Place::Niri],
-            &ThemeCommand::Set("rose-pine-dawn".into()),
+            &ThemeCommand::Set("strawberry-milk".into()),
             &mut out,
         )
         .unwrap_err();
@@ -807,7 +800,7 @@ mod tests {
     #[test]
     fn generated_files_are_left_alone_when_unchanged() {
         let sandbox = Sandbox::new("unchanged");
-        let job = sandbox.job("rose-pine-moon");
+        let job = sandbox.job("vapor-sunset");
         let file = job.generate("probe.txt", "one\n").unwrap();
         let written = fs::metadata(&file).unwrap().modified().unwrap();
         // The same text again does not touch the file.
@@ -832,8 +825,8 @@ mod tests {
     #[test]
     fn colours_with_alpha_go_out_opaque() {
         let mut sandbox = Sandbox::new("opaque");
-        let mut theme = sandbox.theme("rose-pine-moon").clone();
-        theme.colors.rose = Rgba::new(0xea, 0x9a, 0x97, 0x80);
+        let mut theme = sandbox.theme("vapor-sunset").clone();
+        theme.colors.rose = Rgba::new(0xff, 0xb3, 0xd9, 0x80);
         sandbox.ctx.theme = theme.clone();
         let job = Job {
             ctx: &sandbox.ctx,
@@ -841,6 +834,6 @@ mod tests {
             host: &sandbox.host,
             places: &Place::ALL,
         };
-        assert_eq!(job.accent().to_string(), "#ea9a97");
+        assert_eq!(job.accent().to_string(), "#ffb3d9");
     }
 }

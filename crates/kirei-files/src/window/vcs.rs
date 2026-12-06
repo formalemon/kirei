@@ -969,7 +969,7 @@ impl Files {
             },
         );
         // A dot for "a branch".
-        canvas.circle(rect.x + space::MD, rect.y + height / 2.0, 3.0, accent);
+        canvas.dot(rect.x + space::MD, rect.y + height / 2.0, 3.0, accent);
         canvas.text_in(
             &label,
             Rect::new(rect.x + space::MD + 8.0, rect.y, width, height),

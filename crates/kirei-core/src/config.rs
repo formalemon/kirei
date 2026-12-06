@@ -228,7 +228,7 @@ mod tests {
     fn parses_shared_keys_and_tool_sections() {
         let config = Config::parse(
             r#"
-            theme = "rose-pine-dawn"
+            theme = "strawberry-milk"
 
             [appearance]
             accent = "iris"
@@ -243,7 +243,7 @@ mod tests {
             "test",
         )
         .unwrap();
-        assert_eq!(config.theme.as_deref(), Some("rose-pine-dawn"));
+        assert_eq!(config.theme.as_deref(), Some("strawberry-milk"));
         assert_eq!(config.appearance.accent, Role::Iris);
         assert_eq!(config.appearance.icons, IconMode::Text);
         assert_eq!(config.appearance.font_size, 14.0);

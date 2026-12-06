@@ -374,7 +374,7 @@ mod tests {
     fn nothing_chosen_is_nothing_done() {
         let sandbox = Sandbox::new("cursor-none");
         assert_eq!(Cursor::chosen(&sandbox.ctx), None);
-        let outcome = apply(&sandbox.job("rose-pine-moon")).unwrap();
+        let outcome = apply(&sandbox.job("vapor-sunset")).unwrap();
         assert!(outcome.absent, "{outcome:?}");
         assert!(!sandbox.root.join(".local/share/icons/default").exists());
     }
@@ -500,12 +500,12 @@ mod tests {
         // sent looking for it.
         let mut sandbox = sandbox;
         sandbox.ctx.config.appearance.cursor = "Gone".into();
-        let err = apply(&sandbox.job("rose-pine-moon")).unwrap_err();
+        let err = apply(&sandbox.job("vapor-sunset")).unwrap_err();
         assert!(
             err.starts_with("Gone is not installed (looked in ~/.local/share/icons"),
             "{err}"
         );
-        assert_eq!(usable(&sandbox.job("rose-pine-moon")), None);
+        assert_eq!(usable(&sandbox.job("vapor-sunset")), None);
     }
 
     #[test]
@@ -516,7 +516,7 @@ mod tests {
         let mine = "[Icon Theme]\nInherits=Adwaita\n";
         sandbox.write(".local/share/icons/default/index.theme", mine);
 
-        let step = apply(&sandbox.job("rose-pine-moon")).unwrap().step.unwrap();
+        let step = apply(&sandbox.job("vapor-sunset")).unwrap().step.unwrap();
         assert!(
             step.what
                 .starts_with("~/.local/share/icons/default/index.theme is not kirei's")
@@ -529,6 +529,6 @@ mod tests {
             ".local/share/icons/default/index.theme",
             "[Icon Theme]\nInherits=Bibata-Modern-Ice\n",
         );
-        assert_eq!(apply(&sandbox.job("rose-pine-moon")).unwrap().step, None);
+        assert_eq!(apply(&sandbox.job("vapor-sunset")).unwrap().step, None);
     }
 }

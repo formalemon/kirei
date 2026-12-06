@@ -492,9 +492,9 @@ fn light(
 }
 
 /// How far the terraces are quietened towards the base colour behind the
-/// login, and how much they are blurred: there, but not competing.
+/// login: there, but not competing. Quietened, never blurred: kirei
+/// prints its depth.
 const BACKDROP_TINT: f32 = 0.5;
-const BACKDROP_BLUR: u32 = 2;
 
 /// The voxel scene (terraces, river, mountains) in `colors`, `size`
 /// pixels: the boot menu's picture.
@@ -543,10 +543,10 @@ pub fn life_ink(colors: &Palette, quiet: bool) -> kirei_scene::life::Ink {
     }
 }
 
-/// The scene quietened into the login screen's backdrop: softened, and
-/// half way to `base`.
+/// The scene quietened into the login screen's backdrop: half way to
+/// `base`.
 pub fn backdrop(scene: Picture, base: Rgba) -> Picture {
-    scene.blurred(BACKDROP_BLUR).tinted(base, BACKDROP_TINT)
+    scene.tinted(base, BACKDROP_TINT)
 }
 
 /// `backdrop` over `base`: the boot menu's last frame, the splash, and the

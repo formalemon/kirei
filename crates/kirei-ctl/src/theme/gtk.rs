@@ -349,14 +349,14 @@ mod tests {
     #[test]
     fn stylesheets_name_the_palette() {
         let sandbox = Sandbox::new("gtk-render");
-        let moon = render_4(&sandbox.job("rose-pine-moon"));
-        assert!(moon.starts_with("/* Written by `kirei-ctl theme set` — Rosé Pine Moon"));
-        assert!(moon.contains("  --window-bg-color: #232136;\n"), "{moon}");
-        assert!(moon.contains("  --window-fg-color: #e0def4;\n"));
+        let moon = render_4(&sandbox.job("vapor-sunset"));
+        assert!(moon.starts_with("/* Written by `kirei-ctl theme set` — Vapor Sunset"));
+        assert!(moon.contains("  --window-bg-color: #1b1530;\n"), "{moon}");
+        assert!(moon.contains("  --window-fg-color: #fbefff;\n"));
         // The accent is the configured one: rose, unless config says otherwise.
-        assert!(moon.contains("  --accent-bg-color: #ea9a97;\n"));
-        assert!(moon.contains("  --secondary-sidebar-bg-color: #2a273f;\n"));
-        assert!(moon.contains("@define-color window_bg_color #232136;\n"));
+        assert!(moon.contains("  --accent-bg-color: #ffb3d9;\n"));
+        assert!(moon.contains("  --secondary-sidebar-bg-color: #261d40;\n"));
+        assert!(moon.contains("@define-color window_bg_color #1b1530;\n"));
         assert_eq!(moon.matches('{').count(), moon.matches('}').count());
         // Every colour is said both ways.
         assert_eq!(
@@ -364,18 +364,18 @@ mod tests {
             moon.matches("@define-color ").count()
         );
 
-        let dawn = render_3(&sandbox.job("rose-pine-dawn"));
+        let dawn = render_3(&sandbox.job("strawberry-milk"));
         assert!(
-            dawn.contains("@define-color theme_bg_color #faf4ed;\n"),
+            dawn.contains("@define-color theme_bg_color #fff4f5;\n"),
             "{dawn}"
         );
-        assert!(dawn.contains("@define-color theme_selected_bg_color #d7827e;\n"));
-        assert!(dawn.contains("@define-color window_bg_color #faf4ed;\n"));
+        assert!(dawn.contains("@define-color theme_selected_bg_color #f4a3b5;\n"));
+        assert!(dawn.contains("@define-color window_bg_color #fff4f5;\n"));
         // GTK 3 knows no CSS variables.
         assert!(!dawn.contains("--"), "{dawn}");
         // The roles by name, and widget rules that use only names defined.
-        assert!(dawn.contains("@define-color kirei_highlight_med #dfdad9;\n"));
-        assert!(dawn.contains("@define-color kirei_accent #d7827e;\n"));
+        assert!(dawn.contains("@define-color kirei_highlight_med #efc3cd;\n"));
+        assert!(dawn.contains("@define-color kirei_accent #f4a3b5;\n"));
         for used in dawn
             .split('@')
             .skip(1)
@@ -401,18 +401,18 @@ mod tests {
     #[test]
     fn a_machine_without_gtk_is_passed_over() {
         let sandbox = Sandbox::new("gtk-absent");
-        let outcome = apply(&sandbox.job("rose-pine-moon")).unwrap();
+        let outcome = apply(&sandbox.job("vapor-sunset")).unwrap();
         assert!(outcome.absent, "{outcome:?}");
         // The stylesheets are there for the day it is not.
         assert!(
             sandbox
                 .read(".local/state/kirei/gtk-3.0.css")
-                .contains("#232136")
+                .contains("#1b1530")
         );
         assert!(
             sandbox
                 .read(".local/state/kirei/gtk-4.0.css")
-                .contains("#232136")
+                .contains("#1b1530")
         );
         assert!(!sandbox.root.join(".config/gtk-3.0").exists());
     }
@@ -424,7 +424,7 @@ mod tests {
         std::fs::create_dir_all(sandbox.root.join(".config/gtk-3.0")).unwrap();
 
         // No file yet: one is made, holding only the switch.
-        let outcome = apply(&sandbox.job("rose-pine-moon")).unwrap();
+        let outcome = apply(&sandbox.job("vapor-sunset")).unwrap();
         assert_eq!(outcome, Outcome::done("dark colour scheme set"));
         assert_eq!(
             sandbox.read(ini),
@@ -437,7 +437,7 @@ mod tests {
             "[Settings]\ngtk-font-name=Inter 11\ngtk-application-prefer-dark-theme=true\n\
              gtk-cursor-theme-size=24\n",
         );
-        let outcome = apply(&sandbox.job("rose-pine-dawn")).unwrap();
+        let outcome = apply(&sandbox.job("strawberry-milk")).unwrap();
         assert_eq!(outcome, Outcome::done("light colour scheme set"));
         assert_eq!(
             sandbox.read(ini),
@@ -453,7 +453,7 @@ mod tests {
         let css = sandbox.root.join(".local/state/kirei/gtk-4.0.css");
         let import = format!("@import url(\"file://{}\");", css.display());
 
-        let step = apply(&sandbox.job("rose-pine-moon")).unwrap().step.unwrap();
+        let step = apply(&sandbox.job("vapor-sunset")).unwrap().step.unwrap();
         assert_eq!(
             step.what,
             "for the palette too, add to ~/.config/gtk-4.0/gtk.css:"
@@ -464,7 +464,7 @@ mod tests {
 
         sandbox.write(".config/gtk-4.0/gtk.css", &format!("{import}\n"));
         assert_eq!(
-            apply(&sandbox.job("rose-pine-moon")).unwrap(),
+            apply(&sandbox.job("vapor-sunset")).unwrap(),
             Outcome::done("dark colour scheme set")
         );
     }

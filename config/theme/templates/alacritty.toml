@@ -1,6 +1,7 @@
-# Rosé Pine Moon: the colours without kirei. Written by theme/render from
-# theme/rose-pine-moon.toml and theme/templates/alacritty.toml; change
-# those, not this. With kirei, its own file is imported after this and wins.
+# Vapor Sunset: the colours until kirei has written its own. Written by
+# theme/render from crates/kirei-core/themes/vapor-sunset.toml and
+# theme/templates/alacritty.toml; change those, not this. kirei's own file
+# is imported after this and wins.
 
 [colors.primary]
 foreground = "{{text}}"

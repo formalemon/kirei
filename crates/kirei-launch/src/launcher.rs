@@ -928,8 +928,8 @@ impl UiApp for Launcher {
                     let running = self.running(app).is_some();
                     if running {
                         let (x, y) = (chip.right() - 1.0, chip.bottom() - 1.0);
-                        canvas.circle(x, y, 4.0, colors.surface);
-                        canvas.circle(x, y, 2.6, accent);
+                        canvas.dot(x, y, 4.0, colors.surface);
+                        canvas.dot(x, y, 2.6, accent);
                     }
                     let hint = running.then_some("Go to window · Shift+Enter new");
                     (app.name.as_str(), app.description.as_deref(), hint)

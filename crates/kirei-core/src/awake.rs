@@ -2,8 +2,9 @@
 //!
 //! Chosen in the control center (or `kirei-ctl awake`), kept as one small
 //! file in the state directory, and read by whoever cares: the lock watcher,
-//! which doesn't lock an idle machine while it's on, and the bar, which
-//! shows a cup while it is. Like the theme, neither side needs the other.
+//! which doesn't lock an idle machine while it's on, and the bar, where the
+//! cat lives on its stage while it is. Like the theme, neither side needs
+//! the other.
 
 use std::{fs, io};
 

@@ -494,7 +494,7 @@ impl TextField {
                 );
             }
             if focused && shown_caret {
-                canvas.fill(caret_rect, 1.0, style.caret);
+                canvas.fill(caret_rect, 0.0, style.caret);
             }
         });
     }

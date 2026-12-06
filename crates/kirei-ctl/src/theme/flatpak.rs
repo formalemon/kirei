@@ -83,7 +83,7 @@ mod tests {
     #[test]
     fn nothing_is_written_without_flatpak() {
         let sandbox = Sandbox::new("flatpak-absent");
-        assert!(apply(&sandbox.job("rose-pine-moon")).unwrap().absent);
+        assert!(apply(&sandbox.job("vapor-sunset")).unwrap().absent);
         assert!(!sandbox.root.join(".local/share/flatpak").exists());
     }
 
@@ -91,7 +91,7 @@ mod tests {
     fn grants_the_theme_once() {
         let mut sandbox = Sandbox::new("flatpak-grant");
         sandbox.install("flatpak");
-        let outcome = apply(&sandbox.job("rose-pine-moon")).unwrap();
+        let outcome = apply(&sandbox.job("vapor-sunset")).unwrap();
         assert_eq!(
             outcome,
             Outcome::done("sandboxed programs can read the GTK theme")
@@ -100,7 +100,7 @@ mod tests {
         assert_eq!(written, format!("[Context]\nfilesystems={GRANTS}\n"));
 
         // A second switch finds its entries there and leaves the file be.
-        apply(&sandbox.job("rose-pine-dawn")).unwrap();
+        apply(&sandbox.job("strawberry-milk")).unwrap();
         assert_eq!(sandbox.read(GLOBAL), written);
     }
 
@@ -113,7 +113,7 @@ mod tests {
             "[Context]\nsockets=wayland;\nfilesystems=~/Games;!xdg-config/gtk-3.0;\
              xdg-config/gtk-4.0;\n\n[Environment]\nGTK_THEME=Adwaita\n",
         );
-        apply(&sandbox.job("rose-pine-moon")).unwrap();
+        apply(&sandbox.job("vapor-sunset")).unwrap();
         assert_eq!(
             sandbox.read(GLOBAL),
             // gtk-3.0 stays denied, gtk-4.0 stays as it was granted; only

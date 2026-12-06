@@ -274,7 +274,7 @@ impl<'a> Form<'a> {
         if let Some((icon, color)) = self.badge {
             let badge = Rect::new(inner.x, inner.y + (row - BADGE) / 2.0, BADGE, BADGE);
             let (cx, cy) = badge.center();
-            canvas.circle(cx, cy, BADGE / 2.0, color.alpha(opacity::TINT));
+            canvas.dot(cx, cy, BADGE / 2.0, color.alpha(opacity::TINT));
             canvas.icon(icon, 20.0, color, badge, Align::Center);
             x = badge.right() + space::MD;
         }
