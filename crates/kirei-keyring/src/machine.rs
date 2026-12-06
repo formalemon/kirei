@@ -17,6 +17,9 @@ use std::{
 const SOCKET: &str = "/run/systemd/io.systemd.Credentials";
 /// Sealed under this name; opening checks it.
 const NAME: &str = "kirei-keyring";
+/// What kirei's keyring was sealed under before it was kirei: a keyring
+/// from then still opens.
+const FORMER: &str = "enso-keyring";
 
 /// What seals the master key.
 pub trait Sealer {
@@ -45,12 +48,15 @@ impl Sealer for Machine {
         {
             return Err("the sealed key doesn't read".to_owned());
         }
-        let request = format!(
-            r#"{{"method":"io.systemd.Credentials.Decrypt","parameters":{{"name":"{NAME}","blob":"{sealed}","scope":"user","uid":{}}}}}"#,
-            uid()
-        );
-        let data = field(&call(&request)?, "data")
-            .ok_or_else(|| "systemd gave nothing back".to_owned())?;
+        let decrypt = |name: &str| {
+            let request = format!(
+                r#"{{"method":"io.systemd.Credentials.Decrypt","parameters":{{"name":"{name}","blob":"{sealed}","scope":"user","uid":{}}}}}"#,
+                uid()
+            );
+            call(&request)
+        };
+        let reply = decrypt(NAME).or_else(|err| decrypt(FORMER).map_err(|_| err))?;
+        let data = field(&reply, "data").ok_or_else(|| "systemd gave nothing back".to_owned())?;
         unbase64(&data).ok_or_else(|| "systemd's answer doesn't read".to_owned())
     }
 }
