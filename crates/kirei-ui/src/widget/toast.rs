@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use kirei_core::style::{Shadow, radius, space, type_scale};
+use kirei_core::style::{space, type_scale};
 
 use crate::{Canvas, Rect, Text, widget::Look};
 
@@ -20,7 +20,7 @@ pub fn draw(canvas: &mut Canvas<'_>, text: &str, above: f32, look: &Look) {
     let measured = canvas.measure(&label);
     let (w, h) = (measured.w + 2.0 * space::LG, measured.h + 2.0 * space::MD);
     let rect = Rect::new((bounds.w - w) / 2.0, above - h - space::LG, w, h);
-    canvas.shadow(rect, radius::pill(h.min(40.0)), Shadow::FLOATING);
-    canvas.fill(rect, radius::CONTROL.max(h.min(40.0) / 2.0), look.overlay);
+    // A sticker: inked, on a hard shadow.
+    crate::sticker::sticker_on(canvas, rect, look.overlay, kirei_core::look::cast());
     canvas.text(&label, rect.x + space::LG, rect.y + space::MD);
 }

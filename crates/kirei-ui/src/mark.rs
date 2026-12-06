@@ -37,9 +37,6 @@ const GROUPS: usize = STEPS / GROUP;
 const FROM: f64 = -128.0 * PI / 180.0;
 const TO: f64 = -436.0 * PI / 180.0;
 
-/// The glow behind the mark: its alpha at rest, and how much a breath adds.
-const GLOW: f32 = 0.035;
-const GLOW_BREATH: f32 = 0.06;
 /// How much a breath swells the mark.
 const SWELL: f32 = 0.012;
 /// How far the light reaches along the stroke either side of its head,
@@ -422,14 +419,8 @@ impl Mark {
         let breathing = breath * settle;
         let brush = self.brush.get(now);
 
-        // The glow comes up as the stroke goes down: nothing before it.
-        canvas.glow(
-            centre,
-            radius * 0.2,
-            reach(radius),
-            self.ink,
-            (GLOW + GLOW_BREATH * breathing) * brush,
-        );
+        // No glow behind it: kirei never glows.
+        let _ = (breathing, brush);
 
         let scale = canvas.scale();
         let pixels = (radius * scale).round().max(1.0);

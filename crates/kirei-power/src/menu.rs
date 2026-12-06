@@ -655,16 +655,18 @@ mod tests {
     #[test]
     fn the_glint_crosses_once_on_arrival() {
         let mut menu = menu(PowerConfig::default());
+        // However long this motion style makes the glint.
+        let glint = menu.ctx.motion.apply(Transition::new(GLINT.as_millis() as u64, Easing::Linear)).duration;
         let now = Instant::now();
         assert!(menu.glint_at(now).is_some(), "it glints as the menu opens");
-        assert_eq!(menu.glint_at(now + GLINT), None);
+        assert_eq!(menu.glint_at(now + glint), None);
         press(&mut menu, Key::Right);
         let landed = menu.glint.unwrap();
         assert!(
-            menu.glint_at(landed + GLINT / 2)
+            menu.glint_at(landed + glint / 2)
                 .is_some_and(|t| (0.4..0.6).contains(&t))
         );
-        assert_eq!(menu.glint_at(landed + GLINT), None);
+        assert_eq!(menu.glint_at(landed + glint), None);
 
         menu.ctx.motion = kirei_core::Motion::none();
         press(&mut menu, Key::Right);

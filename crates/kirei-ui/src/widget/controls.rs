@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use kirei_core::{
     Icon, Palette, Rgba,
     motion::{Transition, Tween},
-    style::{Shadow, opacity, radius, space, stroke},
+    style::{opacity, space, stroke},
 };
 
 use crate::{Align, Canvas, Rect, Text};
@@ -399,8 +399,7 @@ pub fn tooltip(canvas: &mut Canvas<'_>, text: &str, anchor: Rect, bounds: Rect, 
         below
     };
     let rect = Rect::new(x, y, w, h);
-    canvas.shadow(rect, radius::CONTROL, Shadow::RAISED);
-    canvas.fill(rect, radius::CONTROL, look.overlay);
+    crate::sticker::sticker_on(canvas, rect, look.overlay, kirei_core::look::cast());
     canvas.text(&label, rect.x + space::MD, rect.y + space::SM);
 }
 

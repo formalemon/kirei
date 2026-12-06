@@ -12,9 +12,11 @@ pub mod radius {
     pub const PANEL: f32 = 0.0;
     /// Rows, buttons, inputs: square.
     pub const CONTROL: f32 = 0.0;
-    /// Fully rounded ends for a shape of the given height (active indicators, chips).
-    pub const fn pill(height: f32) -> f32 {
-        height / 2.0
+    /// What were pills (indicators, chips, fields, bars): square, as kirei
+    /// is. The one round shape is the D (`Canvas::fill_d`), kept for
+    /// notifications, tags, the media row and the primary buttons.
+    pub const fn pill(_height: f32) -> f32 {
+        0.0
     }
 }
 

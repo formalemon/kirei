@@ -436,8 +436,10 @@ fn sky(canvas: &mut Canvas<'_>, id: &str, c: &Palette) {
             (0.55, c.base),
             (1.0, c.foam.mix(c.base, 0.65)),
         ]);
-        // A pale sun, soft, low on the left.
-        canvas.glow((w * 0.2, h * 0.3), h * 0.05, h * 0.2, WHITE, 0.55);
+        // A pale sun low on the left, in flat rings.
+        for (k, a) in [(2.6f32, 0.12f32), (1.8, 0.18)] {
+            canvas.circle(w * 0.2, h * 0.3, h * 0.05 * k, WHITE.alpha(a));
+        }
         canvas.circle(w * 0.2, h * 0.3, h * 0.05, WHITE.mix(c.gold, 0.15));
     } else {
         super::wallpaper::sky(canvas, b, &[
@@ -447,9 +449,10 @@ fn sky(canvas: &mut Canvas<'_>, id: &str, c: &Palette) {
             (1.0, c.rose.mix(c.gold, 0.55)),
         ]);
         super::wallpaper::stars(canvas, Rect::new(0.0, 0.0, w, h * 0.55), c.text, 0x5eed);
-        canvas.glow((w * 0.5, h * 0.42), h * 0.18, h * 0.38, c.gold, 0.25);
-        // The grid's glow, far below.
-        canvas.glow((w * 0.5, h * 0.8), 0.0, h * 0.25, c.rose, 0.25);
+        // A flat halo round the sun: rings, not a glow.
+        for (k, a) in [(1.6f32, 0.06f32), (1.3, 0.08)] {
+            canvas.circle(w * 0.5, h * 0.42, h * 0.2 * k, c.gold.alpha(a));
+        }
         super::wallpaper::sun(canvas, w * 0.5, h * 0.42, h * 0.2, c);
     }
 }
@@ -591,11 +594,12 @@ fn over(canvas: &mut Canvas<'_>, id: &str, c: &Palette, props: &Props, t: f32) {
         let s = f.size * 0.22;
         canvas.fill(Rect::new(x, y, s, s), 0.0, foam.alpha(0.8 * (1.0 - p)));
     }
-    // Lights breathing.
+    // Lights flickering: the light's cube brightening and dimming, flat.
     for &light in &props.lights {
         let (x, y) = project(light, ox, oy, f.size);
-        let a = 0.5 + 0.3 * (t * 1.6 + light.0 as f32).sin();
-        canvas.glow((x, y + f.size * 0.5), 0.0, f.size * 2.4, if milk { WHITE } else { c.gold }, a);
+        let a = 0.25 + 0.25 * (t * 1.6 + light.0 as f32).sin();
+        let s = f.size * 0.5;
+        canvas.polygon(&[(x, y - s), (x + s * 1.7, y), (x, y + s), (x - s * 1.7, y)], WHITE.alpha(a));
     }
     // Petals off the trees, drifting down and away.
     for (k, &crown) in props.crowns.iter().enumerate() {

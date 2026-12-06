@@ -546,7 +546,7 @@ pub struct Frame {
 
 impl Frame {
     /// Draw a field's shape — the one every field in the suite has: a
-    /// pill on `fill`, ringed by how it stands. Returns where its contents
+    /// square on `fill`, inked, the accent while focused. Returns where its contents
     /// go.
     pub fn draw(self, canvas: &mut Canvas<'_>, rect: Rect, look: &Look, fill: Rgba) -> Rect {
         let pill = radius::pill(rect.h);
@@ -554,12 +554,11 @@ impl Frame {
         let (width, color) = if self.complaint {
             (stroke::FOCUS, look.danger.alpha(0.9))
         } else if self.busy {
-            (stroke::HAIRLINE, look.highlight_high)
+            (kirei_core::style::depth::INK, look.highlight_high)
         } else if self.focused {
-            let strength = if self.filled { 0.9 } else { 0.55 };
-            (stroke::FOCUS, look.accent.alpha(strength))
+            (kirei_core::style::depth::INK, look.accent)
         } else {
-            (stroke::HAIRLINE, look.highlight_med)
+            (kirei_core::style::depth::INK, kirei_core::look::ink())
         };
         canvas.stroke(rect, pill, width, color);
         rect.inset_xy(INSET, 0.0)
