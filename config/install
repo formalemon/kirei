@@ -209,6 +209,8 @@ for profile in "$config"/mozilla/firefox/*/ "$HOME"/.mozilla/firefox/*/; do
     # Where kirei writes Firefox's colours, if it ever does: userChrome.css
     # imports it by this name, so no home directory is written in it.
     point "${profile}chrome/kirei.css" "$state/kirei/firefox.css"
+    link firefox/userContent.css "${profile}chrome/userContent.css"
+    point "${profile}chrome/kirei-content.css" "$state/kirei/firefox-content.css"
     link firefox/user.js        "${profile}user.js"
 done
 ((found)) || say - "no Firefox profile yet; run again once Firefox has started"

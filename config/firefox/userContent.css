@@ -1,0 +1,10 @@
+/* Firefox's own pages (new tab, home, blank, private window, settings).
+   Linked into each profile as chrome/userContent.css by ./install; read
+   when Firefox starts.
+
+   Colours and shape: kirei's, from kirei-content.css, which
+   `kirei-ctl theme set` rewrites. Without kirei the link leads nowhere,
+   and the import is skipped. The web's own pages are left alone. */
+@import url("kirei-content.css");
+
+/* Rules of your own go below the import. */

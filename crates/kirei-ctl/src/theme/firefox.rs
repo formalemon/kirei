@@ -23,9 +23,12 @@ use super::{Job, Outcome, files, gtk::file_url, mentions};
 
 /// Name of the generated file inside the state directory.
 const FILE: &str = "firefox.css";
+/// And for kirei's pages: the new tab, home, blank.
+const CONTENT_FILE: &str = "firefox-content.css";
 
 pub fn apply(job: &Job<'_>) -> Result<Outcome, String> {
     let file = job.generate(FILE, &render(job))?;
+    job.generate(CONTENT_FILE, &render_content(job))?;
     let host = job.host;
     // Where Firefox keeps profiles: the XDG place, and the one before it.
     let roots = [
@@ -209,54 +212,309 @@ panel {{
 }}
 {shape}"##,
         banner = job.banner(),
-        shape = SHAPE
-            .replace("INK", &c_ink(job).to_string())
-            .replace("CAST", &job.colors().shadow.unwrap_or(job.colors().rose).to_string())
-            .replace("ACCENT", &accent.to_string()),
+        shape = shape(job, SHAPE),
     )
 }
 
-/// kirei's shape for Firefox's interface: square, inked, on hard shadows.
+/// kirei's shape for Firefox's interface: square, inked, on hard shadows;
+/// Archivo for its words; quick, small motion. Tokens in capitals are the
+/// palette's colours, put in by [`shape`].
 const SHAPE: &str = r#"
-/* kirei's shape: square, inked, on hard shadows. */
+/* ── kirei's shape: square, inked, on hard shadows ─────────────────────── */
 :root {
   --tab-border-radius: 0 !important;
   --toolbarbutton-border-radius: 0 !important;
   --border-radius-small: 0 !important;
   --border-radius-medium: 0 !important;
   --border-radius-large: 0 !important;
+  --border-radius-circle: 0 !important;
   --arrowpanel-border-radius: 0 !important;
   --panel-border-radius: 0 !important;
   --urlbar-container-border-radius: 0 !important;
+  --urlbar-icon-border-radius: 0 !important;
+  --tab-min-height: 32px !important;
+  --tab-block-margin: 6px !important;
+  --toolbarbutton-outer-padding: 3px !important;
+  --kirei-ink: INK;
+  --kirei-cast: CAST;
+  --kirei-accent: ACCENT;
+  --kirei-quick: 140ms cubic-bezier(0.2, 0.9, 0.3, 1);
 }
-.tab-background { border-radius: 0 !important; }
-.tabbrowser-tab[selected] .tab-background {
-  outline: 2px solid INK !important;
-  outline-offset: -2px !important;
-  box-shadow: 3px 3px 0 CAST !important;
+
+/* Archivo for the browser's own words, as for the rest of kirei. */
+:root, #navigator-toolbox, menupopup, panel, .tab-label, #urlbar-input {
+  font-family: "FONT", sans-serif !important;
 }
-.tabbrowser-tab[selected] .tab-label { font-weight: 600 !important; }
-#urlbar-background, #searchbar {
+
+/* ── the tab strip ──────────────────────────────────────────────────────── */
+#TabsToolbar { padding-inline: 6px !important; }
+.tabbrowser-tab { padding-inline: 3px !important; }
+.tab-background {
   border-radius: 0 !important;
-  border: 2px solid INK !important;
+  margin-block: 6px !important;
+  transition: background-color var(--kirei-quick), box-shadow var(--kirei-quick),
+    translate var(--kirei-quick) !important;
 }
-#urlbar[focused] > #urlbar-background {
-  outline: 2px solid ACCENT !important;
+.tabbrowser-tab:not([selected]):hover .tab-background {
+  background-color: OVERLAY !important;
+  outline: 2px solid var(--kirei-ink) !important;
   outline-offset: -2px !important;
-  box-shadow: 3px 3px 0 CAST !important;
 }
-#urlbar[open] > #urlbar-background { box-shadow: 4px 4px 0 CAST !important; }
+/* The tab in front is a sticker, on the accent's shadow. */
+.tabbrowser-tab[selected] .tab-background {
+  background-color: SURFACE !important;
+  outline: 2px solid var(--kirei-ink) !important;
+  outline-offset: -2px !important;
+  box-shadow: 3px 3px 0 var(--kirei-accent) !important;
+}
+.tabbrowser-tab[selected] .tab-label { font-weight: 700 !important; color: TEXT !important; }
+.tabbrowser-tab:not([selected]) .tab-label { color: SUBTLE !important; }
+/* Pressed: stamped down onto its shadow. */
+.tabbrowser-tab:active .tab-background {
+  translate: 2px 2px !important;
+  box-shadow: 1px 1px 0 var(--kirei-accent) !important;
+}
+.tab-close-button {
+  border-radius: 0 !important;
+  width: 20px !important; height: 20px !important; padding: 4px !important;
+}
+.tab-close-button:hover { background-color: LOVE !important; fill: INK !important; }
+/* A tab playing sound, or wanting attention: a dot of the accent. */
+.tab-icon-overlay[soundplaying] { fill: ACCENT !important; }
+.tabbrowser-tab[attention] .tab-background,
+.tabbrowser-tab[titlechanged] .tab-background {
+  background-image: linear-gradient(to top, ACCENT 0 3px, transparent 3px) !important;
+}
+#tabs-newtab-button .toolbarbutton-icon, #new-tab-button .toolbarbutton-icon {
+  background-color: OVERLAY !important;
+  outline: 2px solid var(--kirei-ink) !important;
+  outline-offset: -2px !important;
+  box-shadow: 2px 2px 0 var(--kirei-cast) !important;
+}
+
+/* ── toolbar buttons: square, a sticker under the pointer, stamped when
+   pressed ─────────────────────────────────────────────────────────────── */
 toolbarbutton .toolbarbutton-icon, toolbarbutton .toolbarbutton-badge-stack,
-toolbarbutton .toolbarbutton-text { border-radius: 0 !important; }
+toolbarbutton .toolbarbutton-text {
+  border-radius: 0 !important;
+  transition: background-color var(--kirei-quick), box-shadow var(--kirei-quick),
+    translate var(--kirei-quick) !important;
+}
+#nav-bar toolbarbutton:not([disabled]):hover > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) {
+  background-color: OVERLAY !important;
+  outline: 2px solid var(--kirei-ink) !important;
+  outline-offset: -2px !important;
+  box-shadow: 2px 2px 0 var(--kirei-cast) !important;
+}
+#nav-bar toolbarbutton:not([disabled]):is(:active, [open]) > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) {
+  background-color: ACCENT !important;
+  fill: INK !important;
+  translate: 1px 1px !important;
+  box-shadow: 1px 1px 0 var(--kirei-cast) !important;
+}
+
+/* ── the address bar ────────────────────────────────────────────────────── */
+#nav-bar { padding-block: 4px !important; border-bottom: 2px solid var(--kirei-ink) !important; }
+#urlbar, #urlbar-background, .urlbar-background, #searchbar {
+  border-radius: 0 !important;
+}
+#urlbar-background, .urlbar-background, #searchbar {
+  border-radius: 0 !important;
+  border: 2px solid var(--kirei-ink) !important;
+  background-color: BASE !important;
+  box-shadow: 3px 3px 0 var(--kirei-cast) !important;
+  transition: box-shadow var(--kirei-quick) !important;
+}
+#urlbar[focused] > :is(#urlbar-background, .urlbar-background) {
+  outline: none !important;
+  box-shadow: 4px 4px 0 var(--kirei-accent) !important;
+}
+#urlbar[open] > :is(#urlbar-background, .urlbar-background) {
+  background-color: OVERLAY !important;
+  box-shadow: 5px 5px 0 var(--kirei-accent) !important;
+}
+/* Where the page is from: a little inked chip. */
+#identity-box > box, #identity-icon-box, #tracking-protection-icon-container {
+  border-radius: 0 !important;
+}
+#identity-box[pageproxystate="valid"].verifiedDomain > #identity-icon-box,
+#identity-box[pageproxystate="valid"] #identity-icon-box:hover {
+  background-color: OVERLAY !important;
+  outline: 1.5px solid var(--kirei-ink) !important;
+  outline-offset: -1.5px !important;
+}
+#urlbar-input::selection { background-color: ACCENT !important; color: INK !important; }
+/* The suggestions: rows square; the chosen one a sticker on the accent. */
+.urlbarView-row { border-radius: 0 !important; }
+.urlbarView-row-inner { border-radius: 0 !important; }
+.urlbarView-row:hover > .urlbarView-row-inner { background-color: HIGHLIGHT !important; }
+.urlbarView-row[selected] > .urlbarView-row-inner {
+  background-color: ACCENT !important;
+  color: INK !important;
+  outline: 2px solid var(--kirei-ink) !important;
+  outline-offset: -2px !important;
+}
+.urlbarView-row[selected] .urlbarView-url, .urlbarView-row[selected] .urlbarView-action {
+  color: INK !important;
+}
+.urlbarView-favicon { border-radius: 0 !important; }
+.search-one-offs .searchbar-engine-one-off-item { border-radius: 0 !important; }
+
+/* ── menus and panels: an inked card on a hard shadow ───────────────────── */
 menupopup, panel {
   --panel-border-radius: 0 !important;
-  --panel-shadow: 4px 4px 0 CAST !important;
+  --panel-shadow-margin: 6px !important;
+  --panel-shadow: 4px 4px 0 var(--kirei-cast) !important;
+  --panel-border-color: var(--kirei-ink) !important;
 }
 menupopup::part(content), panel::part(content), .panel-arrowcontent {
-  border: 2px solid INK !important;
+  border: 2px solid var(--kirei-ink) !important;
+  border-radius: 0 !important;
+  box-shadow: 4px 4px 0 var(--kirei-cast) !important;
+}
+menuitem, menu, .subviewbutton, .toolbarbutton-1.subviewbutton {
   border-radius: 0 !important;
 }
+menupopup > :is(menuitem, menu)[_moz-menuactive],
+.subviewbutton:not([disabled]):hover {
+  background-color: HIGHLIGHT !important;
+  color: TEXT !important;
+  box-shadow: inset 3px 0 0 ACCENT !important;
+}
+menuseparator::before, toolbarseparator { border-color: HIGHLIGHT !important; }
+.panel-header { border-bottom: 2px solid var(--kirei-ink) !important; }
+button, .footer-button, .panel-button, .popup-notification-primary-button {
+  border-radius: 0 !important;
+}
+.popup-notification-primary-button, .footer-button[default], button[default] {
+  background-color: ACCENT !important;
+  color: INK !important;
+  outline: 2px solid var(--kirei-ink) !important;
+  outline-offset: -2px !important;
+  box-shadow: 2px 2px 0 var(--kirei-cast) !important;
+}
+
+/* ── the bookmarks bar, the find bar, the sidebar ───────────────────────── */
+#PersonalToolbar toolbarbutton.bookmark-item { border-radius: 0 !important; }
+#PersonalToolbar toolbarbutton.bookmark-item:hover {
+  background-color: OVERLAY !important;
+  outline: 1.5px solid var(--kirei-ink) !important;
+  outline-offset: -1.5px !important;
+}
+findbar { border-top: 2px solid var(--kirei-ink) !important; }
+.findbar-textbox {
+  border-radius: 0 !important;
+  border: 2px solid var(--kirei-ink) !important;
+  background-color: BASE !important;
+}
+.findbar-textbox[status="notfound"] { background-color: LOVE !important; color: INK !important; }
+#sidebar-main, #sidebar-box { border-inline-end: 2px solid var(--kirei-ink) !important; }
+#sidebar-splitter { border: none !important; background: var(--kirei-ink) !important; width: 2px !important; }
+/* The link shown at the foot while pointing at one. */
+#statuspanel-label {
+  border-radius: 0 !important;
+  border: 2px solid var(--kirei-ink) !important;
+  background-color: OVERLAY !important;
+  color: TEXT !important;
+  box-shadow: 3px 3px 0 var(--kirei-cast) !important;
+}
+/* The page sits under an inked edge. */
+#tabbrowser-tabbox { border-top: none !important; }
 "#;
+
+/// kirei's own pages in Firefox: the new tab, the home page, a blank page
+/// and the private window's, in the theme's colours rather than white.
+const CONTENT: &str = r#"
+@-moz-document url("about:newtab"), url("about:home"), url("about:blank"),
+  url("about:privatebrowsing"), url-prefix("about:preferences") {
+  :root, body {
+    --newtab-background-color: BASE !important;
+    --newtab-background-color-secondary: SURFACE !important;
+    --newtab-text-primary-color: TEXT !important;
+    --newtab-text-secondary-color: SUBTLE !important;
+    --in-content-page-background: BASE !important;
+    --in-content-page-color: TEXT !important;
+    --in-content-box-background: SURFACE !important;
+    --in-content-primary-button-background: ACCENT !important;
+    --in-content-primary-button-text-color: INK !important;
+    --border-radius-small: 0 !important;
+    --border-radius-medium: 0 !important;
+    --border-radius-large: 0 !important;
+    background-color: BASE !important;
+    color: TEXT !important;
+    font-family: "FONT", sans-serif !important;
+  }
+  /* The search box: a sticker. */
+  .search-handoff-button, .search-inner-wrapper input, .fake-editable {
+    border-radius: 0 !important;
+    border: 2px solid INK !important;
+    background-color: SURFACE !important;
+    box-shadow: 4px 4px 0 CAST !important;
+  }
+  /* Shortcuts: inked tiles that stamp down when pressed. */
+  .top-site-outer .tile, .top-site-outer .top-site-icon {
+    border-radius: 0 !important;
+    border: 2px solid INK !important;
+    background-color: SURFACE !important;
+    box-shadow: 3px 3px 0 CAST !important;
+    transition: box-shadow 140ms, translate 140ms !important;
+  }
+  .top-site-outer:hover .tile { box-shadow: 4px 4px 0 ACCENT !important; }
+  .top-site-outer:active .tile { translate: 2px 2px; box-shadow: 1px 1px 0 ACCENT !important; }
+  .top-site-outer .title { color: SUBTLE !important; }
+  /* Cards and widgets: inked squares on the surface. */
+  .card-outer, .ds-card, .weather-card, [class*="widget"], .ds-section .card,
+  .list-feed, .timer-widget, .clock-widget, .weatherCard {
+    border-radius: 0 !important;
+  }
+  :is(.ds-card, .card-outer, .weather-card, .weatherCard, [class*="widget"]:not([class*="widget"] *)) {
+    background-color: SURFACE !important;
+    border: 2px solid INK !important;
+    box-shadow: 3px 3px 0 CAST !important;
+  }
+  :root {
+    --newtab-background-card-color: SURFACE !important;
+    --newtab-element-secondary-color: OVERLAY !important;
+    --newtab-element-hover-color: OVERLAY !important;
+    --newtab-weather-background-color: SURFACE !important;
+    --newtab-button-background: OVERLAY !important;
+    --newtab-primary-action-background: ACCENT !important;
+  }
+  button, .button, .primary, moz-button {
+    border-radius: 0 !important;
+  }
+}
+"#;
+
+/// `template` with its colour tokens put in from `job`'s palette.
+fn shape(job: &Job<'_>, template: &str) -> String {
+    let c = job.colors();
+    let ink = c_ink(job).to_string();
+    let cast = c.shadow.unwrap_or(c.rose).to_string();
+    let font = job.ctx.config.appearance.font.clone();
+    // Longer names first, so no token is a piece of another.
+    [
+        ("HIGHLIGHT", c.highlight_med.to_string()),
+        ("SURFACE", c.surface.to_string()),
+        ("OVERLAY", c.overlay.to_string()),
+        ("SUBTLE", c.subtle.to_string()),
+        ("ACCENT", job.accent().to_string()),
+        ("BASE", c.base.to_string()),
+        ("TEXT", c.text.to_string()),
+        ("LOVE", c.love.to_string()),
+        ("CAST", cast),
+        ("FONT", font),
+        ("INK", ink),
+    ]
+    .iter()
+    .fold(template.to_owned(), |sheet, (token, value)| sheet.replace(token, value))
+}
+
+/// The stylesheet for kirei's pages in Firefox (`userContent.css`).
+pub fn render_content(job: &Job<'_>) -> String {
+    format!("/* {} */
+{}", job.banner(), shape(job, CONTENT))
+}
 
 /// The theme's ink: its own, or the darker of its ground and its words.
 fn c_ink(job: &Job<'_>) -> kirei_core::Rgba {
@@ -273,8 +531,15 @@ mod tests {
         let sandbox = Sandbox::new("firefox-shape");
         let sheet = render(&sandbox.job("strawberry-milk"));
         assert!(sheet.contains("--tab-border-radius: 0 !important;"));
-        assert!(sheet.contains("box-shadow: 3px 3px 0 #"), "{sheet}");
-        assert!(!sheet.contains("INK") && !sheet.contains("CAST") && !sheet.contains("ACCENT"));
+        assert!(sheet.contains("--kirei-ink: #"), "{sheet}");
+        assert!(sheet.contains("box-shadow: 3px 3px 0 var(--kirei-accent)"));
+        let content = render_content(&sandbox.job("strawberry-milk"));
+        for text in [&sheet, &content] {
+            for token in ["INK", "CAST", "ACCENT", "HIGHLIGHT", "SURFACE", "OVERLAY", "SUBTLE", "BASE", "TEXT", "LOVE", "FONT"] {
+                assert!(!text.contains(token), "{token} left in");
+            }
+            assert_eq!(text.matches('{').count(), text.matches('}').count());
+        }
     }
 
     #[test]
