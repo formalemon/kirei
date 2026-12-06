@@ -14,7 +14,7 @@ use std::time::Instant;
 
 use kirei_core::{
     Icon, Motion, Palette, Rgba, Role, Transition, Tween,
-    style::{icon, opacity, radius, search, space, stroke, type_scale},
+    style::{icon, opacity, search, space, stroke, type_scale},
 };
 
 use crate::{
@@ -205,7 +205,8 @@ impl List {
             .row(0, search::ROW, 0.0)
             .translate(0.0, self.highlight.get(now) * search::ROW);
         if highlight.bottom() <= card.bottom() + 0.5 {
-            canvas.fill(highlight, radius::CONTROL, look.colors.overlay);
+            // The chosen row: a sticker on the accent's shadow.
+            crate::sticker::sticker_on(canvas, highlight.inset_xy(0.0, 3.0), look.colors.overlay, look.accent);
         }
         let mut rows = Vec::with_capacity(self.visible());
         for slot in 0..self.visible() {
@@ -315,14 +316,14 @@ pub fn chip(content: Rect) -> Rect {
 /// stand-in for an application's icon, needing no icon theme.
 pub fn letter_chip(canvas: &mut Canvas<'_>, chip: Rect, name: &str, look: &Look) {
     let tint = look.colors.get(role_of(name));
-    canvas.fill(chip, radius::CONTROL, tint.alpha(opacity::TINT + 0.06));
+    crate::sticker::chip(canvas, chip, tint);
     let initial: String = name
         .chars()
         .next()
         .map(|c| c.to_uppercase().collect())
         .unwrap_or_default();
     canvas.text_in(
-        &Text::new(&initial, look.size, tint).medium(),
+        &Text::new(&initial, look.size, crate::sticker::on_chip()).bold(),
         chip,
         Align::Center,
     );
@@ -330,13 +331,13 @@ pub fn letter_chip(canvas: &mut Canvas<'_>, chip: Rect, name: &str, look: &Look)
 
 /// A chip holding `icon` in `tint`, over a wash of it.
 pub fn icon_chip(canvas: &mut Canvas<'_>, chip: Rect, icon: Icon, tint: Rgba, look: &Look) {
-    canvas.fill(chip, radius::CONTROL, tint.alpha(opacity::TINT));
+    crate::sticker::chip(canvas, chip, tint);
     let size = if canvas.glyphs() {
         look.size + 4.0
     } else {
         look.size
     };
-    canvas.icon(icon, size, tint, chip, Align::Center);
+    canvas.icon(icon, size, crate::sticker::on_chip(), chip, Align::Center);
 }
 
 /// The same name always gets the same of the theme's accents.

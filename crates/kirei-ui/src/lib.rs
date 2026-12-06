@@ -40,6 +40,7 @@ pub mod outputs;
 pub mod picture;
 pub mod presence;
 pub mod press;
+pub mod sticker;
 pub mod screens;
 pub mod shell;
 pub mod swipe;

@@ -15,7 +15,7 @@ use std::{
 
 use kirei_core::{
     Context, Easing, Rgba, Transition, Tween,
-    style::{opacity, radius, space, type_scale},
+    style::{space, type_scale},
 };
 use kirei_ui::{
     Align, App, Button, Canvas, Cx, Event, Key, KeyEvent, Nav, Paint, PointerEvent, Presence,
@@ -375,12 +375,9 @@ impl App for Menu {
         // The highlight glides between tiles, and warms while it waits for
         // the second press.
         let armed = self.armed == Some(self.selected);
-        let highlight = if armed {
-            colors.love.alpha(opacity::TINT)
-        } else {
-            colors.overlay
-        };
-        canvas.fill(tile(self.highlight.get(now)), radius::PANEL, highlight);
+        // A sticker on the accent's shadow; love's, asking to be sure.
+        let shadow = if armed { colors.love } else { self.ctx.accent() };
+        kirei_ui::sticker::sticker_on(canvas, tile(self.highlight.get(now)), colors.overlay, shadow);
 
         self.tiles.clear();
         for (index, action) in self.config.actions.iter().enumerate() {
@@ -395,7 +392,8 @@ impl App for Menu {
                 DISC,
                 DISC,
             );
-            canvas.pill(disc, tint.alpha(opacity::TINT + 0.06));
+            // A square chip of the choice's own colour, the glyph inked on it.
+            kirei_ui::sticker::chip(canvas, disc, tint);
             // About half the disc, as on any round button: room all round.
             let glyph = if canvas.glyphs() {
                 (DISC * 0.5).round()
@@ -408,7 +406,7 @@ impl App for Menu {
                 time: None,
                 amount: (*action == Action::Lock).then_some(near),
             };
-            canvas.icon_live(action.icon(), glyph, tint, disc, Align::Center, live);
+            canvas.icon_live(action.icon(), glyph, kirei_ui::sticker::on_chip(), disc, Align::Center, live);
 
             let label = Text::new(
                 action.label(),
