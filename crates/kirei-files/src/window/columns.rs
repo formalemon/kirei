@@ -10,7 +10,7 @@
 
 use std::path::{Path, PathBuf};
 
-use kirei_core::style::{icon, opacity, radius, space, stroke, type_scale};
+use kirei_core::style::{icon, opacity, space, type_scale};
 use kirei_fs::{
     list::Listing,
     sort::{self, Keys, Sort},
@@ -91,11 +91,7 @@ impl Files {
         }
         let animating = self.draw_list(canvas, middle, now);
         // What's under the cursor.
-        canvas.fill(
-            Rect::new(right.x, right.y, stroke::HAIRLINE, right.h),
-            0.0,
-            colors.highlight_low,
-        );
+        canvas.fill(Rect::new(right.x, right.y, 2.0, right.h), 0.0, kirei_core::look::ink());
         if let Some(row) = self.pane.cursor() {
             if self.pane.entry(row).kind.is_dir() {
                 let folder = self.pane.path(row);
@@ -111,11 +107,7 @@ impl Files {
                 self.draw_preview(canvas, right);
             }
         }
-        canvas.fill(
-            Rect::new(left.right() - 1.0, left.y, stroke::HAIRLINE, left.h),
-            0.0,
-            colors.highlight_low,
-        );
+        canvas.fill(Rect::new(left.right() - 2.0, left.y, 2.0, left.h), 0.0, kirei_core::look::ink());
         animating
     }
 
@@ -154,26 +146,23 @@ impl Files {
                 if is_marked {
                     kirei_ui::sticker::chosen(canvas, rect.inset(2.0), accent.alpha(opacity::TINT), accent);
                 } else if self.hover.as_ref() == Some(&hit) {
-                    canvas.fill(rect, radius::CONTROL, colors.highlight_low);
+                    canvas.fill(rect.inset(2.0), 0.0, colors.highlight_low);
                 }
+                // The same inked chip as the list's, a size smaller.
                 let kind = Kind::of(name, *is_dir, false);
                 let figure = if *is_dir { icon::FOLDER } else { icon::FILE };
-                canvas.icon(
-                    figure,
-                    16.0,
-                    kind.color(&colors, accent),
-                    Rect::new(rect.x + space::SM, rect.y, 18.0, rect.h),
-                    Align::Start,
-                );
+                let chip = Rect::new(rect.x + space::SM - 1.0, rect.y + (rect.h - 20.0) / 2.0, 20.0, 20.0);
+                kirei_ui::sticker::chip(canvas, chip, kind.color(&colors, accent));
+                canvas.icon(figure, 12.0, kirei_ui::sticker::on_chip(), chip, Align::Center);
                 let ink = if is_marked {
                     colors.text
                 } else {
                     colors.subtle
                 };
                 let label = Rect::new(
-                    rect.x + space::SM + 18.0 + space::SM,
+                    rect.x + space::SM + 20.0 + space::SM,
                     rect.y,
-                    rect.w - 18.0 - 3.0 * space::SM,
+                    rect.w - 20.0 - 3.0 * space::SM,
                     rect.h,
                 );
                 canvas.text_in(&Text::new(name, body * 0.95, ink), label, Align::Start);

@@ -13,6 +13,8 @@ control centre, launcher, lock screen, file manager, media viewer and
 player, and the configuration of everything around them. It all ships as
 one program, in one design language.
 
+![the whole desktop, Vapor Sunset, with the control centre open](docs/desktop.png)
+
 ![the bar, Vapor Sunset](docs/bar-vapor-sunset.png)
 ![the bar, Strawberry Milk](docs/bar-strawberry-milk.png)
 
@@ -31,9 +33,14 @@ one program, in one design language.
   - The status readings sit on a ticket stub, separated by tear lines.
 - **The stamp.** Cards don't fade in. They're set down from the top left
   onto their own shadow.
-- **Theme switches sweep.** Change the theme and a line edged in ink
-  passes down the screen. The new theme is above it and the old one below,
-  across every surface at once.
+- **Theme switches paint over.** No curtain, no loading screen. The old
+  screen is held still while everything changes behind it, then a thin
+  brush in the new theme's colours sweeps across and wipes it away.
+- **Workspaces are stamped.** Switch workspace and its number lands on a
+  small tag beside the workspace maps, then is gone.
+- **Night light without a button.** Tap the brightness row in the control
+  centre: the sun turns to a moon, the level goes ember, and a moon sits
+  on the bar for as long as it's on.
 - **Two motion styles.**
   - *Snappy* (100–220ms, no bounce) is the default.
   - *Rich* is on when the machine is in its performance power profile.
@@ -47,6 +54,24 @@ one program, in one design language.
   - *Strawberry Milk*: light.
 
 ![the control centre](docs/control-centre.png)
+
+### Files
+
+Each folder opens under its ticket: its name, what's in it, and a
+fingerprint bar of the kinds of file it holds. Files carry their type as
+a little D tag. The grid lays them out as inked cards; the columns show
+the folder above, this one, and what's inside the one under the cursor.
+
+![Files, list view](docs/files.png)
+![Files, grid view](docs/files-grid.png)
+![Files, column view](docs/files-columns.png)
+
+### The viewer
+
+Pictures and videos lie as prints on a dotted cutting mat, with the rest
+of the folder as a contact sheet below.
+
+![the viewer](docs/viewer.png)
 
 ## Install
 

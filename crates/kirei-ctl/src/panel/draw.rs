@@ -485,12 +485,14 @@ impl Panel {
         let target = Rect::new(row.x, row.y, button.right() + space::XS - row.x, row.h);
         if dial != Dial::Brightness {
             self.hits.push((target, Hit::Mute(dial)));
-        } else if self.night.is_some() {
-            // The sun (or moon) itself: night light.
-            self.hits.push((target, Hit::NightLight));
         }
         let grip = Rect::new(track.x - KNOB, row.y, track.w + 2.0 * KNOB, row.h);
         self.hits.push((grip, Hit::Slider(index, dial, travel)));
+        // Anywhere else on the screen's row is night light: a tap on the
+        // track is too, while a drag there sets the level.
+        if dial == Dial::Brightness && self.night.is_some() {
+            self.hits.push((row, Hit::NightLight));
+        }
         if dial == Dial::Volume && self.page == Page::Main {
             let chevron = Rect::new(content.right() - CHEVRON, content.y, CHEVRON, content.h);
             canvas.icon(

@@ -438,7 +438,9 @@ impl Files {
         // A folder's ticket above it all, when it leaves room for the rest:
         // a large tile needs its height.
         let needed = if grid { self.tile().1 * 1.6 } else { BANNER * 2.0 };
-        let area = if self.pane.source().is_folder() && area.h - BANNER > needed {
+        // The columns' middle is too narrow for it.
+        let columns_view = self.config.view == crate::config::View::Columns;
+        let area = if self.pane.source().is_folder() && !columns_view && area.h - BANNER > needed {
             self.draw_banner(canvas, Rect::new(area.x, area.y, area.w, BANNER));
             Rect::new(area.x, area.y + BANNER, area.w, area.h - BANNER)
         } else {
