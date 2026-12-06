@@ -69,12 +69,12 @@ fn fits_the_stage_and_zooms_about_the_pointer() {
         viewer.stage,
         Rect::new(0.0, HEADER, 600.0, 500.0 - HEADER - STATUS)
     );
-    // Fitted inside a margin.
+    // Fitted inside a margin, with room for its shadow down and right.
     let placed = viewer.placement(&photo);
-    assert_eq!((placed.w, placed.h), (568.0, 284.0));
-    assert_eq!(placed.x, 16.0);
+    assert_eq!((placed.w, placed.h), (562.0, 281.0));
+    assert_eq!(placed.x, 19.0);
     let middle = viewer.stage.y + viewer.stage.h / 2.0;
-    assert_eq!(placed.y, (middle - 142.0).round());
+    assert_eq!(placed.y, (middle - 140.5).round());
     assert_eq!(shown.pixel(100, middle as u32)[..3], [200, 40, 40]);
     assert_eq!(shown.pixel(500, middle as u32)[..3], [40, 40, 200]);
 

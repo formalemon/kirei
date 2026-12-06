@@ -462,7 +462,9 @@ impl Viewer {
         if self.fullscreen {
             self.stage
         } else {
-            self.stage.inset(space::LG)
+            // Room for the print's hard shadow, down and to the right.
+            let s = self.stage.inset(space::LG);
+            Rect::new(s.x, s.y, (s.w - 6.0).max(0.0), (s.h - 6.0).max(0.0))
         }
     }
 

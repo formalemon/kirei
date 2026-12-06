@@ -134,6 +134,20 @@ impl Viewer {
         let colors = self.ctx.theme.colors.clone();
         let size = self.ctx.config.appearance.font_size;
         self.hits.push((stage, Hit::Stage));
+        // The cutting mat the prints lie on: a quiet grid of dots.
+        if !self.fullscreen {
+            let pitch = 28.0;
+            let dot = colors.highlight_med.alpha(0.55);
+            let mut y = stage.y + pitch / 2.0;
+            while y < stage.bottom() {
+                let mut x = stage.x + pitch / 2.0;
+                while x < stage.right() {
+                    canvas.fill(Rect::new(x - 1.0, y - 1.0, 2.0, 2.0), 0.0, dot);
+                    x += pitch;
+                }
+                y += pitch;
+            }
+        }
         let offset = self.slide.offset(stage.w, now);
         let (arrive, faded) = self.slide.arrival(now);
         let shift = -offset * stage.w + arrive;
@@ -200,13 +214,16 @@ impl Viewer {
             Item::Picture { photo, .. } => {
                 let placed = self.placement(photo).translate(shift, 0.0);
                 let level = photo.level_for(placed.w * self.scale);
+                self.print_under(canvas, placed);
                 canvas.pixels(&level.rgba, level.width, level.height, placed);
+                self.print_over(canvas, placed);
             }
             Item::Video { poster, media } => {
                 let Some(own) = &media.video else { return };
                 let room = self.room();
                 let rect =
                     fitted(room, (own.width, own.height), self.scale, true).translate(shift, 0.0);
+                self.print_under(canvas, rect);
                 let frame = self
                     .video
                     .as_mut()
@@ -235,6 +252,7 @@ impl Viewer {
                     }
                     (None, None) => {}
                 }
+                self.print_over(canvas, rect);
             }
         }
     }
@@ -244,14 +262,26 @@ impl Viewer {
     fn draw_still(&self, canvas: &mut Canvas<'_>, item: &Item, stage: Rect, shift: f32) {
         let Some(still) = item.still() else { return };
         let Some(size) = item.size() else { return };
-        let room = if self.fullscreen {
-            stage
-        } else {
-            stage.inset(space::LG)
-        };
+        let room = if self.fullscreen { stage } else { self.room() };
         let rect = fitted(room, size, self.scale, item.is_video()).translate(shift, 0.0);
         let level = still.level_for(rect.w * self.scale);
+        self.print_under(canvas, rect);
         canvas.pixels(&level.rgba, level.width, level.height, rect);
+        self.print_over(canvas, rect);
+    }
+
+    /// Under a picture in the window: its hard shadow, as a print on the mat.
+    fn print_under(&self, canvas: &mut Canvas<'_>, rect: Rect) {
+        if !self.fullscreen {
+            canvas.fill(rect.translate(6.0, 6.0), 0.0, kirei_core::look::cast());
+        }
+    }
+
+    /// Over it: the print's inked edge.
+    fn print_over(&self, canvas: &mut Canvas<'_>, rect: Rect) {
+        if !self.fullscreen {
+            canvas.ink(rect, 0.0);
+        }
     }
 
     /// Over a video: the big button while it's still, and the controls'
@@ -306,18 +336,16 @@ impl Viewer {
             } else {
                 0.0
             };
-            let button = button.inset(-2.0 * glow);
-            canvas.lift(button, button.w / 2.0, 1.0);
-            canvas.circle(
-                button.x + button.w / 2.0,
-                button.y + button.h / 2.0,
-                button.w / 2.0,
-                colors.text.mix(colors.subtle, 0.1 * (1.0 - glow)),
-            );
+            // A big sticker on the accent: lifted under the pointer.
+            let lift = 3.0 * glow;
+            let button = button.translate(-lift, -lift);
+            canvas.fill(button.translate(5.0 + lift, 5.0 + lift), 0.0, kirei_core::look::ink());
+            canvas.fill(button, 0.0, accent);
+            canvas.ink(button, 0.0);
             canvas.icon(
                 icon::PLAY,
                 30.0,
-                colors.base,
+                kirei_core::look::ink(),
                 button.translate(2.0, 0.0),
                 Align::Center,
             );
@@ -338,7 +366,6 @@ impl Viewer {
             width,
             BAR,
         );
-        let pill = bar.h / 2.0;
         let fraction = video.fraction(now);
         let length = video.media().duration;
         let at = match (video.held, length) {
@@ -350,10 +377,7 @@ impl Viewer {
         let held = video.held.is_some();
         let mut hits = Vec::new();
         canvas.with_opacity(shown, |canvas| {
-            canvas.lift(bar, pill, 1.0);
-            canvas.fill(bar, pill, colors.surface);
-            canvas.grain(bar, pill);
-            canvas.rim(bar, pill, colors.highlight_med);
+            kirei_ui::sticker::sticker_on(canvas, bar, colors.surface, kirei_core::look::cast());
             hits.push((bar, Hit::Controls));
 
             // Play and pause: the lightest thing on the bar.
@@ -363,25 +387,20 @@ impl Viewer {
             } else {
                 0.0
             };
-            canvas.circle(
-                play.x + play.w / 2.0,
-                play.y + play.h / 2.0,
-                play.w / 2.0 + glow,
-                colors.text.mix(colors.subtle, 0.1 * (1.0 - glow)),
-            );
+            // The primary button: the D, on the accent.
+            let d = Rect::new(play.x, play.y, play.w + 8.0, play.h).translate(-glow, -glow);
+            canvas.fill_d(d.translate(3.0 + glow, 3.0 + glow), kirei_core::look::ink());
+            canvas.fill_d(d, accent);
+            canvas.stroke_d(d, kirei_core::look::ink());
             let figure = if playing { icon::PAUSE } else { icon::PLAY };
-            canvas.icon(figure, 18.0, colors.base, play, Align::Center);
+            canvas.icon(figure, 18.0, kirei_core::look::ink(), d, Align::Center);
             hits.push((play, Hit::PlayPause));
 
             // Sound on or off, at the other end.
             let mute = Rect::new(bar.right() - 8.0 - 36.0, play.y, 36.0, 36.0);
             if self.hover == Some(Hit::Mute) {
-                canvas.circle(
-                    mute.x + mute.w / 2.0,
-                    mute.y + mute.h / 2.0,
-                    mute.w / 2.0,
-                    colors.highlight_low,
-                );
+                canvas.fill(mute, 0.0, colors.highlight_low);
+                canvas.ink(mute, 0.0);
             }
             let speaker = if muted {
                 icon::VOLUME_MUTED
@@ -397,9 +416,9 @@ impl Viewer {
                 .w
                 .ceil()
                 + 2.0;
-            let start = Rect::new(play.right() + space::MD, bar.y, time_width, bar.h);
+            let start = Rect::new(play.right() + 8.0 + space::MD, bar.y, time_width, bar.h);
             canvas.text_in(
-                &Text::new(&clock(at), small, colors.muted).tabular(),
+                &Text::new(&clock(at), small, colors.text).tabular().bold(),
                 start,
                 Align::End,
             );
@@ -439,11 +458,7 @@ impl Viewer {
         let colors = self.ctx.theme.colors.clone();
         let accent = self.ctx.accent();
         canvas.fill(area, 0.0, colors.surface);
-        canvas.fill(
-            Rect::new(area.x, area.y, area.w, stroke::HAIRLINE),
-            0.0,
-            colors.highlight_low,
-        );
+        canvas.fill(Rect::new(area.x, area.y, area.w, 2.0), 0.0, kirei_core::look::ink());
         let pitch = TILE + TILE_GAP;
         // It follows the fingers while they swipe.
         let at = self.strip_at.get(now) + self.slide.offset(self.stage.w, now);
@@ -458,13 +473,27 @@ impl Viewer {
         {
             for index in first..last {
                 let x = middle + (index as f32 - at) * pitch - TILE / 2.0;
-                let tile = Rect::new(x.round(), y, TILE, TILE);
+                let current = index == self.album.at;
+                let hovered = self.hover == Some(Hit::Thumb(index));
+                // A contact sheet: each print a little askew, the current
+                // one straight and raised on the accent's shadow.
+                let lift = if current { 5.0 } else if hovered { 3.0 } else { 0.0 };
+                let tile = Rect::new(x.round() - lift, y - lift, TILE, TILE);
+                let skew = if current || hovered {
+                    0.0
+                } else {
+                    ((index as f32 * 2.399).sin()) * 5.0
+                };
+                let (tx, ty) = tile.center();
                 // Fading towards the strip's ends.
                 let room = (tile.x - area.x).min(area.right() - tile.right());
                 let alpha = 0.2 + 0.8 * (room / (pitch * 1.5)).clamp(0.0, 1.0);
                 let path = &self.album.items[index];
                 let video = crate::album::is_video(path);
-                canvas.with_opacity(alpha, |canvas| {
+                canvas.with_opacity(alpha, |canvas| canvas.with_tilt(skew, tx, ty, |canvas| {
+                    let drop = 3.0 + lift;
+                    let shadow = if current { accent } else { kirei_core::look::cast() };
+                    canvas.fill(tile.translate(drop, drop), 0.0, shadow);
                     match self.thumbs.get(path) {
                         Some(Some(image)) => canvas.image(image, tile, radius::CONTROL),
                         _ => {
@@ -477,32 +506,17 @@ impl Viewer {
                         // A little play mark in the corner.
                         let badge =
                             Rect::new(tile.right() - 19.0, tile.bottom() - 19.0, 15.0, 15.0);
-                        canvas.circle(
-                            badge.x + badge.w / 2.0,
-                            badge.y + badge.h / 2.0,
-                            badge.w / 2.0,
-                            Rgba::rgb(0, 0, 0).alpha(0.55),
-                        );
+                        kirei_ui::sticker::chip(canvas, badge, accent);
                         canvas.icon(
                             icon::PLAY,
                             9.0,
-                            Rgba::rgb(255, 255, 255),
+                            kirei_ui::sticker::on_chip(),
                             badge.translate(0.5, 0.0),
                             Align::Center,
                         );
                     }
-                });
-                let ring = tile.inset(-3.0);
-                if index == self.album.at {
-                    canvas.stroke(ring, radius::CONTROL + 3.0, stroke::FOCUS, accent);
-                } else if self.hover == Some(Hit::Thumb(index)) {
-                    canvas.stroke(
-                        ring,
-                        radius::CONTROL + 3.0,
-                        stroke::HAIRLINE,
-                        colors.highlight_high,
-                    );
-                }
+                    canvas.ink(tile, 0.0);
+                }));
                 hits.push((tile.inset(-TILE_GAP / 2.0), Hit::Thumb(index)));
             }
         }
@@ -527,8 +541,9 @@ impl Viewer {
             (icon::CHEVRON_RIGHT, Hit::Forward, after),
         ] {
             let rect = Rect::new(x, area.y + (area.h - button) / 2.0, button, button);
-            if enabled && self.hover == Some(hit) {
-                canvas.fill(rect, radius::CONTROL, colors.highlight_low);
+            if enabled {
+                let shadow = if self.hover == Some(hit) { accent } else { kirei_core::look::cast() };
+                kirei_ui::sticker::sticker_on(canvas, rect.inset(2.0), colors.overlay, shadow);
             }
             let color = if enabled {
                 colors.text
@@ -539,7 +554,7 @@ impl Viewer {
             if enabled {
                 self.hits.push((rect, hit));
             }
-            x += button + space::XS;
+            x += button + space::SM;
         }
         x += space::MD;
 
@@ -566,9 +581,9 @@ impl Viewer {
             if on {
                 kirei_ui::sticker::chosen(canvas, rect.inset(2.0), accent.alpha(opacity::TINT), accent);
             } else if self.hover == Some(hit) {
-                canvas.fill(rect, radius::CONTROL, colors.highlight_low);
+                kirei_ui::sticker::sticker_on(canvas, rect.inset(2.0), colors.overlay, accent);
             }
-            let color = if on { accent } else { colors.subtle };
+            let color = if on { accent } else { colors.text };
             canvas.icon(figure, 18.0, color, rect, Align::Center);
             self.hits.push((rect, hit));
             right = rect.x - space::XS;
@@ -580,7 +595,7 @@ impl Viewer {
         };
         let room = right - space::LG - x;
         let place = (self.album.len() > 1)
-            .then(|| format!("{} of {}", self.album.at + 1, self.album.len()));
+            .then(|| format!("{} / {}", self.album.at + 1, self.album.len()));
         let place_width = place.as_ref().map_or(0.0, |place| {
             canvas
                 .measure(&Text::new(place, small, colors.muted).tabular())
@@ -590,15 +605,16 @@ impl Viewer {
         });
         let name = Self::name(&path);
         let title = Text::new(&name, size, colors.text)
-            .medium()
+            .bold()
             .max_width((room - place_width).max(40.0));
         let drawn = canvas.text_in(&title, Rect::new(x, area.y, room, area.h), Align::Start);
+        // Where among the rest: a small stamp on the accent.
         if let Some(place) = place {
-            canvas.text_in(
-                &Text::new(&place, small, colors.muted).tabular(),
-                Rect::new(x + drawn.w + space::MD, area.y, place_width, area.h),
-                Align::Start,
-            );
+            let text = Text::new(&place, small, kirei_ui::sticker::on_chip()).tabular().bold();
+            let w = canvas.measure(&text).w.ceil() + space::MD;
+            let stamp = Rect::new(x + drawn.w + space::MD, area.y + (area.h - 22.0) / 2.0, w, 22.0);
+            kirei_ui::sticker::chip(canvas, stamp, accent);
+            canvas.text_in(&text, stamp, Align::Center);
         }
     }
 
@@ -606,11 +622,7 @@ impl Viewer {
         let colors = self.ctx.theme.colors.clone();
         let small = self.ctx.config.appearance.font_size * type_scale::SMALL;
         canvas.fill(area, 0.0, colors.base);
-        canvas.fill(
-            Rect::new(area.x, area.y, area.w, stroke::HAIRLINE),
-            0.0,
-            colors.highlight_low,
-        );
+        canvas.fill(Rect::new(area.x, area.y, area.w, 2.0), 0.0, kirei_core::look::ink());
         let inner = area.inset_xy(space::LG, 0.0);
         self.know_file();
         let bytes = self.file.as_ref().map(|(_, bytes, _)| *bytes);
@@ -657,9 +669,10 @@ impl Viewer {
                 width,
                 area.h - 8.0,
             );
-            if self.hover == Some(Hit::Zoom) {
-                canvas.fill(rect, radius::CONTROL, colors.highlight_low);
-            }
+            // The zoom as a stamp: pressed for fit and 1:1.
+            let shadow = if self.hover == Some(Hit::Zoom) { kirei_core::look::ink() } else { kirei_core::look::cast() };
+            kirei_ui::sticker::sticker_on(canvas, rect, colors.overlay, shadow);
+            let text = Text::new(&right, small, colors.text).tabular().bold();
             canvas.text_in(&text, rect, Align::Center);
             self.hits.push((rect, Hit::Zoom));
         }
