@@ -268,6 +268,8 @@ pub struct Bar {
     /// scenes play their arrival from these.
     play_since: Option<Instant>,
     awake_since: Option<Instant>,
+    /// When keep-awake was turned off: the cat runs off before the stage goes.
+    awake_left: Option<Instant>,
     /// Clicks still moving: kirei's stamp around what was clicked.
     presses: kirei_ui::press::Presses,
     /// Where the workspace tiles end, from the last frame.
@@ -362,6 +364,7 @@ impl Bar {
             stage_shows: (false, false),
             play_since: None,
             awake_since: None,
+            awake_left: None,
             presses: kirei_ui::press::Presses::new(true),
             clock_flip: Tween::new(0.0),
             signal_at: (None, Instant::now() - std::time::Duration::from_secs(5), false),
@@ -1729,7 +1732,19 @@ impl App for Bar {
         let _ = (ribbon, &mut ticking);
         // The stage, in the middle: there while music plays or the machine
         // is kept awake.
-        let awake = self.kept_awake();
+        let awake_now = self.kept_awake();
+        if !awake_now && self.awake_since.is_some() && self.ctx.motion.is_enabled() {
+            self.awake_left = Some(now);
+        }
+        if awake_now {
+            self.awake_left = None;
+        }
+        let leaving = self
+            .awake_left
+            .map(|at| now.saturating_duration_since(at).as_secs_f32())
+            .filter(|l| *l < crate::stage::LEAVING);
+        // The cat stays while it runs off.
+        let awake = awake_now || leaving.is_some();
         let playing = self.is_playing && self.config.now_playing;
         let u = strip.h;
         // One shore: the sea, and the sand the cat runs on.
@@ -1744,8 +1759,10 @@ impl App for Bar {
         if playing != self.play_since.is_some() {
             self.play_since = playing.then_some(now);
         }
-        if awake != self.awake_since.is_some() {
-            self.awake_since = awake.then_some(now);
+        if awake_now && self.awake_since.is_none() {
+            self.awake_since = Some(now);
+        } else if !awake_now {
+            self.awake_since = None;
         }
         let want = if room >= want { want } else { 0.0 };
         if (self.stage_width.target() - want).abs() > 0.5 {
@@ -1772,6 +1789,8 @@ impl App for Bar {
             // Without motion every scene is already settled.
             let since = |at: Option<Instant>| if motion { at.map_or(99.0, |at| now.saturating_duration_since(at).as_secs_f32()) } else { 99.0 };
             let (play_s, awake_s) = (since(self.play_since), since(self.awake_since));
+            // Leaving, it was there long since.
+            let awake_s = if leaving.is_some() { 99.0 } else { awake_s };
             let lit = self.stage_hovered;
             canvas.with_tilt(d, x, y, |canvas| {
                 let fill = if lit { colors.overlay.mix(self.ctx.accent(), 0.25) } else { colors.surface };
@@ -1781,7 +1800,9 @@ impl App for Bar {
                 let inner_full = Rect::new(stage.x + (shown - full) / 2.0 + 5.0, stage.y + 4.0, full - 10.0, stage.h - 8.0);
                 let window = stage.inset_xy(5.0, 4.0);
                 canvas.with_clip(window, |canvas| {
-                    let inner = inner_full;
+                    // Laid out in what shows, so the boards are always in view.
+                    let inner = window;
+                    let _ = inner_full;
                     let sea = if awake { 0.2 } else { 0.5 };
                     let dry = inner.x + inner.w * crate::stage::dry_from(sea, playing);
                     let boards = playing.then_some(dry);
@@ -1797,7 +1818,7 @@ impl App for Bar {
                         } else {
                             kirei_core::Rgba::rgb(255, 255, 255)
                         };
-                        crate::stage::play(canvas, sand, t, awake_s, fur, colors.rose);
+                        crate::stage::play(canvas, sand, t, awake_s, leaving, fur, colors.rose);
                     }
                 });
             });
@@ -1807,7 +1828,7 @@ impl App for Bar {
         // A scene arriving plays every frame; settled, the ambient tick will do.
         let arriving = self.ctx.motion.is_enabled()
             && self.ribbon.is_some()
-            && [self.play_since, self.awake_since]
+            && [self.play_since, self.awake_since, self.awake_left]
                 .into_iter()
                 .flatten()
                 .any(|at| now.saturating_duration_since(at) < std::time::Duration::from_millis(3600));

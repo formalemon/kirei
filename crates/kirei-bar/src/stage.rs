@@ -128,47 +128,104 @@ struct Pose {
 
 /// A ball of wool in `rect`'s sand and the cat that finds it.
 /// `since`: seconds since the stage came. The ball rolls in; the cat
-/// peeks round the left edge, looks, wiggles, pounces, and plays: batting
-/// the ball, which rolls away and back, its thread trailing, a heart now
-/// and then.
-pub fn play(canvas: &mut Canvas<'_>, rect: Rect, t: f32, since: f32, fur: Rgba, wool: Rgba) {
-    canvas.with_clip(rect, |canvas| scene(canvas, rect, t, since, fur, wool));
+/// peeks round the right edge, wiggles, pounces, and plays: batting the
+/// ball to and fro, running round it, pouncing on it. `leaving`: seconds
+/// since keep-awake was turned off: a feather on a fishing rod dangles
+/// down, the cat looks, leaps at it, and runs off after it.
+#[allow(clippy::too_many_arguments)]
+pub fn play(canvas: &mut Canvas<'_>, rect: Rect, t: f32, since: f32, leaving: Option<f32>, fur: Rgba, wool: Rgba) {
+    canvas.with_clip(rect, |canvas| scene(canvas, rect, t, since, leaving, fur, wool));
 }
 
-fn scene(canvas: &mut Canvas<'_>, rect: Rect, t: f32, s: f32, fur: Rgba, wool: Rgba) {
+/// How long the cat takes to run off after the feather.
+pub const LEAVING: f32 = 2.6;
+
+#[allow(clippy::too_many_arguments)]
+fn scene(canvas: &mut Canvas<'_>, rect: Rect, t: f32, s: f32, leaving: Option<f32>, fur: Rgba, wool: Rgba) {
     let ink = kirei_core::look::ink();
     let u = (rect.h / 9.0).max(1.0);
     let ground = rect.bottom() - 1.2 * u;
     let r = 1.7 * u;
     let home = rect.x + rect.w * 0.3;
-    // The ball: in from the right, then (once the cat plays) to and fro.
     let roll_in = out_cubic(s / 0.7);
-    let playing = clamp01((s - 2.9) / 0.4);
-    let sway = (t * 2.2).sin() * rect.w * 0.12 * playing;
-    let bx = home - (1.0 - roll_in) * (rect.w * 0.45) + sway;
+    let settled = s >= 3.3;
+    // The play goes round: batting (0-3 s), running round the ball
+    // (3-6.5 s), pouncing on it (6.5-9 s).
+    let p = if settled { (s - 3.3) % 9.0 } else { 0.0 };
+    let swing = if settled && p < 3.0 { (p / 3.0 * TAU).sin() * rect.w * 0.12 } else { 0.0 };
+    let mut bx = home - (1.0 - roll_in) * (rect.w * 0.45) + swing;
     let by = ground - r;
-    // The cat's place: peeking at the edge, then out, then in the air,
-    // then playing behind the ball.
+    // The cat: peeking at the right edge, out, pouncing in.
     let peek = out_cubic((s - 0.8) / 0.5);
     let out = out_cubic((s - 1.8) / 0.4);
     let pounce = clamp01((s - 2.3) / 0.45);
-    // From the right edge, facing left.
     let start = rect.right() + 3.2 * u - peek * 2.4 * u - out * 2.5 * u;
     let land = bx + 6.3 * u;
-    let x = start + (land - start) * out_cubic(pounce);
+    let mut x = start + (land - start) * out_cubic(pounce);
+    let mut y = ground;
+    let mut dir = -1.0;
+    let mut behind = false;
     let mut pose = Pose { step: t * 10.0, ..Pose::default() };
     if s < 2.3 {
-        // Watching: still, but for a wiggle at the end.
         pose.step = 0.0;
         pose.crouch = clamp01((s - 1.9) / 0.3);
         pose.lift = -((s * 30.0).sin() * 0.25 * u * pose.crouch).abs();
     } else if pounce < 1.0 {
         pose.lift = (pounce * PI).sin() * 1.4 * u;
         pose.paw = 1.0;
+    } else if p < 3.0 {
+        // Batting it to and fro.
+        x = bx + 6.3 * u;
+        pose.paw = (p / 3.0 * TAU).cos().max(0.0);
+        pose.step = t * 10.0 * (p / 3.0 * TAU).sin().abs();
+    } else if p < 6.5 {
+        // Round the ball, near side and far, a little smaller far off.
+        let a = (p - 3.0) / 3.5 * TAU;
+        x = bx + a.cos() * 6.3 * u;
+        y = ground - a.sin().max(0.0) * 1.2 * u;
+        behind = a.sin() > 0.0;
+        dir = if a.sin() > 0.0 { -1.0 } else { 1.0 };
+        pose.step = t * 14.0;
     } else {
-        // Batting: a paw out as the ball comes near.
-        pose.paw = ((t * 2.2).cos()).max(0.0);
-        pose.step = t * 10.0 * (t * 2.2).cos().abs();
+        // Pouncing on it, again and again, the ball hopping too.
+        let q = ((p - 6.5) / 0.8 * PI).sin().abs();
+        x = bx + 6.3 * u - q * 1.5 * u;
+        pose.lift = q * 1.3 * u;
+        pose.paw = q;
+        pose.step = 0.0;
+        bx += q * 0.4 * u;
+    }
+    // Leaving: a feather on a rod comes down; the cat looks, leaps, and
+    // runs off after it.
+    let mut feather = None;
+    if let Some(l) = leaving {
+        let fx0 = rect.x + rect.w * 0.86;
+        let drop = out_back(l / 0.5);
+        let yank = clamp01((l - 1.3) / 0.4);
+        let fx = fx0 + yank * rect.w * 0.4 + (l * 5.0).sin() * u * 0.6 * (1.0 - yank);
+        let fy = rect.y + drop * rect.h * 0.25 - yank * rect.h * 0.3;
+        feather = Some((fx, fy));
+        let stand = x;
+        if l < 1.3 {
+            // Looking up at it, then a wiggle.
+            dir = 1.0;
+            behind = false;
+            y = ground;
+            pose = Pose {
+                crouch: clamp01((l - 0.8) / 0.3),
+                lift: -((l * 30.0).sin() * 0.25 * u * clamp01((l - 0.8) / 0.3)).abs(),
+                ..Pose::default()
+            };
+            x = stand;
+        } else {
+            // A leap, and off out of sight to the right.
+            let run = clamp01((l - 1.3) / (LEAVING - 1.3));
+            dir = 1.0;
+            behind = false;
+            y = ground;
+            x = stand + run * run * (rect.right() + 8.0 * u - stand);
+            pose = Pose { lift: ((l - 1.3) / 0.4 * PI).sin().max(0.0) * 1.6 * u, step: t * 16.0, paw: 1.0 - run, crouch: 0.0 };
+        }
     }
     // The thread, trailing behind the ball in a lazy curl.
     let angle = (bx - home) / r;
@@ -178,38 +235,54 @@ fn scene(canvas: &mut Canvas<'_>, rect: Rect, t: f32, s: f32, fur: Rgba, wool: R
         let ty = ground - 0.4 * u + (k * 0.9 + t * 1.5).sin() * 0.5 * u;
         canvas.fill(Rect::new(tx, ty, u * 0.55, u * 0.4), 0.0, wool.mix(ink, 0.2));
     }
-    // The cat behind the ball.
-    cat(canvas, x, ground, u, -1.0, t, fur, ink, pose);
-    // The ball: inked, three strands turning as it rolls.
-    canvas.circle(bx, by, r + 1.2, ink);
-    canvas.circle(bx, by, r, wool);
-    for off in [-0.55f32, 0.0, 0.55] {
-        let a = angle + 0.9;
-        let o = off * r;
-        let half = (r * r - o * o).max(0.0).sqrt() * 0.9;
-        let (dx, dy) = (a.cos(), a.sin());
-        let (nx, ny) = (-dy * o, dx * o);
-        let w = 0.35 * u;
-        canvas.polygon(
-            &[
-                (bx + nx - dx * half - dy * w, by + ny - dy * half + dx * w),
-                (bx + nx + dx * half - dy * w, by + ny + dy * half + dx * w),
-                (bx + nx + dx * half, by + ny + dy * half),
-                (bx + nx - dx * half, by + ny - dy * half),
-            ],
-            wool.mix(ink, 0.3),
-        );
+    let ball = |canvas: &mut Canvas<'_>| {
+        canvas.circle(bx, by, r + 1.2, ink);
+        canvas.circle(bx, by, r, wool);
+        for off in [-0.55f32, 0.0, 0.55] {
+            let a = angle + 0.9;
+            let o = off * r;
+            let half = (r * r - o * o).max(0.0).sqrt() * 0.9;
+            let (dx, dy) = (a.cos(), a.sin());
+            let (nx, ny) = (-dy * o, dx * o);
+            let w = 0.35 * u;
+            canvas.polygon(
+                &[
+                    (bx + nx - dx * half - dy * w, by + ny - dy * half + dx * w),
+                    (bx + nx + dx * half - dy * w, by + ny + dy * half + dx * w),
+                    (bx + nx + dx * half, by + ny + dy * half),
+                    (bx + nx - dx * half, by + ny - dy * half),
+                ],
+                wool.mix(ink, 0.3),
+            );
+        }
+    };
+    let size = if behind { u * 0.85 } else { u };
+    if behind {
+        cat(canvas, x, y, size, dir, t, fur, ink, pose);
+        ball(canvas);
+    } else {
+        ball(canvas);
+        cat(canvas, x, y, size, dir, t, fur, ink, pose);
     }
-    // A heart now and then, floating up from the cat while it plays.
-    if playing >= 1.0 {
+    if let Some((fx, fy)) = feather {
+        // The line down from out of sight, and the feather on it.
+        canvas.fill(Rect::new(fx - 0.2, rect.y, 0.6, (fy - rect.y).max(0.0)), 0.0, ink.alpha(0.7));
+        let sway = (t * 6.0).sin() * 0.4;
+        canvas.with_tilt(sway * 25.0, fx, fy, |canvas| {
+            let shape = [(fx, fy), (fx + 1.5 * u, fy + 2.0 * u), (fx + 0.6 * u, fy + 5.0 * u), (fx - 1.0 * u, fy + 2.4 * u)];
+            canvas.polygon(&shape.map(|(a, b)| (a + 0.6, b + 0.6)), ink);
+            canvas.polygon(&shape, Rgba::rgb(160, 220, 255));
+            canvas.fill(Rect::new(fx - 0.15, fy, 0.3, 3.2 * u), 0.0, ink.alpha(0.6));
+        });
+    }
+    if settled && leaving.is_none() {
         let h = (t % 3.5) / 1.2;
         if h < 1.0 {
-            let (hx, hy) = (x - 2.6 * u, rect.y + rect.h * 0.45 - h * rect.h * 0.35);
+            let (hx, hy) = (x - 2.6 * u * dir, rect.y + rect.h * 0.45 - h * rect.h * 0.35);
             heart(canvas, hx, hy, u * 0.55, Rgba::rgb(255, 120, 160).alpha(1.0 - h));
         }
     }
-    // The cat's surprise as it peeks: a little "!".
-    if (1.1..1.7).contains(&s) {
+    if (1.1..1.7).contains(&s) && leaving.is_none() {
         let ex = start - 3.9 * u;
         canvas.fill(Rect::new(ex, rect.y + 1.5, 0.5 * u, 1.3 * u), 0.0, ink);
         canvas.fill(Rect::new(ex, rect.y + 1.5 + 1.6 * u, 0.5 * u, 0.5 * u), 0.0, ink);
@@ -295,7 +368,6 @@ fn cat(canvas: &mut Canvas<'_>, x: f32, y: f32, u: f32, dir: f32, t: f32, fur: R
     let mxc = hx + 0.8 * u * dir;
     canvas.fill(Rect::new(mxc - 0.45 * u, my, 0.4 * u, line * 0.8), 0.0, ink);
     canvas.fill(Rect::new(mxc + 0.05 * u, my, 0.4 * u, line * 0.8), 0.0, ink);
-    let _ = TAU;
 }
 
 #[cfg(test)]
@@ -313,14 +385,15 @@ mod tests {
         let dir = std::env::var_os("KIREI_PREVIEW").map(std::path::PathBuf::from);
         let theme = ctx.themes.get("vapor-sunset").unwrap().clone();
         let c = theme.colors.clone();
-        for (n, s) in [0.3f32, 0.7, 1.3, 2.1, 2.5, 4.0, 5.2].into_iter().enumerate() {
+        for (n, s) in [0.3f32, 1.3, 2.5, 4.0, 7.5, 11.0, 5.0].into_iter().enumerate() {
             let image = Offscreen::render(&mut text, (300, 36), 4, |canvas| {
                 canvas.fill(Rect::new(0.0, 0.0, 300.0, 36.0), 0.0, c.surface);
                 let scene = Rect::new(4.0, 4.0, 292.0, 28.0);
                 let dry = scene.x + scene.w * dry_from(0.2, true);
                 beach(canvas, scene, s, s, &c, 0.2, true, Some(dry));
                 let sand = Rect::new(dry + 28.0 * 1.3, scene.y, scene.right() - dry - 28.0 * 1.3, scene.h);
-                play(canvas, sand, s, s, c.gold, c.rose);
+                let leaving = (n == 6).then_some(0.9);
+                play(canvas, sand, s + 6.0 * (n >= 4) as u8 as f32, s, leaving, c.gold, c.rose);
             });
             if let Some(dir) = &dir {
                 image.save_png(dir.join(format!("stage-{n}.png"))).unwrap();
