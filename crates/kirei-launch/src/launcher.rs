@@ -1131,12 +1131,19 @@ mod tests {
             canvas.text_in(&words, clock, Align::Center);
         });
         let start = Instant::now();
-        let moments = [0, 30, 60, 90, 130, 180, 250, 330, 420, 700];
+        // However long this motion style makes the emergence.
+        let settle = launcher
+            .ctx
+            .motion
+            .apply(kirei_core::motion::Transition::EMERGE)
+            .duration
+            .as_millis() as u64;
+        let moments = [0, 30, 60, 90, 130, 180, 250, 330, 420, settle, settle + 280];
         let mut sheet = Vec::new();
         for (n, ms) in moments.into_iter().enumerate() {
             let frame = Offscreen::render(&mut text, (width, height), 1, |canvas| {
                 let painted = launcher.draw(canvas, start + Duration::from_millis(ms));
-                assert_eq!(painted == Paint::Idle, ms >= 420, "at {ms} ms");
+                assert_eq!(painted == Paint::Idle, ms >= settle, "at {ms} ms");
             });
             if n == 0 {
                 // Nothing at all before the reveal has begun.
