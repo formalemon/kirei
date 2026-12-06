@@ -171,23 +171,32 @@ impl Osd {
             .width(Figure::Speaker(3))
             .max(scale.width(Figure::Brightness));
         let track_x = x + slot + scale.gap();
-        let thickness = scale.px(5.0).round().max(3.0);
+        let thickness = scale.px(10.0).round().max(7.0);
         let bar = Rect::new(
             track_x,
             island.y + ((island.h - thickness) / 2.0).round(),
             track(scale),
             thickness,
         );
-        canvas.pill(bar, colors.highlight_high);
-        // A level is a quantity, not a state: quiet, as the control
-        // center's sliders are.
+        // kirei's slider, small: an inked bar on its hard shadow, filled
+        // to the level (rose for sound, gold for the screen), the level
+        // ending in a line of ink.
+        let ink_line = kirei_core::look::ink();
+        canvas.fill(bar.translate(2.0, 2.0), 0.0, kirei_core::look::cast());
+        canvas.fill(bar, 0.0, colors.base);
         if fill > 0.0 {
-            let lit = Rect {
-                w: (bar.w * fill).max(bar.h),
-                ..bar
+            let lit = Rect { w: bar.w * fill, ..bar };
+            let color = if quiet {
+                colors.muted
+            } else if figure == Figure::Brightness {
+                colors.gold
+            } else {
+                colors.rose
             };
-            canvas.pill(lit, if quiet { colors.muted } else { colors.subtle });
+            canvas.fill(lit, 0.0, color);
+            canvas.fill(Rect::new(lit.right() - 1.5, bar.y, 1.5, bar.h), 0.0, ink_line);
         }
+        canvas.ink(bar, 0.0);
 
         let label = self.label();
         let text = Text::new(&label, size, on).medium().tabular();
