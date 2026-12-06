@@ -75,8 +75,8 @@ pub fn dry_from(sea: f32, rolling: bool) -> f32 {
 pub fn chase(canvas: &mut Canvas<'_>, rect: Rect, t: f32, fur: Rgba, wings: Rgba) {
     let ink = kirei_core::look::ink();
     let (cx, cy) = rect.center();
-    let u = (rect.h / 8.5).max(1.0);
-    let rx = rect.w / 2.0 - 6.5 * u;
+    let u = (rect.h / 10.0).max(1.0);
+    let rx = rect.w / 2.0 - 6.0 * u;
     let ry = rect.h * 0.14;
     let a_cat = t * 1.5;
     let a_fly = a_cat + 0.85;
@@ -102,44 +102,77 @@ pub fn chase(canvas: &mut Canvas<'_>, rect: Rect, t: f32, fur: Rgba, wings: Rgba
     }
 }
 
-/// A cat in profile, its feet at (`x`, `y`), running toward `dir`
-/// (`1` right, `-1` left): legs in a gallop, tail streaming behind.
+/// A chibi cat, its feet at (`x`, `y`), trotting toward `dir` (`1`
+/// right, `-1` left): a big round head with pointed ears, shining eyes and
+/// a blush, a round little body on stubby legs, and a tail curling up at
+/// the tip. Every few seconds it hops, paws up, after the butterfly.
 #[allow(clippy::too_many_arguments)]
 fn cat(canvas: &mut Canvas<'_>, x: f32, y: f32, u: f32, dir: f32, t: f32, fur: Rgba, ink: Rgba) {
-    // A block `ox`..`ox + w` across from the cat's middle, mirrored when it
-    // runs left.
-    let block = |canvas: &mut Canvas<'_>, ox: f32, oy: f32, w: f32, h: f32| {
-        let left = if dir > 0.0 { x + ox } else { x - ox - w };
-        let r = Rect::new(left, y + oy, w, h);
-        canvas.fill(r.inset(-1.2), 0.0, ink);
-        canvas.fill(r, 0.0, fur);
-    };
-    let stride = t * 14.0;
-    let bob = stride.sin().abs() * 0.5 * u;
-    let leg = 1.3 * u;
-    let body_y = -leg - 2.4 * u - bob;
-    // Tail, streaming back and up.
-    for k in 0..4 {
+    let line = (u * 0.35).max(1.0);
+    let mx = |ox: f32| x + ox * dir;
+    let blush = Rgba::rgb(255, 140, 170);
+    let stride = t * 12.0;
+    // A hop every 2.4 s, a short arc.
+    let hop_p = ((t % 2.4) - 2.0) / 0.4;
+    let hop = if (0.0..1.0).contains(&hop_p) { (hop_p * std::f32::consts::PI).sin() * 2.2 * u } else { 0.0 };
+    let bob = stride.sin().abs() * 0.35 * u + hop;
+    let body_cy = y - 2.2 * u - bob;
+    // Tail: a few round beads rising behind, the tip curling.
+    for k in 0..5 {
         let k = k as f32;
-        let wave = (stride * 0.5 - k * 0.8).sin() * 0.35 * u * k;
-        block(canvas, -3.4 * u - k * 0.6 * u, body_y - k * 0.75 * u + wave, 1.2 * u, 1.2 * u);
+        let sway = (t * 4.0 - k * 0.7).sin() * 0.3 * k * u;
+        let (tx, ty) = (mx(-2.6 * u - k * 0.45 * u + if k > 3.0 { 0.5 * u } else { 0.0 }), body_cy - 0.4 * u - k * 0.8 * u);
+        canvas.circle(tx + sway * dir, ty, 0.8 * u + line, ink);
+        canvas.circle(tx + sway * dir, ty, 0.8 * u, fur);
     }
-    // Legs: front and back pairs reaching and gathering in turn.
-    for (k, base) in [(0.0, -2.6), (1.0, -1.6), (0.0, 1.2), (1.0, 2.2)] {
-        let swing = (stride + k * std::f32::consts::PI).sin() * 0.6 * u;
-        block(canvas, base * u + swing, -leg - bob * 0.5, 0.8 * u, leg + bob * 0.5);
+    // Legs: stubby, paired, stepping; tucked up in a hop.
+    for (k, ox) in [(0.0, -1.5), (1.0, -0.6), (1.0, 0.9), (0.0, 1.8)] {
+        let lift = if hop > 0.0 { 0.6 * u } else { (stride + k * std::f32::consts::PI).sin().max(0.0) * 0.6 * u };
+        let r = Rect::new(mx(ox * u) - 0.5 * u, body_cy + 0.6 * u, u, 1.6 * u - lift + bob - hop * 0.6);
+        canvas.fill(r.inset(-line), 0.5 * u + line, ink);
+        canvas.fill(r, 0.5 * u, fur);
     }
-    // Body, head, ears, eye.
-    block(canvas, -3.0 * u, body_y, 6.0 * u, 2.5 * u);
-    let head_y = body_y - 1.3 * u;
-    block(canvas, 2.2 * u, head_y, 2.8 * u, 2.5 * u);
-    for ear in [2.4, 4.0] {
-        block(canvas, ear * u, head_y - 0.9 * u, 0.8 * u, 1.6 * u);
+    // Body: a round loaf.
+    let body = Rect::new(x - 2.8 * u, body_cy - 1.5 * u, 5.6 * u, 3.0 * u);
+    canvas.fill(body.inset(-line), 1.5 * u + line, ink);
+    canvas.fill(body, 1.5 * u, fur);
+    // Head: big and round, ahead and above.
+    let (hx, hy) = (mx(2.6 * u), body_cy - 2.4 * u);
+    let r = 2.4 * u;
+    let ear = |canvas: &mut Canvas<'_>, side: f32, grow: f32, color: Rgba| {
+        let bx = hx + side * 1.4 * u * dir;
+        canvas.polygon(
+            &[(bx - 1.0 * u - grow, hy - 1.2 * u), (bx + side * 0.3 * u * dir, hy - r - 0.7 * u - grow * 1.5), (bx + 1.0 * u + grow, hy - 1.2 * u)],
+            color,
+        );
+    };
+    for side in [-1.0, 1.0] {
+        ear(canvas, side, line, ink);
+        ear(canvas, side, 0.0, fur);
     }
-    // The head again over the ears' feet, so they grow out of it.
-    block(canvas, 2.2 * u, head_y, 2.8 * u, 2.5 * u);
-    let eye_x = if dir > 0.0 { x + 4.0 * u } else { x - 4.0 * u - 0.6 * u };
-    canvas.fill(Rect::new(eye_x, y + head_y + 0.8 * u, 0.6 * u, 0.7 * u), 0.0, ink);
+    canvas.circle(hx, hy, r + line, ink);
+    canvas.circle(hx, hy, r, fur);
+    // Inner ears.
+    for side in [-1.0f32, 1.0] {
+        let bx = hx + side * 1.4 * u * dir;
+        canvas.polygon(&[(bx - 0.45 * u, hy - 1.8 * u), (bx + side * 0.2 * u * dir, hy - r - 0.1 * u), (bx + 0.45 * u, hy - 1.8 * u)], blush.alpha(0.8));
+    }
+    // Eyes: big, with a shine; a blink now and then.
+    let blink = (t % 3.7) > 3.55;
+    for ox in [0.1, 1.5] {
+        let ex = hx + ox * u * dir;
+        let ey = hy - 0.1 * u;
+        if blink {
+            canvas.fill(Rect::new(ex - 0.45 * u, ey, 0.9 * u, line), 0.0, ink);
+        } else {
+            canvas.circle(ex, ey, 0.55 * u, ink);
+            canvas.circle(ex + 0.2 * u * dir, ey - 0.2 * u, 0.2 * u, Rgba::rgb(255, 255, 255));
+        }
+    }
+    // Blush and a tiny mouth.
+    canvas.circle(hx - 0.7 * u * dir, hy + 0.9 * u, 0.45 * u, blush.alpha(0.6));
+    canvas.circle(hx + 2.0 * u * dir, hy + 0.9 * u, 0.4 * u, blush.alpha(0.6));
+    canvas.fill(Rect::new(hx + 0.8 * u * dir - 0.25 * u, hy + 0.75 * u, 0.5 * u, line * 0.8), 0.0, ink);
 }
 
 /// A butterfly at (`x`, `y`), its wings beating at `t`.

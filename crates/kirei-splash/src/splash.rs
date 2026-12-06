@@ -171,90 +171,15 @@ pub fn frame(canvas: &mut Canvas<'_>, theme: &Theme, font: &str, t: f32) {
     });
 }
 
-/// The theme's emblem, behind the stamp: a striped sun setting over a
-/// grid for a dark theme; a field of dots for a light one.
+/// The theme's emblem, behind the stamp: its own island, the very one on
+/// its wallpaper, rising into place and bobbing.
 fn emblem(canvas: &mut Canvas<'_>, theme: &Theme, bounds: Rect, t: f32) {
-    let c = &theme.colors;
     let (cx, cy) = bounds.center();
     let h = bounds.h;
-    if theme.is_dark() {
-        // The sun: bands of gold to rose, cut by gaps that widen to its foot,
-        // and drifting down.
-        let r = h * 0.3;
-        let sy = cy - h * 0.04;
-        let rise = (t * 12.0) % 10.0;
-        let bands = 14;
-        for i in 0..bands {
-            let f = i as f32 / bands as f32;
-            let y0 = sy - r + f * 2.0 * r;
-            let y1 = y0 + 2.0 * r / bands as f32;
-            let gap = if f > 0.45 { (f - 0.45) * 2.0 * r / bands as f32 * 1.6 } else { 0.0 };
-            let color = c.gold.mix(c.rose, f);
-            canvas.with_clip(Rect::new(bounds.x, y0 + rise * 0.0, bounds.w, (y1 - y0 - gap).max(0.0)), |canvas| {
-                canvas.circle(cx, sy, r, color);
-            });
-        }
-        // The grid along the floor, running toward us.
-        let floor = sy + r * 0.55;
-        let line = c.iris.alpha(0.55);
-        for k in 0..8 {
-            let p = ((k as f32 + (t * 2.0) % 1.0) / 8.0).powi(2);
-            let y = floor + p * (bounds.bottom() - floor);
-            canvas.fill(Rect::new(bounds.x, y, bounds.w, 2.0), 0.0, line);
-        }
-        for k in -12..=12 {
-            let x0 = cx + k as f32 * bounds.w * 0.012;
-            let x1 = cx + k as f32 * bounds.w * 0.12;
-            canvas.polygon(&[(x0, floor), (x0 + 2.0, floor), (x1 + 3.0, bounds.bottom()), (x1, bounds.bottom())], line);
-        }
-    } else {
-        // Dots in rose on the cream, rows sliding opposite ways.
-        let step = (h * 0.075).max(24.0);
-        let mut row = 0;
-        let mut y = bounds.y + step / 2.0;
-        while y < bounds.bottom() {
-            let dir = if row % 2 == 0 { 1.0 } else { -1.0 };
-            let shift = (t * 60.0 * dir) % step;
-            let mut x = bounds.x - step + shift;
-            while x < bounds.right() + step {
-                canvas.circle(x, y, step * 0.16, c.rose.alpha(0.5));
-                x += step;
-            }
-            y += step;
-            row += 1;
-        }
-        // A big strawberry, inked, behind the stamp: rounded shoulders to a
-        // point, seeds, and a crown of leaves, bobbing gently.
-        let r = h * 0.2;
-        let ink = kirei_core::look::ink();
-        let bob = (t * 4.0).sin() * r * 0.04;
-        let (sx, sy) = (cx, cy - r * 0.35 + bob);
-        let berry = |grow: f32| {
-            [
-                (sx - r - grow, sy),
-                (sx - r * 0.75 - grow, sy - r * 0.55 - grow),
-                (sx, sy - r * 0.7 - grow),
-                (sx + r * 0.75 + grow, sy - r * 0.55 - grow),
-                (sx + r + grow, sy),
-                (sx + r * 0.55 + grow * 0.5, sy + r * 0.75),
-                (sx, sy + r * 1.25 + grow * 1.6),
-                (sx - r * 0.55 - grow * 0.5, sy + r * 0.75),
-            ]
-        };
-        canvas.polygon(&berry(4.0).map(|(x, y)| (x + 8.0, y + 8.0)), ink);
-        canvas.polygon(&berry(4.0), ink);
-        canvas.polygon(&berry(0.0), c.love.mix(c.rose, 0.35));
-        for (u, v) in [(-0.5, -0.2), (0.0, -0.3), (0.5, -0.2), (-0.3, 0.2), (0.3, 0.2), (0.0, 0.6), (-0.6, 0.1), (0.6, 0.1)] {
-            canvas.fill(Rect::new(sx + u * r - 3.0, sy + v * r - 4.0, 6.0, 8.0), 0.0, c.gold.mix(c.base, 0.3));
-        }
-        for k in -2..=2 {
-            let a = k as f32 * 0.5;
-            let tip = (sx + a.sin() * r * 0.75, sy - r * 0.7 - a.cos() * r * 0.35);
-            let leaf = [(sx - r * 0.12, sy - r * 0.62), tip, (sx + r * 0.12, sy - r * 0.62)];
-            canvas.polygon(&leaf.map(|(x, y)| (x + 3.0, y + 3.0)), ink);
-            canvas.polygon(&leaf, c.foam.mix(c.pine, 0.4));
-        }
-    }
+    let rise = Easing::OutCubic.apply(((t - 0.25) / 0.4).clamp(0.0, 1.0));
+    let bob = (t * 3.0).sin() * h * 0.006;
+    let size = (h / 70.0).round().max(4.0);
+    crate::voxel::place(canvas, &theme.id, &theme.colors, cx, cy - h * 0.12 + (1.0 - rise) * h * 0.15 + bob, size);
 }
 
 #[cfg(test)]
