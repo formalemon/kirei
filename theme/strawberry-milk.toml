@@ -6,7 +6,7 @@ variant = "light"
 
 [colors]
 base = "#fff4f5"
-surface = "#fbe6ea"
+surface = "#ffffff"
 overlay = "#f6d6dd"
 muted = "#9c7a84"
 subtle = "#866670"
