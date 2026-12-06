@@ -865,6 +865,87 @@ impl<'a> Canvas<'a> {
         }
     }
 
+    /// Whether the canvas keeps its pixels blue-first (as Wayland's
+    /// buffers do): a layer kept in that order lays down without a swap.
+    pub fn is_bgra(&self) -> bool {
+        self.bgra
+    }
+
+    /// [`Canvas::layer`] for a picture already in the canvas's own byte
+    /// order (see [`Picture::swap_red_blue`]); an `opaque` one is copied
+    /// row by row. For layers laid down many times over.
+    pub fn layer_native(&mut self, picture: &Picture, x: i32, y: i32, opaque: bool) {
+        let (cw, ch) = (self.width as i32, self.height as i32);
+        let (pw, ph) = (picture.width as i32, picture.height as i32);
+        let (x0, y0) = (x.max(0), y.max(0));
+        let (x1, y1) = ((x + pw).min(cw), (y + ph).min(ch));
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+        for row in y0..y1 {
+            let to = ((row * cw + x0) * 4) as usize;
+            let from = (((row - y) * pw + (x0 - x)) * 4) as usize;
+            let n = ((x1 - x0) * 4) as usize;
+            let target = &mut self.pixels[to..to + n];
+            let source = &picture.rgba[from..from + n];
+            if opaque {
+                target.copy_from_slice(source);
+                continue;
+            }
+            for (dst, src) in target.as_chunks_mut::<4>().0.iter_mut().zip(source.as_chunks::<4>().0) {
+                let a = u32::from(src[3]);
+                if a == 0 {
+                    continue;
+                }
+                if a == 255 {
+                    *dst = *src;
+                    continue;
+                }
+                let keep = 255 - a;
+                for (d, s) in dst.iter_mut().zip(src) {
+                    *d = (u32::from(*s) + (u32::from(*d) * keep + 127) / 255) as u8;
+                }
+            }
+        }
+    }
+
+    /// Lay `picture` over the canvas with its top-left at physical (`x`,
+    /// `y`): premultiplied, source over, cropped to the canvas. For a
+    /// layer drawn once and moved about after, as the wallpaper's island.
+    /// Ignores the clip and the opacity.
+    pub fn layer(&mut self, picture: &Picture, x: i32, y: i32) {
+        let (cw, ch) = (self.width as i32, self.height as i32);
+        let (pw, ph) = (picture.width as i32, picture.height as i32);
+        let (x0, y0) = (x.max(0), y.max(0));
+        let (x1, y1) = ((x + pw).min(cw), (y + ph).min(ch));
+        if x0 >= x1 || y0 >= y1 {
+            return;
+        }
+        let swap = self.bgra;
+        for row in y0..y1 {
+            let to = ((row * cw + x0) * 4) as usize;
+            let from = (((row - y) * pw + (x0 - x)) * 4) as usize;
+            let n = ((x1 - x0) * 4) as usize;
+            let target = &mut self.pixels[to..to + n];
+            let source = &picture.rgba[from..from + n];
+            for (dst, src) in target.as_chunks_mut::<4>().0.iter_mut().zip(source.as_chunks::<4>().0) {
+                let a = u32::from(src[3]);
+                if a == 0 {
+                    continue;
+                }
+                let src = if swap { [src[2], src[1], src[0], src[3]] } else { *src };
+                if a == 255 {
+                    *dst = src;
+                    continue;
+                }
+                let keep = 255 - a;
+                for (d, s) in dst.iter_mut().zip(src) {
+                    *d = (u32::from(s) + (u32::from(*d) * keep + 127) / 255) as u8;
+                }
+            }
+        }
+    }
+
     /// A soft round light centred on (`cx`, `cy`): `color` at `alpha` out to
     /// `inner`, fading to nothing at `outer`. Logical pixels.
     pub fn glow(&mut self, (cx, cy): (f32, f32), inner: f32, outer: f32, color: Rgba, alpha: f32) {

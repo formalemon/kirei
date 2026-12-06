@@ -1299,6 +1299,7 @@ name = "kirei-wall"
 version = "0.7.3"
 dependencies = [
  "kirei-core",
+ "kirei-splash",
  "kirei-ui",
  "lexopt",
 ]

@@ -13,6 +13,8 @@ kirei-core.workspace = true
 # Picture: decoding the PNG and JPEG files that wallpapers are.
 kirei-ui = { workspace = true, features = ["picture"] }
 lexopt.workspace = true
+# The living wallpapers of kirei's own themes.
+kirei-splash = { path = "../kirei-splash" }
 
 [dev-dependencies]
 kirei-ui = { workspace = true, features = ["picture", "png"] }

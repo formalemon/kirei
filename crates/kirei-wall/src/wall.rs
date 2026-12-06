@@ -32,14 +32,28 @@ pub struct Scene {
     /// the surround when a picture does not fill the screen.
     pub base: Rgba,
     fit: Fit,
+    /// The theme, when its picture is kirei's own drawing of it: then the
+    /// wallpaper lives, drawn afresh with what moves in it.
+    living: Option<String>,
 }
 
 impl Scene {
     /// The scene for the active theme.
     pub fn resolve(ctx: &Context, config: &WallConfig) -> Self {
         let chosen = Chosen::load(&ctx.paths);
-        let picture = wallpaper::resolve(config, &chosen, &ctx.theme.id).map(|(path, _)| path);
+        let resolved = wallpaper::resolve(config, &chosen, &ctx.theme.id);
+        let id = &ctx.theme.id;
+        let living = resolved
+            .as_ref()
+            .filter(|(path, source)| {
+                *source == wallpaper::Source::Theme
+                    && kirei_splash::voxel::lives(id)
+                    && path.file_name().is_some_and(|name| *name == *format!("{id}.png"))
+            })
+            .map(|_| id.clone());
+        let picture = resolved.map(|(path, _)| path);
         Self {
+            living,
             modified: picture.as_deref().and_then(modified),
             picture,
             base: ctx.theme.colors.base,
@@ -74,6 +88,10 @@ pub struct Wall {
     fitted: Vec<Fitted>,
     /// Files already reported as unreadable, so each is reported once.
     reported: Vec<PathBuf>,
+    /// A living wallpaper's still layers, one set per screen size, and
+    /// since when it has been moving.
+    living: Vec<kirei_splash::voxel::Living>,
+    alive_since: Option<Instant>,
 }
 
 impl Wall {
@@ -86,6 +104,8 @@ impl Wall {
             fade: Tween::new(1.0),
             fitted: Vec::new(),
             reported: Vec::new(),
+            living: Vec::new(),
+            alive_since: None,
         }
     }
 
@@ -99,6 +119,8 @@ impl Wall {
         }
         self.previous = Some(std::mem::replace(&mut self.scene, scene));
         self.fitted.clear();
+        self.living.clear();
+        self.alive_since = None;
         self.fade.jump(0.0);
         self.fade
             .set(1.0, self.ctx.motion.apply(Transition::SCENE), now);
@@ -161,6 +183,35 @@ impl Wall {
     }
 }
 
+/// How often a living wallpaper is drawn again: its motion is slow, and
+/// eight frames a second carry it while costing little.
+const LIVING_TICK: std::time::Duration = std::time::Duration::from_millis(125);
+
+impl Wall {
+    /// Draw the living wallpaper for `id` at `now`, making its layers for
+    /// this screen size the first time.
+    fn live(&mut self, canvas: &mut Canvas<'_>, id: &str, size: (u32, u32), now: Instant) -> Paint {
+        let colors = self.ctx.theme.colors.clone();
+        if !self.living.iter().any(|living| living.fits(id, &colors, size)) {
+            let mut text = kirei_ui::TextEngine::new(&self.ctx.config.appearance);
+            match kirei_splash::voxel::Living::new(id, &colors, size, &mut text) {
+                Some(living) => self.living.push(living),
+                None => {
+                    let scene = self.scene.clone();
+                    self.paint(canvas, &scene, size, false);
+                    return Paint::Idle;
+                }
+            }
+        }
+        let since = *self.alive_since.get_or_insert(now);
+        let t = now.saturating_duration_since(since).as_secs_f32();
+        if let Some(living) = self.living.iter_mut().find(|living| living.fits(id, &colors, size)) {
+            living.draw(canvas, t);
+        }
+        Paint::After(LIVING_TICK)
+    }
+}
+
 impl Screens for Wall {
     type Message = Message;
 
@@ -201,6 +252,9 @@ impl Screens for Wall {
             // frame; holding the pixels here as well would only be weight.
             self.previous = None;
             self.fitted.clear();
+            if let Some(id) = scene.living.as_deref().filter(|_| self.ctx.motion.is_enabled()) {
+                return self.live(canvas, id, size, now);
+            }
             self.paint(canvas, &scene, size, false);
             return Paint::Idle;
         };

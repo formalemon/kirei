@@ -540,14 +540,18 @@ impl<A: Screens> Runtime<A> {
             None => wl_surface.set_buffer_scale((scale120 / 120) as i32),
         }
         wl_surface.damage_buffer(0, 0, width, height);
-        if paint == Paint::Animating {
+        // A slow motion waits for its timer and for the compositor's word
+        // that the surface is being shown: covered by windows, the
+        // compositor says so seldom, and the motion all but stops.
+        let next = paint == Paint::Animating || matches!(paint, Paint::After(_));
+        if next {
             wl_surface.frame(&self.qh, FrameCallbackData(wl_surface.clone()));
         }
         buffer
             .attach_to(wl_surface)
             .map_err(|err| Error::new("cannot attach a frame buffer", err))?;
         wl_surface.commit();
-        surface.frame_pending = paint == Paint::Animating;
+        surface.frame_pending = next;
 
         // A wallpaper at rest is drawn once and then only looked at. The
         // compositor has its copy; ours — tens of megabytes on a large
@@ -563,7 +567,7 @@ impl<A: Screens> Runtime<A> {
                     move |_, (), runtime: &mut Self| {
                         if let Some(surface) = runtime.surface_mut(&wl_surface) {
                             surface.redraw_at = None;
-                            surface.dirty = true;
+                            surface.dirty = !surface.frame_pending;
                         }
                         TimeoutAction::Drop
                     },
@@ -743,7 +747,8 @@ impl<A: Screens> CompositorHandler for Runtime<A> {
     fn frame(&mut self, _: &Connection, _: &QueueHandle<Self>, wl_surface: &WlSurface, _: u32) {
         if let Some(surface) = self.surface_mut(wl_surface) {
             surface.frame_pending = false;
-            surface.dirty = true;
+            // A slow motion's timer still running: it draws when that ends.
+            surface.dirty = surface.redraw_at.is_none();
         }
     }
 

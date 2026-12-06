@@ -32,6 +32,14 @@ impl std::fmt::Debug for Picture {
 impl Picture {
     /// From premultiplied RGBA pixels. `None` if the numbers do not describe
     /// `rgba`.
+    /// Swap red and blue in place: RGBA to BGRA and back, to match a
+    /// canvas's byte order once rather than on every draw.
+    pub fn swap_red_blue(&mut self) {
+        for px in self.rgba.as_chunks_mut::<4>().0 {
+            px.swap(0, 2);
+        }
+    }
+
     pub fn from_rgba(width: u32, height: u32, rgba: Vec<u8>) -> Option<Self> {
         let sane = width > 0 && height > 0 && width <= MAX_SIDE && height <= MAX_SIDE;
         (sane && rgba.len() == width as usize * height as usize * 4).then_some(Self {

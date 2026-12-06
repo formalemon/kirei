@@ -9,7 +9,9 @@
 //!
 //! At rest it holds no pixels: a frame is drawn, handed to the compositor,
 //! and let go. The process then sleeps until the theme, a wallpaper choice,
-//! or a monitor changes.
+//! or a monitor changes. kirei's own themes are the exception: their
+//! wallpapers live, so the still parts are kept as layers and what moves is
+//! drawn over them eight times a second (not at all with motion off).
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
