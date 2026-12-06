@@ -11,6 +11,22 @@ window-rule {
 
 // ── Applications ────────────────────────────────────────────────────
 
+// Firefox opens filling the screen's width.
+window-rule {
+    match app-id=r#"firefox$"#
+    open-maximized true
+}
+
+// Signing in with Google: the account chooser Firefox opens in its own
+// window floats over the page that asked, rather than taking a column.
+window-rule {
+    match app-id=r#"firefox$"# title=r#"(?i)(google accounts|accounts\.google\.com|sign in . google)"#
+    open-floating true
+    open-maximized false
+    default-column-width { fixed 520; }
+    default-window-height { fixed 680; }
+}
+
 // Picture-in-picture floats.
 window-rule {
     match app-id=r#"firefox$"# title="^Picture-in-Picture$"
