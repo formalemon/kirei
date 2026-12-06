@@ -454,6 +454,9 @@ pub struct Panel {
     notice: Option<String>,
     /// The slider being dragged, and its track.
     dragging: Option<(Dial, Rect)>,
+    /// The screen's slider pressed but not yet moved: where, and its
+    /// track. Let go there, it's a tap: night light, the other way.
+    tapping: Option<(f32, Rect)>,
 
     /// Position of the selection highlight, in rows.
     highlight: Tween<f32>,
@@ -551,6 +554,7 @@ impl Panel {
             quiet: false,
             displays: Vec::new(),
             night: None,
+            tapping: None,
             quiet_until: 0,
             awake: kirei_core::Awake::Off,
             lock: LockTimes::default(),
@@ -1771,6 +1775,12 @@ impl Panel {
             self.presses.press(*rect, Instant::now());
         }
         match self.hit(x, y) {
+            Some(Hit::Slider(index, Dial::Brightness, track)) if self.night.is_some() => {
+                // A tap turns night light; a drag sets the level.
+                self.selected = index;
+                self.tapping = Some((x, track));
+                self.settle();
+            }
             Some(Hit::Slider(index, dial, track)) => {
                 self.selected = index;
                 self.dragging = Some((dial, track));
@@ -1832,6 +1842,12 @@ impl Panel {
     }
 
     fn on_move(&mut self, x: f32, y: f32) -> Outcome {
+        if let Some((from, track)) = self.tapping
+            && (x - from).abs() > 4.0
+        {
+            self.tapping = None;
+            self.dragging = Some((Dial::Brightness, track));
+        }
         if let Some((dial, track)) = self.dragging {
             self.drag_to(dial, track, x);
             return Outcome::Changed;
@@ -2133,7 +2149,12 @@ impl App for Panel {
                 ..
             }) => {
                 self.dragging = None;
-                Outcome::Ignored
+                if self.tapping.take().is_some() {
+                    self.toggle_night();
+                    Outcome::Changed
+                } else {
+                    Outcome::Ignored
+                }
             }
             Event::Pointer(PointerEvent::Scroll { dx, dy, wheel, .. }) => {
                 if dx.abs() > dy.abs() {

@@ -398,7 +398,10 @@ impl Panel {
         };
         let colors = &look.colors;
         let content = row.inset_xy(space::SM, 0.0);
+        let warm = dial == Dial::Brightness && self.night == Some(true);
         let glyph = match dial {
+            // Night light on: the sun turns to the moon.
+            Dial::Brightness if warm => icon::SLEEP,
             Dial::Brightness => icon::BRIGHTNESS,
             Dial::Mic if muted => icon::MICROPHONE_OFF,
             Dial::Mic => icon::MICROPHONE,
@@ -414,7 +417,7 @@ impl Panel {
             time: None,
             amount: (dial == Dial::Brightness).then(|| f32::from(percent.min(100)) / 100.0),
         };
-        canvas.icon_live(glyph, size, colors.subtle, button, Align::Start, live);
+        canvas.icon_live(glyph, size, if warm { look.accent } else { colors.subtle }, button, Align::Start, live);
 
         // Every slider keeps the chevron's room, so the tracks line up.
         let mut right = content.right() - CHEVRON - space::XS;
@@ -452,6 +455,9 @@ impl Panel {
         canvas.fill(track, 0.0, colors.base);
         let fill = if muted {
             colors.muted
+        } else if warm {
+            // Warmed: the level glows ember, not daylight.
+            colors.love.mix(colors.gold, 0.45)
         } else if dial == Dial::Brightness {
             colors.gold
         } else {
@@ -476,34 +482,15 @@ impl Panel {
         // little wider than it, for the knob at either end — which is the
         // slider. The rest of the row only selects it, but the volume's on
         // the first page leads on to the Sound page, its chevron included.
+        let target = Rect::new(row.x, row.y, button.right() + space::XS - row.x, row.h);
         if dial != Dial::Brightness {
-            let target = Rect::new(row.x, row.y, button.right() + space::XS - row.x, row.h);
             self.hits.push((target, Hit::Mute(dial)));
+        } else if self.night.is_some() {
+            // The sun (or moon) itself: night light.
+            self.hits.push((target, Hit::NightLight));
         }
         let grip = Rect::new(track.x - KNOB, row.y, track.w + 2.0 * KNOB, row.h);
         self.hits.push((grip, Hit::Slider(index, dial, travel)));
-        // The screen's slider ends in the moon: night light, when kirei-dusk
-        // is there to give it.
-        if dial == Dial::Brightness && self.page == Page::Main && self.night.is_some() {
-            let warm = self.night == Some(true);
-            let moon = Rect::new(content.right() - CHEVRON, content.y, CHEVRON, content.h);
-            canvas.icon(
-                icon::SLEEP,
-                look.icon,
-                if warm { look.accent } else { colors.muted },
-                moon,
-                Align::End,
-            );
-            self.hits.push((
-                Rect::new(
-                    moon.x - space::SM,
-                    row.y,
-                    moon.w + space::SM + space::SM,
-                    row.h,
-                ),
-                Hit::NightLight,
-            ));
-        }
         if dial == Dial::Volume && self.page == Page::Main {
             let chevron = Rect::new(content.right() - CHEVRON, content.y, CHEVRON, content.h);
             canvas.icon(

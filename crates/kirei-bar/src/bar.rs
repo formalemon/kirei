@@ -113,6 +113,8 @@ enum Item {
     Network(Link),
     Battery(Charge),
     Bell,
+    /// Night light is warming the screens.
+    Night,
 }
 
 /// What a click on the workspace island does.
@@ -256,6 +258,8 @@ pub struct Bar {
     signal_at: (Option<u8>, Instant, bool),
     /// The bars are still stamping up.
     stamping: bool,
+    /// Night light is on (kirei-dusk's state says the screens are warm).
+    night: bool,
     /// The workspace now shown, and when it was switched to: its number is
     /// stamped beside the minimaps a moment.
     shown_workspace: Option<u8>,
@@ -309,6 +313,7 @@ impl Bar {
     }
 
     pub fn new(ctx: Context, config: BarConfig) -> Self {
+        let night = night_light(&ctx.paths);
         let strip = Rect::new(0.0, 0.0, 0.0, config.height as f32).inset_xy(EDGE, INSET);
         let mut bar = Self {
             ctx,
@@ -373,6 +378,7 @@ impl Bar {
             clock_flip: Tween::new(0.0),
             signal_at: (None, Instant::now() - std::time::Duration::from_secs(5), false),
             stamping: false,
+            night,
             shown_workspace: None,
             switched: None,
             ribbon: None,
@@ -1153,6 +1159,10 @@ impl Bar {
         if self.around.layout.is_some() {
             items.push(Item::Layout);
         }
+        // Night light on: a moon among the readings, in ember.
+        if self.night {
+            items.push(Item::Night);
+        }
         items.extend(self.link.map(Item::Network));
         items.extend(self.charge().map(Item::Battery));
         items
@@ -1175,6 +1185,7 @@ impl Bar {
             // Being heard or seen is worth noticing.
             Item::Share | Item::Mic(false) => colors.love,
             Item::Layout => colors.text,
+            Item::Night => colors.love.mix(colors.gold, 0.45),
             Item::Network(_) | Item::Bell | Item::Mic(true) | Item::Muted => {
                 colors.subtle
             }
@@ -1208,6 +1219,7 @@ impl Bar {
                 Figure::Microphone
             }),
             Item::Muted => Some(Figure::SpeakerMuted),
+            Item::Night => Some(Figure::Sleep),
             Item::Network(link) => Some(network(link)),
             Item::Bell => Some(if self.quiet {
                 Figure::BellOff
@@ -1581,6 +1593,11 @@ impl App for Bar {
             // Anything written to the state directory: the theme choice, or
             // the notification daemon's count.
             Event::Message(Message::ThemeChanged) => {
+                let night = night_light(&self.ctx.paths);
+                if night != self.night {
+                    self.night = night;
+                    cx.redraw();
+                }
                 let notices = Notices::read(&self.ctx.paths);
                 let changed = notices != self.notices;
                 // Something new came in unattended: the bell rings.
@@ -1891,6 +1908,12 @@ impl App for Bar {
         let switching = self.draw_switched(canvas, strip, now);
         Paint::when(animating || reflowing || glowing || ticking || tilting || self.stamping || pressing || stage_moving || arriving || switching)
     }
+}
+
+/// Whether kirei-dusk has the screens warm now.
+fn night_light(paths: &kirei_core::Paths) -> bool {
+    std::fs::read_to_string(paths.state_dir.join("dusk"))
+        .is_ok_and(|text| text.lines().any(|line| line.trim() == "warm 1"))
 }
 
 #[cfg(test)]
@@ -2552,6 +2575,7 @@ mod tests {
                     Item::Mic(false) => "mic",
                     Item::Muted => "muted",
                     Item::Layout => "layout",
+                    Item::Night => "night",
                 })
                 .collect()
         };

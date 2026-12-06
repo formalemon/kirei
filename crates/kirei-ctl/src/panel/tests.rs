@@ -396,10 +396,17 @@ fn a_slider_follows_the_pointer_and_stays_ahead_of_the_system() {
         .unwrap();
     let (_, y) = track.center();
 
+    // Pressed, it waits to see: a tap is for night light, a drag sets
+    // the level.
+    panel.night = Some(false);
+    panel.on_press(track.x + track.w * 0.5, y);
+    assert!(sent(&requests).is_empty());
+    assert!(panel.tapping.is_some());
     assert_eq!(
-        panel.on_press(track.x + track.w * 0.75, y),
+        panel.on_move(track.x + track.w * 0.75, y),
         Outcome::Changed
     );
+    assert!(panel.tapping.is_none());
     assert_eq!(sent(&requests), [Request::Backlight(750)]);
     // The reading that was true a moment ago does not pull the knob back.
     panel.apply(Update::Hardware(hardware()));
