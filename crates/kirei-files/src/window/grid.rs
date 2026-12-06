@@ -8,7 +8,7 @@
 
 use std::{collections::HashMap, path::PathBuf, time::Instant};
 
-use kirei_core::style::{icon, opacity, radius, space, stroke, type_scale};
+use kirei_core::style::{icon, space, type_scale};
 use kirei_fs::thumbs::{Size, Thumb};
 use kirei_ui::{Align, Canvas, Image, Rect, Text};
 
@@ -150,16 +150,25 @@ impl Files {
                 let path = self.pane.path(index);
                 let entry = *self.pane.entry(index);
                 let selected = self.selection.contains(&path);
-                if cursor == Some(index) && self.behind {
-                    canvas.stroke(tile, radius::CARD, stroke::HAIRLINE, colors.highlight_high);
-                } else if cursor == Some(index) {
-                    kirei_ui::sticker::chosen(canvas, tile.inset(2.0), accent.alpha(opacity::TINT), accent);
-                    canvas.stroke(tile, radius::CARD, 1.5, accent.alpha(0.6));
-                } else if selected {
-                    canvas.fill(tile, radius::CARD, colors.iris.alpha(opacity::TINT));
-                } else if self.hover == Some(Hit::Row(index)) {
-                    canvas.fill(tile, radius::CARD, colors.highlight_low);
-                }
+                // Each tile a polaroid stuck down; the one
+                // under the cursor or the pointer straightens and lifts, on
+                // the accent's shadow (a chosen one's on iris).
+                let here = cursor == Some(index) && !self.behind;
+                let hovered = self.hover == Some(Hit::Row(index));
+                let lift = if here { 4.0 } else if hovered { 2.0 } else { 0.0 };
+                let card = tile.inset(4.0).translate(-lift, -lift);
+                let shadow = if selected {
+                    colors.iris
+                } else if here {
+                    accent
+                } else {
+                    kirei_core::look::cast()
+                };
+                canvas.fill(card.translate(4.0 + lift, 4.0 + lift), 0.0, shadow);
+                canvas.fill(card, 0.0, if selected { colors.iris.mix(colors.surface, 0.8) } else { colors.surface });
+                canvas.ink(card, 0.0);
+                // What's on the card lifts with it.
+                let (x, y) = (x - lift, y - lift);
                 let executable = entry.meta.is_some_and(|meta| meta.mode & 0o111 != 0);
                 let full = self.pane.name(index);
                 // A gathered list's names are paths: the tile shows its own.
@@ -178,7 +187,8 @@ impl Files {
                             dw,
                             dh,
                         );
-                        canvas.image(image, fitted, 6.0);
+                        canvas.image(image, fitted, 0.0);
+                        canvas.stroke(fitted, 0.0, 1.0, kirei_core::look::ink().alpha(0.6));
                     }
                     None => {
                         let figure = if entry.kind.is_dir() {
@@ -186,19 +196,18 @@ impl Files {
                         } else {
                             icon::FILE
                         };
-                        canvas.icon(
-                            figure,
-                            zoom * 0.5,
-                            kind.color(&colors, accent),
-                            picture,
-                            Align::Center,
-                        );
+                        // No picture: the kind's colour as a block, its glyph
+                        // in ink on it.
+                        let block = picture.inset(zoom * 0.14);
+                        canvas.fill(block, 0.0, kind.color(&colors, accent));
+                        canvas.ink(block, 0.0);
+                        canvas.icon(figure, zoom * 0.34, kirei_core::look::ink(), block, Align::Center);
                     }
                 }
                 if selected {
-                    let check = Rect::new(tile.right() - 26.0, tile.y + 6.0, 20.0, 20.0);
-                    canvas.circle(check.center().0, check.center().1, 10.0, colors.iris);
-                    canvas.icon(icon::CHECK, 14.0, colors.base, check, Align::Center);
+                    let check = Rect::new(card.right() - 24.0, card.y + 4.0, 20.0, 20.0);
+                    kirei_ui::sticker::chip(canvas, check, colors.iris);
+                    canvas.icon(icon::CHECK, 14.0, kirei_ui::sticker::on_chip(), check, Align::Center);
                 }
                 let label = Rect::new(
                     x + 4.0,

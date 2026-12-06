@@ -47,7 +47,9 @@ pub fn main() -> ExitCode {
         // Motion turned down: the switch alone.
         return splash::set_theme(&theme.id);
     }
-    match kirei_ui::run_screens(Splash::new(theme, &ctx), &appearance) {
+    let mut splash = Splash::new(theme, &ctx);
+    splash.freeze();
+    match kirei_ui::run_screens(splash, &appearance) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             // No overlay to draw on: switch all the same.

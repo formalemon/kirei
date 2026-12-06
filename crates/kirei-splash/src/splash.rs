@@ -15,8 +15,15 @@ const COVERED: f32 = 0.42;
 /// When the curtain starts to pull away.
 const AWAY: f32 = 1.02;
 
+/// How long the brush takes to cross the screen.
+const WIPE: f32 = 0.55;
+/// The longest the old screen is held while everything changes behind it.
+const HOLD_MAX: Duration = Duration::from_millis(1400);
+
 #[derive(Debug)]
 pub enum Message {
+    /// Changed behind the still: wipe it away.
+    Wipe,
     /// Covered: set the theme now.
     Set,
     /// Done: go.
@@ -28,6 +35,10 @@ pub struct Splash {
     theme: Theme,
     font: String,
     start: Option<Instant>,
+    /// What each screen showed before: held over the change, then wiped
+    /// away by the brush. None taken: the curtain instead.
+    stills: Vec<kirei_ui::still::Still>,
+    wipe: Option<Instant>,
 }
 
 impl Splash {
@@ -36,6 +47,8 @@ impl Splash {
             theme,
             font: ctx.config.appearance.font.clone(),
             start: None,
+            stills: Vec::new(),
+            wipe: None,
         }
     }
 }
@@ -64,6 +77,25 @@ impl Screens for Splash {
 
     fn start(&mut self, proxy: Proxy<Message>, cx: &mut Cx<'_>) {
         self.start = Some(Instant::now());
+        if !self.stills.is_empty() {
+            // The screens are frozen as they were: change everything behind
+            // them, give it a moment to redraw, then wipe the old away.
+            let id = self.theme.id.clone();
+            std::thread::spawn(move || {
+                let (done, wait) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    let _ = set_theme(&id);
+                    let _ = done.send(());
+                });
+                let _ = wait.recv_timeout(HOLD_MAX);
+                std::thread::sleep(Duration::from_millis(220));
+                proxy.send(Message::Wipe);
+                std::thread::sleep(Duration::from_secs_f32(WIPE) + Duration::from_millis(60));
+                proxy.send(Message::Done);
+            });
+            cx.redraw();
+            return;
+        }
         std::thread::spawn(move || {
             std::thread::sleep(LENGTH.mul_f32(COVERED + 0.04));
             proxy.send(Message::Set);
@@ -80,16 +112,85 @@ impl Screens for Splash {
                 // Beside the drawing, so the curtain keeps moving.
                 std::thread::spawn(move || set_theme(&id));
             }
+            Event::Message(Message::Wipe) => {
+                self.wipe = Some(Instant::now());
+                cx.redraw();
+            }
             Event::Message(Message::Done) => cx.exit(),
             _ => {}
         }
     }
 
-    fn draw(&mut self, canvas: &mut Canvas<'_>, _screen: &Screen, now: Instant) -> Paint {
+    fn draw(&mut self, canvas: &mut Canvas<'_>, screen: &Screen, now: Instant) -> Paint {
+        if !self.stills.is_empty() {
+            let still = self
+                .stills
+                .iter()
+                .find(|still| still.name.is_some() && still.name == screen.name)
+                .unwrap_or(&self.stills[0]);
+            let t = self.wipe.map_or(0.0, |at| now.saturating_duration_since(at).as_secs_f32() / WIPE);
+            wipe(canvas, &self.theme, still, t.min(1.0));
+            return if self.wipe.is_none() || t < 1.0 { Paint::Animating } else { Paint::Idle };
+        }
         let start = *self.start.get_or_insert(now);
         let t = now.saturating_duration_since(start).as_secs_f32();
         frame(canvas, &self.theme, &self.font, t);
         if t < LENGTH.as_secs_f32() { Paint::Animating } else { Paint::Idle }
+    }
+}
+
+impl Splash {
+    /// Take what the screens show now, to hold over the change.
+    pub fn freeze(&mut self) {
+        self.stills = kirei_ui::still::stills();
+    }
+}
+
+/// The old screen `still`, wiped away `t` (`0..=1`) of the way by a thin
+/// brush in the new theme's colours, sweeping left to right on a slant:
+/// behind it, the screen as it is now.
+pub fn wipe(canvas: &mut Canvas<'_>, theme: &Theme, still: &kirei_ui::still::Still, t: f32) {
+    let bounds = canvas.bounds();
+    canvas.clear(Rgba::new(0, 0, 0, 0));
+    let (w, h) = (bounds.w, bounds.h);
+    let slant = h * 0.25;
+    let brush = 26.0;
+    let edge = Easing::InOutCubic.apply(t) * (w + slant + brush * 2.0) - brush;
+    // Where the old screen still stands at height y: right of this.
+    let at = |y: f32| edge - slant * (1.0 - y / h) + slant;
+    // The still, row band by row band, each cut at the edge's slant.
+    let bands = 60;
+    let rows = still.height as usize;
+    let stride = still.width as usize * 4;
+    for band in 0..bands {
+        let r0 = rows * band / bands;
+        let r1 = rows * (band + 1) / bands;
+        if r1 <= r0 {
+            continue;
+        }
+        let y0 = r0 as f32 * h / rows as f32;
+        let y1 = r1 as f32 * h / rows as f32;
+        let x = at(y0).max(0.0);
+        if x >= w {
+            continue;
+        }
+        let dest = Rect::new(0.0, y0, w, y1 - y0);
+        canvas.with_clip(Rect::new(x, y0, w - x, y1 - y0), |canvas| {
+            canvas.pixels(&still.rgba[r0 * stride..r1 * stride], still.width, (r1 - r0) as u32, dest);
+        });
+    }
+    if t <= 0.0 || t >= 1.0 {
+        return;
+    }
+    // The brush: an inked line leading, three thin stripes trailing it.
+    let c = &theme.colors;
+    let ink = kirei_core::look::ink();
+    let mut lead = 0.0;
+    for (width, color) in [(3.0, ink), (8.0, c.rose), (6.0, c.gold), (4.0, c.iris)] {
+        let (a, b) = (lead, lead + width);
+        let shape = [(at(0.0) - a, 0.0), (at(0.0) - b, 0.0), (at(h) - b, h), (at(h) - a, h)];
+        canvas.polygon(&shape, color);
+        lead = b;
     }
 }
 
