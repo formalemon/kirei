@@ -310,13 +310,13 @@ mod tests {
         let still = kirei_ui::still::Still { name: None, width: w, height: h, rgba };
         let frames = [
             (0.5f32, None),
-            (0.95, None),
-            (1.5, Some(0.15f32)),
-            (1.9, Some(0.6)),
-            (2.4, Some(1.2)),
-            (2.7, Some(1.6)),
-            (3.1, Some(2.2)),
-            (3.8, Some(2.79)),
+            (1.1, None),
+            (1.85, Some(0.15f32)),
+            (2.3, Some(0.6)),
+            (2.75, Some(1.05)),
+            (3.0, Some(1.3)),
+            (3.6, Some(1.9)),
+            (4.5, Some(2.79)),
         ];
         for (n, (since, after)) in frames.into_iter().enumerate() {
             let image = Offscreen::render(&mut text, (w, h), 1, |canvas| {

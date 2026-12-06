@@ -13,7 +13,7 @@ use crate::{
 };
 
 /// Seconds from the start until the cat has yawned and can go.
-pub const READY: f32 = 1.3;
+pub const READY: f32 = 1.7;
 /// Seconds from the go until it's all over.
 pub const END: f32 = 2.8;
 
@@ -37,7 +37,7 @@ pub fn home(width: f32, bar_height: f32) -> Rect {
 ///
 /// The stage opens in the bar and the cat peeks up from its sand and
 /// yawns. Then it hops out, growing as it comes, and falls down the screen,
-/// the old screen going with it; it leaps back up from the bottom into its
+/// the old screen going with it; it comes back in at the top, dropping into its
 /// sand, and is soon off after a butterfly along the bar.
 pub fn scene(canvas: &mut Canvas<'_>, theme: &Theme, still: &crate::still::Still, home: Rect, since: f32, after: Option<f32>) {
     let bounds = canvas.bounds();
@@ -60,9 +60,9 @@ pub fn scene(canvas: &mut Canvas<'_>, theme: &Theme, still: &crate::still::Still
     let mut cut = 0.0f32;
     let mut fly = None;
     if a < 0.0 {
-        let yawn = since - 0.65;
-        if (0.0..0.6).contains(&yawn) {
-            pose.yawn = (yawn / 0.6 * PI).sin();
+        let yawn = since - 0.6;
+        if (0.0..1.0).contains(&yawn) {
+            pose.yawn = (yawn / 1.0 * PI).sin().min(0.85) / 0.85;
         }
     } else if a < 0.25 {
         // A hop up out of the sand, growing as it comes.
@@ -81,12 +81,13 @@ pub fn scene(canvas: &mut Canvas<'_>, theme: &Theme, still: &crate::still::Still
         pose.paw = 1.0;
         cut = y - 2.0 * u;
     } else if a < 1.35 {
-        // A great leap back up from the bottom, into the sand.
-        let f = ease((a - 0.85) / 0.5);
-        let from = h + 14.0 * big;
-        y = from + (ground - from) * f;
-        u = big + (small - big) * f;
-        clipped = f > 0.95;
+        // Out of the bottom, back in at the top, as though the screen were
+        // one sheet rolled round: falling into the sand.
+        let f = (a - 0.85) / 0.5;
+        let from = -12.0 * big;
+        y = from + (ground - from) * f * f;
+        u = big + (small - big) * ease(f);
+        clipped = f > 0.97;
         pose.lift = 0.0;
         pose.paw = 1.0 - f;
         cut = h;
