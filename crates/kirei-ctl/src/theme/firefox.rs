@@ -207,14 +207,75 @@ panel {{
   background-color: {accent};
   color: {base};
 }}
-"##,
+{shape}"##,
         banner = job.banner(),
+        shape = SHAPE
+            .replace("INK", &c_ink(job).to_string())
+            .replace("CAST", &job.colors().shadow.unwrap_or(job.colors().rose).to_string())
+            .replace("ACCENT", &accent.to_string()),
     )
+}
+
+/// kirei's shape for Firefox's interface: square, inked, on hard shadows.
+const SHAPE: &str = r#"
+/* kirei's shape: square, inked, on hard shadows. */
+:root {
+  --tab-border-radius: 0 !important;
+  --toolbarbutton-border-radius: 0 !important;
+  --border-radius-small: 0 !important;
+  --border-radius-medium: 0 !important;
+  --border-radius-large: 0 !important;
+  --arrowpanel-border-radius: 0 !important;
+  --panel-border-radius: 0 !important;
+  --urlbar-container-border-radius: 0 !important;
+}
+.tab-background { border-radius: 0 !important; }
+.tabbrowser-tab[selected] .tab-background {
+  outline: 2px solid INK !important;
+  outline-offset: -2px !important;
+  box-shadow: 3px 3px 0 CAST !important;
+}
+.tabbrowser-tab[selected] .tab-label { font-weight: 600 !important; }
+#urlbar-background, #searchbar {
+  border-radius: 0 !important;
+  border: 2px solid INK !important;
+}
+#urlbar[focused] > #urlbar-background {
+  outline: 2px solid ACCENT !important;
+  outline-offset: -2px !important;
+  box-shadow: 3px 3px 0 CAST !important;
+}
+#urlbar[open] > #urlbar-background { box-shadow: 4px 4px 0 CAST !important; }
+toolbarbutton .toolbarbutton-icon, toolbarbutton .toolbarbutton-badge-stack,
+toolbarbutton .toolbarbutton-text { border-radius: 0 !important; }
+menupopup, panel {
+  --panel-border-radius: 0 !important;
+  --panel-shadow: 4px 4px 0 CAST !important;
+}
+menupopup::part(content), panel::part(content), .panel-arrowcontent {
+  border: 2px solid INK !important;
+  border-radius: 0 !important;
+}
+"#;
+
+/// The theme's ink: its own, or the darker of its ground and its words.
+fn c_ink(job: &Job<'_>) -> kirei_core::Rgba {
+    let c = job.colors();
+    c.ink.unwrap_or(if job.theme.is_dark() { c.base } else { c.text })
 }
 
 #[cfg(test)]
 mod tests {
     use super::{super::sandbox::Sandbox, *};
+
+    #[test]
+    fn squares_and_inks_the_interface() {
+        let sandbox = Sandbox::new("firefox-shape");
+        let sheet = render(&sandbox.job("strawberry-milk"));
+        assert!(sheet.contains("--tab-border-radius: 0 !important;"));
+        assert!(sheet.contains("box-shadow: 3px 3px 0 #"), "{sheet}");
+        assert!(!sheet.contains("INK") && !sheet.contains("CAST") && !sheet.contains("ACCENT"));
+    }
 
     #[test]
     fn colours_the_interface_from_the_palette() {

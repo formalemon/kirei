@@ -178,6 +178,64 @@ fn interface(job: &Job<'_>) -> Vec<(&'static str, Rgba)> {
     ]
 }
 
+/// kirei's shape for GTK, the same for 3 and 4: square corners, an ink
+/// outline, and hard shadows.
+const SHAPE: &str = r#"
+/* kirei's shape: square corners, an ink outline, and a hard shadow of the
+   theme's cast under what stands up from the page. */
+button:not(.flat):not(.link):not(.titlebutton),
+dropdown > button, combobox button, spinbutton, menubutton > button {
+  border-radius: 0;
+  border: 2px solid INK;
+  box-shadow: 3px 3px 0 INK;
+}
+button:not(.flat):not(.link):not(.titlebutton):hover { box-shadow: 4px 4px 0 INK; }
+button:not(.flat):not(.link):not(.titlebutton):active,
+button:not(.flat):not(.link):not(.titlebutton):checked { box-shadow: 1px 1px 0 INK; }
+button.suggested-action { background: ACCENT; color: BASE; }
+button.destructive-action { background: LOVE; color: BASE; }
+button.flat, button.image-button.flat { border-radius: 0; }
+entry, searchbar entry, textview.view {
+  border-radius: 0;
+  border: 2px solid INK;
+  box-shadow: none;
+}
+entry:focus-within, entry:focus {
+  outline: 2px solid ACCENT;
+  outline-offset: 0;
+  box-shadow: 3px 3px 0 CAST;
+}
+popover > contents, popover.menu > contents, menu, .menu, tooltip, .card,
+list.boxed-list, .boxed-list, frame > border, messagedialog .dialog-contents {
+  border-radius: 0;
+  border: 2px solid INK;
+  box-shadow: 4px 4px 0 CAST;
+}
+switch { border-radius: 0; border: 2px solid INK; }
+switch > slider, switch slider { border-radius: 0; border: 2px solid INK; box-shadow: none; }
+check, checkbutton check { border-radius: 0; border: 2px solid INK; }
+scale trough, progressbar trough, progressbar progress, scale highlight,
+levelbar trough, levelbar block { border-radius: 0; }
+scale slider { border-radius: 0; border: 2px solid INK; }
+scrollbar slider { border-radius: 0; }
+headerbar, .titlebar { box-shadow: inset 0 -2px INK; border-radius: 0; }
+notebook > header tab:checked, tabbar tab:selected { box-shadow: inset 0 -3px ACCENT; }
+selection, *:selected { background-color: ACCENT; color: BASE; }
+"#;
+
+/// [`SHAPE`], in this theme's ink, cast and accent.
+pub fn shape(job: &Job<'_>) -> String {
+    let c = job.colors();
+    let ink = c.ink.unwrap_or(if job.theme.is_dark() { c.base } else { c.text });
+    let cast = c.shadow.unwrap_or(c.rose);
+    SHAPE
+        .replace("INK", &ink.to_string())
+        .replace("CAST", &cast.to_string())
+        .replace("ACCENT", &job.accent().to_string())
+        .replace("LOVE", &c.love.to_string())
+        .replace("BASE", &c.base.to_string())
+}
+
 fn define(colors: &[(&str, Rgba)]) -> String {
     colors
         .iter()
@@ -194,15 +252,24 @@ pub fn render_4(job: &Job<'_>) -> String {
         .map(|(name, color)| format!("  --{}: {color};\n", name.replace('_', "-")))
         .collect();
     format!(
-        "/* {banner} */\n\n:root {{\n{variables}}}\n\n/* libadwaita before 1.6. */\n{named}",
+        "/* {banner} */\n\n:root {{\n{variables}}}\n\n/* libadwaita before 1.6. */\n{named}{shape}",
         banner = job.banner(),
         named = define(&colors),
+        shape = shape(job),
     )
 }
 
 /// The stylesheet for GTK 3: the colours GTK 3 themes name, and libadwaita's
 /// for the themes that follow it.
 pub fn render_3(job: &Job<'_>) -> String {
+    let mut sheet = colours_3(job);
+    // GTK 3 knows no :focus-within.
+    sheet.push_str(&shape(job).replace("entry:focus-within, entry:focus", "entry:focus"));
+    sheet
+}
+
+/// GTK 3's colours, without kirei's shape.
+fn colours_3(job: &Job<'_>) -> String {
     let Palette {
         base,
         surface,
@@ -257,6 +324,19 @@ pub fn render_3(job: &Job<'_>) -> String {
 #[cfg(test)]
 mod tests {
     use super::{super::sandbox::Sandbox, *};
+
+    /// Both GTKs get kirei's shape, in the theme's own ink and accent.
+    #[test]
+    fn stylesheets_carry_kireis_shape() {
+        let sandbox = Sandbox::new("gtk-shape");
+        let job = sandbox.job("vapor-sunset");
+        for sheet in [render_4(&job), render_3(&job)] {
+            assert!(sheet.contains("box-shadow: 3px 3px 0 #"), "{sheet}");
+            assert!(sheet.contains("border-radius: 0;"));
+            assert!(!sheet.contains("INK") && !sheet.contains("CAST") && !sheet.contains("ACCENT"));
+            assert_eq!(sheet.matches('{').count(), sheet.matches('}').count());
+        }
+    }
 
     #[test]
     fn stylesheets_name_the_palette() {
