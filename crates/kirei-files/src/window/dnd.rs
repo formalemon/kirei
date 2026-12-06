@@ -283,7 +283,7 @@ impl Files {
         let Some((_, at)) = &self.drop_at else { return };
         let accent = self.ctx.accent();
         let rect = at.unwrap_or_else(|| self.list.inset(3.0));
-        canvas.fill(rect, radius::CONTROL, accent.alpha(opacity::TINT));
+        kirei_ui::sticker::chosen(canvas, rect.inset(2.0), accent.alpha(opacity::TINT), accent);
         canvas.stroke(rect, radius::CONTROL, stroke::FOCUS, accent.alpha(0.8));
     }
 }

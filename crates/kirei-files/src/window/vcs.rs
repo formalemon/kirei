@@ -1274,7 +1274,7 @@ impl Files {
             for (index, (name, note)) in shown.iter().enumerate() {
                 let rect = Rect::new(list.x, list.y + index as f32 * REPO_ROW, list.w, 30.0);
                 if index == self.repo_pick {
-                    canvas.fill(rect, radius::CONTROL, look.accent.alpha(opacity::TINT));
+                    kirei_ui::sticker::chosen(canvas, rect.inset(2.0), look.accent.alpha(opacity::TINT), look.accent);
                 }
                 let label = rect.inset_xy(space::MD, 0.0);
                 canvas.text_in(

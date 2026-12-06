@@ -453,7 +453,7 @@ impl Files {
                 ROW,
             );
             if at == palette.cursor {
-                canvas.fill(rect, radius::CONTROL, accent.alpha(opacity::TINT));
+                kirei_ui::sticker::chosen(canvas, rect.inset(2.0), accent.alpha(opacity::TINT), accent);
             } else if hover == Some(Hit::PaletteLine(index)) {
                 canvas.fill(rect, radius::CONTROL, colors.highlight_low);
             }

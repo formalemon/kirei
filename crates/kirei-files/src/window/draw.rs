@@ -249,7 +249,7 @@ impl Files {
             let rect = Rect::new(x, area.y + (area.h - pill) / 2.0, width, pill);
             let hit = Hit::Crumb(path.clone());
             if last {
-                canvas.fill(rect, radius::pill(pill), accent.alpha(opacity::TINT));
+                kirei_ui::sticker::chosen(canvas, rect.inset(2.0), accent.alpha(opacity::TINT), accent);
             } else if self.hover.as_ref() == Some(&hit) {
                 canvas.fill(rect, radius::pill(pill), colors.highlight_low);
             }
@@ -543,7 +543,7 @@ impl Files {
                         colors.highlight_high,
                     );
                 } else {
-                    canvas.fill(rect, radius::CONTROL, accent.alpha(opacity::TINT));
+                    kirei_ui::sticker::chosen(canvas, rect.inset(2.0), accent.alpha(opacity::TINT), accent);
                     canvas.pill(
                         Rect::new(
                             rect.x + space::XS,

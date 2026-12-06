@@ -453,7 +453,7 @@ impl Files {
                 line - 4.0,
             );
             if index == focus {
-                canvas.fill(rect, radius::CONTROL, accent.alpha(0.10));
+                kirei_ui::sticker::chosen(canvas, rect.inset(2.0), accent.alpha(0.10), accent);
                 canvas.stroke(rect, radius::CONTROL, stroke::HAIRLINE, accent.alpha(0.5));
             } else if self.hover == Some(Hit::Setting(index)) {
                 canvas.fill(rect, radius::CONTROL, colors.highlight_low);

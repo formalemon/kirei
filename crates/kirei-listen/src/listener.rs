@@ -903,7 +903,7 @@ impl Listener {
                 let track = &self.queue.tracks[index];
                 let current = index == self.queue.at;
                 if current {
-                    canvas.fill(band, radius::CONTROL, accent.alpha(opacity::TINT));
+                    kirei_ui::sticker::chosen(canvas, band.inset(2.0), accent.alpha(opacity::TINT), accent);
                 } else if self.hover == Some(Hit::Row(index)) {
                     canvas.fill(band, radius::CONTROL, colors.highlight_low);
                 }

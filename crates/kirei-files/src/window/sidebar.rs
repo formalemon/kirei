@@ -459,7 +459,7 @@ impl Files {
             PLACE_HEIGHT,
         );
         if here {
-            canvas.fill(rect, radius::CONTROL, accent.alpha(opacity::TINT));
+            kirei_ui::sticker::chosen(canvas, rect.inset(2.0), accent.alpha(opacity::TINT), accent);
         } else if self.hover.as_ref() == Some(&hit) {
             canvas.fill(rect, radius::CONTROL, colors.highlight_low);
         }

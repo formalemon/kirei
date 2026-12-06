@@ -153,7 +153,7 @@ impl Files {
                 if cursor == Some(index) && self.behind {
                     canvas.stroke(tile, radius::CARD, stroke::HAIRLINE, colors.highlight_high);
                 } else if cursor == Some(index) {
-                    canvas.fill(tile, radius::CARD, accent.alpha(opacity::TINT));
+                    kirei_ui::sticker::chosen(canvas, tile.inset(2.0), accent.alpha(opacity::TINT), accent);
                     canvas.stroke(tile, radius::CARD, 1.5, accent.alpha(0.6));
                 } else if selected {
                     canvas.fill(tile, radius::CARD, colors.iris.alpha(opacity::TINT));

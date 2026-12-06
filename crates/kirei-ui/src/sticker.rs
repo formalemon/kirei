@@ -32,3 +32,13 @@ pub fn chip(canvas: &mut Canvas<'_>, rect: Rect, fill: Rgba) {
 pub fn on_chip() -> Rgba {
     look::ink()
 }
+
+/// The chosen one in a list, over whatever is under it: `fill` (which
+/// may be see-through), inked, on the accent's shadow. Only the shadow's
+/// visible edges are drawn, so a see-through fill doesn't darken over it.
+pub fn chosen(canvas: &mut Canvas<'_>, rect: Rect, fill: Rgba, accent: Rgba) {
+    canvas.fill(Rect::new(rect.right(), rect.y + DROP, DROP, rect.h), 0.0, accent);
+    canvas.fill(Rect::new(rect.x + DROP, rect.bottom(), rect.w - DROP, DROP), 0.0, accent);
+    canvas.fill(rect, 0.0, fill);
+    canvas.ink(rect, 0.0);
+}
