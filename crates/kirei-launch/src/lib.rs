@@ -94,7 +94,8 @@ enum Mode {
     Find(String),
 }
 
-fn main() -> ExitCode {
+/// Run this tool, reading its arguments from the command line.
+pub fn main() -> ExitCode {
     let mode = match parse_args() {
         Ok(mode) => mode,
         Err(code) => return code,

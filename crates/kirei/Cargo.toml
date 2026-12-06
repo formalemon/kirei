@@ -1,0 +1,35 @@
+[package]
+name = "kirei"
+description = "kirei: the whole desktop, one program"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "kirei"
+path = "src/main.rs"
+
+[dependencies]
+kirei-auth = { path = "../kirei-auth" }
+kirei-bar = { path = "../kirei-bar" }
+kirei-boot = { path = "../kirei-boot" }
+kirei-clip = { path = "../kirei-clip" }
+kirei-ctl = { path = "../kirei-ctl" }
+kirei-dusk = { path = "../kirei-dusk" }
+kirei-files = { path = "../kirei-files" }
+kirei-greet = { path = "../kirei-greet" }
+kirei-keyring = { path = "../kirei-keyring" }
+kirei-launch = { path = "../kirei-launch" }
+kirei-listen = { path = "../kirei-listen" }
+kirei-lock = { path = "../kirei-lock" }
+kirei-notify = { path = "../kirei-notify" }
+kirei-play = { path = "../kirei-play" }
+kirei-power = { path = "../kirei-power" }
+kirei-view = { path = "../kirei-view" }
+kirei-wall = { path = "../kirei-wall" }
+
+[lints]
+workspace = true

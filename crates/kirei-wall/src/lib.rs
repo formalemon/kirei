@@ -79,7 +79,8 @@ enum Command {
     List,
 }
 
-fn main() -> ExitCode {
+/// Run this tool, reading its arguments from the command line.
+pub fn main() -> ExitCode {
     let command = match parse_args(lexopt::Parser::from_env()) {
         Ok(Some(command)) => command,
         Ok(None) => return ExitCode::SUCCESS,

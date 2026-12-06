@@ -64,7 +64,8 @@ enum Command {
     Follow,
 }
 
-fn main() -> ExitCode {
+/// Run this tool, reading its arguments from the command line.
+pub fn main() -> ExitCode {
     let command = match parse(std::env::args_os().skip(1)) {
         Ok(Some(command)) => command,
         Ok(None) => return ExitCode::SUCCESS,

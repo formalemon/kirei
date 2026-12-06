@@ -46,7 +46,8 @@ Options:
   -V, --version    Print the version
 ";
 
-fn main() -> ExitCode {
+/// Run this tool, reading its arguments from the command line.
+pub fn main() -> ExitCode {
     // Started again by itself, the kernel calls it `exe`.
     kirei_core::exe::restore_name();
     let mut args = std::env::args().skip(1);

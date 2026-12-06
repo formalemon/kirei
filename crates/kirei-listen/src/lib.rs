@@ -76,7 +76,8 @@ fn entry(exe: &std::path::Path) -> String {
     )
 }
 
-fn main() -> ExitCode {
+/// Run this tool, reading its arguments from the command line.
+pub fn main() -> ExitCode {
     let mut parser = lexopt::Parser::from_env();
     let mut target: Option<PathBuf> = None;
     loop {

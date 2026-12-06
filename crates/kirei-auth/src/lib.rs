@@ -47,7 +47,8 @@ enum Mode {
     Try(String),
 }
 
-fn main() -> ExitCode {
+/// Run this tool, reading its arguments from the command line.
+pub fn main() -> ExitCode {
     // Started again by itself, the kernel calls it `exe`.
     kirei_core::exe::restore_name();
     let mode = match parse_args(lexopt::Parser::from_env()) {

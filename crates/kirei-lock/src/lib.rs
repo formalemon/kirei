@@ -59,7 +59,8 @@ Configuration is optional: the [lock] table of ~/.config/kirei/config.toml.
 The wallpaper is the one kirei-wall shows: see `kirei-wall --help`.
 ";
 
-fn main() -> ExitCode {
+/// Run this tool, reading its arguments from the command line.
+pub fn main() -> ExitCode {
     // Started again by itself, the kernel calls it `exe`.
     kirei_core::exe::restore_name();
     let watch = match parse_args(lexopt::Parser::from_env()) {

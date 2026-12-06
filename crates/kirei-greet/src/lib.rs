@@ -54,7 +54,8 @@ enum Run {
     Disable,
 }
 
-fn main() -> ExitCode {
+/// Run this tool, reading its arguments from the command line.
+pub fn main() -> ExitCode {
     let run = match parse_args(lexopt::Parser::from_env()) {
         Ok(run) => run,
         Err(code) => return code,

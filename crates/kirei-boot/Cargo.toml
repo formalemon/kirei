@@ -8,11 +8,6 @@ repository.workspace = true
 authors.workspace = true
 license.workspace = true
 
-[[bin]]
-name = "kirei-boot"
-path = "src/main.rs"
-test = true
-
 [target.'cfg(target_os = "uefi")'.dependencies]
 uefi = { version = "0.41", default-features = false, features = ["alloc", "global_allocator", "panic_handler"] }
 

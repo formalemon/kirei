@@ -23,6 +23,7 @@ mod host;
 mod menu;
 
 #[cfg(not(target_os = "uefi"))]
-fn main() -> std::process::ExitCode {
+/// Run this tool, reading its arguments from the command line.
+pub fn main() -> std::process::ExitCode {
     host::main()
 }

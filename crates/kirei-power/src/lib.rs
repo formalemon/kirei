@@ -57,7 +57,8 @@ Configuration is optional: the [power] table of ~/.config/kirei/config.toml.
   lock_command = [\"kirei-lock\"] what \"lock\" runs
 ";
 
-fn main() -> ExitCode {
+/// Run this tool, reading its arguments from the command line.
+pub fn main() -> ExitCode {
     let direct = match parse_args(lexopt::Parser::from_env()) {
         Ok(Some(direct)) => direct,
         Ok(None) => return ExitCode::SUCCESS,

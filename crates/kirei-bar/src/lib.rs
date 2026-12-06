@@ -78,7 +78,8 @@ enum Mode {
     Calendar(calendar::Edge),
 }
 
-fn main() -> ExitCode {
+/// Run this tool, reading its arguments from the command line.
+pub fn main() -> ExitCode {
     let output = match parse_args() {
         Err(code) => return code,
         Ok(Mode::Calendar(edge)) => {

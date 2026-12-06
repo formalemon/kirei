@@ -21,7 +21,8 @@ use std::{io::Write, process::ExitCode};
 use cli::Command;
 use kirei_core::{Context, ipc};
 
-fn main() -> ExitCode {
+/// Run this tool, reading its arguments from the command line.
+pub fn main() -> ExitCode {
     let command = match cli::parse(std::env::args_os().skip(1)) {
         Ok(command) => command,
         Err(err) => {

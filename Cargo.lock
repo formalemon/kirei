@@ -964,6 +964,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "kirei"
+version = "0.7.3"
+dependencies = [
+ "kirei-auth",
+ "kirei-bar",
+ "kirei-boot",
+ "kirei-clip",
+ "kirei-ctl",
+ "kirei-dusk",
+ "kirei-files",
+ "kirei-greet",
+ "kirei-keyring",
+ "kirei-launch",
+ "kirei-listen",
+ "kirei-lock",
+ "kirei-notify",
+ "kirei-play",
+ "kirei-power",
+ "kirei-view",
+ "kirei-wall",
+]
+
+[[package]]
 name = "kirei-auth"
 version = "0.7.3"
 dependencies = [

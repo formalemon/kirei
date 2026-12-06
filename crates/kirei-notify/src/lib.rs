@@ -71,7 +71,8 @@ Configuration is optional: the [notify] table of ~/.config/kirei/config.toml.
                         (0: when it's turned off); the control center sets it
 ";
 
-fn main() -> ExitCode {
+/// Run this tool, reading its arguments from the command line.
+pub fn main() -> ExitCode {
     match parse_args() {
         Ok(None) => {}
         Ok(Some(ask)) => return send(ask),

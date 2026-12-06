@@ -71,7 +71,8 @@ fn list() -> Result<(), String> {
     Ok(())
 }
 
-fn main() -> ExitCode {
+/// Run this tool, reading its arguments from the command line.
+pub fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args
         .iter()
