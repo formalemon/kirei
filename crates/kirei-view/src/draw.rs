@@ -150,6 +150,9 @@ impl Viewer {
         }
         let offset = self.slide.offset(stage.w, now);
         let (arrive, faded) = self.slide.arrival(now);
+        // Arriving, a print drops onto the mat: its shadow wide at first,
+        // closing in as it lands.
+        self.print_drop = (1.0 - faded).clamp(0.0, 1.0) * 14.0;
         let shift = -offset * stage.w + arrive;
         let mut animating = self.slide.is_animating(now);
 
@@ -159,7 +162,7 @@ impl Viewer {
             .and_then(|path| self.read.get(path).cloned());
         match (self.item().cloned(), read) {
             (Some(item), _) => {
-                canvas.with_opacity(faded, |canvas| {
+                canvas.with_opacity((faded * 2.5).min(1.0), |canvas| {
                     self.draw_item(canvas, &item, shift, now);
                 });
             }
@@ -273,7 +276,8 @@ impl Viewer {
     /// Under a picture in the window: its hard shadow, as a print on the mat.
     fn print_under(&self, canvas: &mut Canvas<'_>, rect: Rect) {
         if !self.fullscreen {
-            canvas.fill(rect.translate(6.0, 6.0), 0.0, kirei_core::look::cast());
+            let fall = 6.0 + self.print_drop;
+            canvas.fill(rect.translate(fall, fall), 0.0, kirei_core::look::cast());
         }
     }
 

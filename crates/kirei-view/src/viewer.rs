@@ -153,6 +153,8 @@ pub struct Viewer {
     trashed: Vec<(kirei_fs::trash::Item, usize)>,
     title: String,
     pub(crate) slide: Slide,
+    /// How far above the mat the print arriving still is, in pixels.
+    pub(crate) print_drop: f32,
     /// The details pane is open.
     pub(crate) info: bool,
     pub(crate) fullscreen: bool,
@@ -194,6 +196,7 @@ impl Viewer {
         let at = album.at as f32;
         Self {
             slide: Slide::new(&ctx.motion),
+            print_drop: 0.0,
             ctx,
             album,
             read: HashMap::new(),
