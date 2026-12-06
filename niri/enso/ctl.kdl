@@ -1,9 +1,8 @@
 // enso-ctl: the control center, the volume and brightness keys, and one
 // theme for the whole desktop.
 
-// The active theme's colours, cursor, and fonts, rewritten by
-// `enso-ctl theme set`, over core/theme.kdl.
-include optional=true "~/.local/state/enso/niri.kdl"
+// kirei's colours come from theme/ through core/theme.kdl alone, so the
+// enso theme file is not included here.
 binds {
     Mod+C hotkey-overlay-title="Control Center: enso-ctl" { spawn "enso-ctl"; }
 

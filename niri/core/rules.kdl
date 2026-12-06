@@ -2,10 +2,10 @@
 // https://niri-wm.github.io/niri/Configuration:-Window-Rules
 
 // ── Every window ────────────────────────────────────────────────────
-// The same 12px corner enso's panels and toasts use. Clipping keeps a
-// window's content from showing past the rounded corner.
+// Square corners, as kirei's surfaces are square by default. Clipping
+// keeps a client's own rounded corners from showing inside the border.
 window-rule {
-    geometry-corner-radius 12
+    geometry-corner-radius 0
     clip-to-geometry true
 }
 

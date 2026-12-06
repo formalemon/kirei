@@ -14,28 +14,30 @@ layout {
 
     default-column-width { proportion 0.5; }
 
-    // A thin ring around the focused window; no border on the rest.
+    // Every window is outlined in ink. Focus shows as a shadow, not a ring.
     focus-ring {
-        width 2
-    }
-
-    border {
         off
     }
 
-    // A soft, low shadow so windows sit on the wallpaper instead of in it.
+    border {
+        on
+        width 2
+    }
+
+    // A solid offset shadow with no blur, on the focused window only: its
+    // colour is set in theme.kdl and the inactive one is transparent.
     shadow {
         on
-        softness 30
-        spread 4
-        offset x=0 y=6
+        softness 0
+        spread 0
+        offset x=5 y=5
     }
 
     tab-indicator {
         width 4
         gap 6
         length total-proportion=0.4
-        corner-radius 2
+        corner-radius 0
         place-within-column
     }
 }

@@ -1,51 +1,52 @@
-// Colours — Rosé Pine Moon. Written by theme/render from
-// theme/rose-pine-moon.toml and theme/templates/niri.kdl; change those,
+// Colours — kirei. Written by theme/render from
+// theme/vapor-sunset.toml and theme/templates/niri.kdl; change those,
 // not this. With enso-ctl installed, the active enso theme's colours are
 // written over these (niri/enso/ctl.kdl), so niri follows theme switches
 // by itself.
 //
-//   base  #232136   overlay        #393552   iris  #c4a7e7
-//   love  #eb6f92   highlight-med  #44415a   foam  #9ccfd8
+//   base  #1b1530   overlay        #33285a   iris  #a5c8ff
+//   love  #ff8fab   highlight-med  #43366f   foam  #9ff0e0
 
 layout {
     // Behind everything: the desktop, until a wallpaper is drawn over it.
-    background-color "#232136"            // base
+    background-color "#1b1530"            // base
 
     focus-ring {
-        active-color   "#c4a7e7"          // iris
-        inactive-color "#44415a"          // highlight-med
-        urgent-color   "#eb6f92"          // love
+        active-color   "#a5c8ff"          // iris
+        inactive-color "#43366f"          // highlight-med
+        urgent-color   "#ff8fab"          // love
     }
 
     border {
-        active-color   "#c4a7e7"
-        inactive-color "#44415a"
-        urgent-color   "#eb6f92"
+        active-color   "#0c0918"
+        inactive-color "#0c0918"
+        urgent-color   "#ff8fab"
     }
 
     shadow {
-        color "#00000066"
+        color          "#ffb3d9"
+        inactive-color "#00000000"
     }
 
     tab-indicator {
-        active-color   "#c4a7e7"
-        inactive-color "#44415a"
-        urgent-color   "#eb6f92"
+        active-color   "#a5c8ff"
+        inactive-color "#43366f"
+        urgent-color   "#ff8fab"
     }
 
     insert-hint {
-        color "#c4a7e766"                 // iris, translucent
+        color "#a5c8ff66"                 // iris, translucent
     }
 }
 
 overview {
-    backdrop-color "#232136"              // base
+    backdrop-color "#1b1530"              // base
 }
 
 recent-windows {
     highlight {
-        active-color "#c4a7e7"
-        urgent-color "#eb6f92"
-        corner-radius 12
+        active-color "#a5c8ff"
+        urgent-color "#ff8fab"
+        corner-radius 0
     }
 }

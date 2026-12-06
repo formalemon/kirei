@@ -3,76 +3,76 @@
 # those, not this. With enso, its own file is imported after this and wins.
 
 [colors.primary]
-foreground = "#e0def4"
-background = "#232136"
-dim_foreground = "#908caa"
-bright_foreground = "#e0def4"
+foreground = "#fbefff"
+background = "#1b1530"
+dim_foreground = "#b0a3d4"
+bright_foreground = "#fbefff"
 
 [colors.cursor]
-text = "#232136"
-cursor = "#ea9a97"
+text = "#1b1530"
+cursor = "#ffb3d9"
 
 [colors.vi_mode_cursor]
-text = "#e0def4"
-cursor = "#56526e"
+text = "#fbefff"
+cursor = "#564786"
 
 [colors.search.matches]
-foreground = "#908caa"
-background = "#393552"
+foreground = "#b0a3d4"
+background = "#33285a"
 
 [colors.search.focused_match]
-foreground = "#232136"
-background = "#ea9a97"
+foreground = "#1b1530"
+background = "#ffb3d9"
 
 [colors.hints.start]
-foreground = "#908caa"
-background = "#2a273f"
+foreground = "#b0a3d4"
+background = "#261d40"
 
 [colors.hints.end]
-foreground = "#6e6a86"
-background = "#2a273f"
+foreground = "#7e70a6"
+background = "#261d40"
 
 [colors.line_indicator]
 foreground = "None"
 background = "None"
 
 [colors.footer_bar]
-foreground = "#e0def4"
-background = "#2a273f"
+foreground = "#fbefff"
+background = "#261d40"
 
 [colors.selection]
-text = "#e0def4"
-background = "#44415a"
+text = "#fbefff"
+background = "#43366f"
 
 [colors.normal]
-black = "#393552"
-red = "#eb6f92"
-green = "#3e8fb0"
-yellow = "#f6c177"
-blue = "#9ccfd8"
-magenta = "#c4a7e7"
-cyan = "#ea9a97"
-white = "#e0def4"
+black = "#33285a"
+red = "#ff8fab"
+green = "#7f9cf0"
+yellow = "#ffd3a5"
+blue = "#9ff0e0"
+magenta = "#a5c8ff"
+cyan = "#ffb3d9"
+white = "#fbefff"
 
 [colors.bright]
-black = "#6e6a86"
-red = "#eb6f92"
-green = "#3e8fb0"
-yellow = "#f6c177"
-blue = "#9ccfd8"
-magenta = "#c4a7e7"
-cyan = "#ea9a97"
-white = "#e0def4"
+black = "#7e70a6"
+red = "#ff8fab"
+green = "#7f9cf0"
+yellow = "#ffd3a5"
+blue = "#9ff0e0"
+magenta = "#a5c8ff"
+cyan = "#ffb3d9"
+white = "#fbefff"
 
 [colors.dim]
-black = "#6e6a86"
-red = "#eb6f92"
-green = "#3e8fb0"
-yellow = "#f6c177"
-blue = "#9ccfd8"
-magenta = "#c4a7e7"
-cyan = "#ea9a97"
-white = "#e0def4"
+black = "#7e70a6"
+red = "#ff8fab"
+green = "#7f9cf0"
+yellow = "#ffd3a5"
+blue = "#9ff0e0"
+magenta = "#a5c8ff"
+cyan = "#ffb3d9"
+white = "#fbefff"
 
 # A hint of the wallpaper through the terminal. With enso, its own file is
 # imported after this and sets it for the theme (terminal_opacity).
