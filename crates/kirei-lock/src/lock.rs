@@ -401,6 +401,14 @@ impl Lock {
         }
     }
 
+    /// How long leaving takes: the fade, and the cat rolling the desktop
+    /// back up when there is one.
+    fn leaving_takes(&self) -> Duration {
+        let fade = self.ctx.motion.apply(Transition::DISMISS).duration;
+        let roll = if self.stills.is_empty() { Duration::ZERO } else { Duration::from_secs_f32(ROLL + 0.05) };
+        fade.max(roll) + Duration::from_millis(5)
+    }
+
     /// Whatever has come due. Deciding is all this does; the caller acts.
     fn tick(&mut self, now: Instant) -> Due {
         let mut due = Due::default();
@@ -588,8 +596,9 @@ impl Screens for Lock {
             Event::Message(Message::Verdict(verdict)) => {
                 cx.redraw();
                 if self.verdict(verdict, now) {
-                    // One last wake-up, when the fade has finished.
-                    return cx.wake_in(self.ctx.motion.apply(Transition::DISMISS).duration);
+                    // A wake-up for when the leaving should be done; if it
+                    // isn't quite, the wake-up asks again (see Event::Wake).
+                    return cx.wake_in(self.leaving_takes());
                 }
             }
             Event::Message(Message::Backdrop(backdrop)) => {
@@ -603,6 +612,11 @@ impl Screens for Lock {
                 let due = self.tick(now);
                 if due.unlock {
                     return cx.exit();
+                }
+                // Leaving and not done yet: never be left waiting on nothing,
+                // holding the session locked with every key ignored.
+                if self.phase == Phase::Leaving {
+                    return cx.wake_in(Duration::from_millis(30));
                 }
                 if due.screens_off {
                     screens(Action::PowerOffMonitors {});
@@ -879,6 +893,20 @@ mod tests {
         // The session is let go once the fade has run, not before.
         assert!(!lock.tick(now + Duration::from_millis(100)).unlock);
         assert!(lock.tick(now + Duration::from_millis(400)).unlock);
+    }
+
+    #[test]
+    fn with_the_cat_it_still_unlocks_once_the_desktop_is_back() {
+        let mut lock = lock();
+        lock.stills = vec![kirei_ui::still::Still { name: None, width: 4, height: 4, rgba: vec![0; 64] }];
+        let now = Instant::now();
+        lock.presence.jump(1.0);
+        assert!(attempt(&mut lock, "correct horse", now));
+        let leaving = lock.leaving_at.unwrap();
+        // The fade is long over before the desktop is back: not yet.
+        assert!(!lock.tick(leaving + Duration::from_millis(300)).unlock);
+        // The wake-up set on the verdict comes once it is all done.
+        assert!(lock.tick(leaving + lock.leaving_takes()).unlock);
     }
 
     #[test]
