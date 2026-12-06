@@ -1119,7 +1119,17 @@ impl Panel {
             .row(0, ROW_HEIGHT, 0.0)
             .translate(0.0, self.highlight.get(now) * ROW_HEIGHT);
         if highlight.bottom() <= self.card.bottom() {
-            canvas.fill(highlight, radius::CONTROL, look.colors.overlay);
+            if self.page == Page::Main || self.page == Page::Settings {
+                canvas.fill(highlight, radius::CONTROL, look.colors.overlay);
+            } else if matches!(
+                self.items().get(self.selected),
+                Some(Item::Network(_) | Item::Device(_) | Item::Output(_) | Item::Input(_) | Item::Theme(_))
+            ) {
+                // On a list, the chosen row's shadow is the accent's, and
+                // slides from row to row.
+                let strip = highlight.inset_xy(0.0, 4.0);
+                canvas.fill(strip.translate(5.0, 5.0), 0.0, look.accent);
+            }
         }
     }
 
@@ -1136,6 +1146,7 @@ impl Panel {
         };
         let colors = &look.colors;
         let content = row.inset_xy(space::SM, 0.0);
+        sticker_row(canvas, row, colors, network.connected.then_some(colors.foam));
         let lit = if network.connected {
             look.accent
         } else {
@@ -1196,6 +1207,7 @@ impl Panel {
         };
         let colors = &look.colors;
         let content = row.inset_xy(space::SM, 0.0);
+        sticker_row(canvas, row, colors, device.connected.then_some(colors.iris));
         let tint = if device.connected {
             look.accent
         } else {
@@ -1286,6 +1298,7 @@ impl Panel {
         };
         let colors = &look.colors;
         let content = row.inset_xy(space::SM, 0.0);
+        sticker_row(canvas, row, colors, device.current.then_some(look.accent));
         let glyph = if input {
             icon::MICROPHONE
         } else {
@@ -1320,6 +1333,7 @@ impl Panel {
         };
         let colors = &look.colors;
         let content = row.inset_xy(space::SM, 0.0);
+        sticker_row(canvas, row, colors, (theme.id == self.ctx.theme.id).then_some(theme.colors.rose));
 
         // Each theme previews itself with its own colours.
         let (_, cy) = content.center();
@@ -1443,6 +1457,18 @@ fn paint_label(
             Align::Start,
         );
     }
+}
+
+/// A row of a list page as kirei draws it: a strip on a hard shadow, and
+/// the one in use with a band of `active` down its edge.
+fn sticker_row(canvas: &mut Canvas<'_>, row: Rect, colors: &kirei_core::Palette, active: Option<kirei_core::Rgba>) {
+    let strip = row.inset_xy(0.0, 4.0);
+    canvas.fill(strip.translate(3.0, 3.0), 0.0, kirei_core::look::cast());
+    canvas.fill(strip, 0.0, colors.overlay);
+    if let Some(band) = active {
+        canvas.fill(Rect::new(strip.x, strip.y, 5.0, strip.h), 0.0, band);
+    }
+    canvas.ink(strip, 0.0);
 }
 
 /// An on/off switch; `on` runs from `0` to `1` as it slides.
