@@ -186,6 +186,10 @@ pub struct Bar {
     poll_due: Instant,
     /// How much the status island is lit by the pointer (`0..=1`).
     status_glow: Tween<f32>,
+    /// The status island's width at rest, gliding as things come and go.
+    status_width: Tween<f32>,
+    /// How many icons the island held last frame.
+    status_count: usize,
     /// The status island, from the last frame, if there is one.
     status: Option<Rect>,
     /// The status island at rest, without a level widening it: where the
@@ -332,6 +336,8 @@ impl Bar {
             clock_due: Instant::now(),
             poll_due: Instant::now(),
             status_glow: Tween::new(0.0),
+            status_width: Tween::new(0.0),
+            status_count: 0,
             status: None,
             status_rest: None,
             status_hovered: false,
@@ -1347,6 +1353,23 @@ impl Bar {
         } else {
             widths.iter().sum::<f32>() + (items.len() - 1) as f32 * scale.gap() + 2.0 * scale.pad()
         };
+        // Something coming or going (the moon, a share): the island grows
+        // or shrinks to it rather than jumping, and what is in it is laid
+        // out from the right, so the newcomer slides in at the left.
+        // Only an icon coming or going glides; a bar of another size, or
+        // the island emptying or first filling, is simply so.
+        let count = items.len();
+        if count != self.status_count && count > 0 && self.status_count > 0 {
+            self.status_width.set(resting, self.ctx.motion.apply(Transition::new(180, kirei_core::Easing::OutCubic)), now);
+        } else if !self.status_width.is_animating(now) || count == 0 {
+            self.status_width = Tween::new(resting);
+        } else if (self.status_width.target() - resting).abs() > 0.5 {
+            self.status_width.set(resting, self.ctx.motion.apply(Transition::new(180, kirei_core::Easing::OutCubic)), now);
+        }
+        self.status_count = count;
+        let resizing = self.status_width.is_animating(now);
+        let natural = resting;
+        let resting = if resizing { self.status_width.get(now) } else { resting };
 
         // A level just changed: the island widens to the left to show it.
         let size = self.ctx.config.appearance.font_size * type_scale::SMALL;
@@ -1390,8 +1413,12 @@ impl Bar {
             });
         }
 
+        // While the island is changing width, what's in it stays inside.
+        if resizing {
+            canvas.set_clip(Some(island));
+        }
         let icon_h = scale.icon();
-        let mut x = island.right() - resting + scale.pad();
+        let mut x = island.right() - natural + scale.pad();
         let mut share = None;
         let count = items.len();
         // The signal's bars stamp up when it changes, and again as the
@@ -1461,7 +1488,10 @@ impl Bar {
         if shown < 0.5 {
             self.share = share;
         }
-        self.status_glow.is_animating(now) || bell_moving || self.osd.is_animating(now)
+        if resizing {
+            canvas.set_clip(None);
+        }
+        self.status_glow.is_animating(now) || bell_moving || self.osd.is_animating(now) || resizing
     }
 }
 
@@ -2585,7 +2615,7 @@ mod tests {
                 })
                 .collect()
         };
-        // The volume is known (for scrolling) but not shown.
+        // The volume is known but not shown.
         assert!(bar.sound.is_some());
         // The bell is on an island of its own.
         assert_eq!(kinds(&bar), ["wifi", "battery"]);
@@ -2605,6 +2635,9 @@ mod tests {
         bar.link = Some(Link::Wired);
         bar.battery = None;
         assert_eq!(kinds(&bar), ["cable"]);
+        // The island narrows to it.
+        frame(&mut bar, Instant::now());
+        std::thread::sleep(std::time::Duration::from_millis(200));
 
         // Under the pointer the island warms, then settles lit.
         frame(&mut bar, Instant::now());

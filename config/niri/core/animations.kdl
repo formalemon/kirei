@@ -4,41 +4,8 @@
 // https://niri-wm.github.io/niri/Configuration:-Animations
 
 animations {
-    // A window is set down like a sticker: quick in, quicker out.
-    window-open {
-        duration-ms 200
-        curve "ease-out-expo"
-        // Stamped down: it lands from above and to the left onto its own
-        // hard shadow, which shows in ink where it hasn't landed yet.
-        custom-shader r"
-            vec4 open_color(vec3 coords_geo, vec3 size_geo) {
-                float p = niri_clamped_progress;
-                vec2 off = (1.0 - p) * vec2(22.0) / size_geo.xy;
-                vec3 c = coords_geo + vec3(off, 0.0);
-                float shown = min(p * 3.0, 1.0);
-                if (coords_geo.x < 0.0 || coords_geo.x > 1.0 || coords_geo.y < 0.0 || coords_geo.y > 1.0) return vec4(0.0);
-                if (c.x > 1.0 || c.y > 1.0) return vec4(0.047, 0.035, 0.094, 1.0) * shown;
-                return texture2D(niri_tex, (niri_geo_to_tex * c).st) * shown;
-            }
-        "
-    }
-
-    window-close {
-        duration-ms 140
-        curve "ease-out-quad"
-        // Peeled up off its shadow, up and to the left, and gone.
-        custom-shader r"
-            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
-                float p = niri_clamped_progress;
-                vec2 off = p * vec2(22.0) / size_geo.xy;
-                vec3 c = coords_geo + vec3(off, 0.0);
-                float left = 1.0 - p;
-                if (coords_geo.x < 0.0 || coords_geo.x > 1.0 || coords_geo.y < 0.0 || coords_geo.y > 1.0) return vec4(0.0);
-                if (c.x > 1.0 || c.y > 1.0) return vec4(0.047, 0.035, 0.094, 1.0) * left;
-                return texture2D(niri_tex, (niri_geo_to_tex * c).st) * left;
-            }
-        "
-    }
+    // Windows opening and closing are in the generated theme file
+    // (kirei-ctl's niri target): their shadow is the theme's ink.
 
     // Moving around: springs, critically damped, so a move carries its
     // speed into the next one when keys or swipes come quickly, and lands

@@ -126,6 +126,44 @@ overview {{
     backdrop-color "{base}"
 }}
 
+animations {{
+    // A window is set down like a sticker: quick in, quicker out.
+    window-open {{
+        duration-ms 200
+        curve "ease-out-expo"
+        // Stamped down: it lands from above and to the left onto its own
+        // hard shadow, which shows in ink where it hasn't landed yet.
+        custom-shader r"
+            vec4 open_color(vec3 coords_geo, vec3 size_geo) {{
+                float p = niri_clamped_progress;
+                vec2 off = (1.0 - p) * vec2(22.0) / size_geo.xy;
+                vec3 c = coords_geo + vec3(off, 0.0);
+                float shown = min(p * 3.0, 1.0);
+                if (coords_geo.x < 0.0 || coords_geo.x > 1.0 || coords_geo.y < 0.0 || coords_geo.y > 1.0) return vec4(0.0);
+                if (c.x > 1.0 || c.y > 1.0) return {shadow} * shown;
+                return texture2D(niri_tex, (niri_geo_to_tex * c).st) * shown;
+            }}
+        "
+    }}
+
+    window-close {{
+        duration-ms 140
+        curve "ease-out-quad"
+        // Peeled up off its shadow, up and to the left, and gone.
+        custom-shader r"
+            vec4 close_color(vec3 coords_geo, vec3 size_geo) {{
+                float p = niri_clamped_progress;
+                vec2 off = p * vec2(22.0) / size_geo.xy;
+                vec3 c = coords_geo + vec3(off, 0.0);
+                float left = 1.0 - p;
+                if (coords_geo.x < 0.0 || coords_geo.x > 1.0 || coords_geo.y < 0.0 || coords_geo.y > 1.0) return vec4(0.0);
+                if (c.x > 1.0 || c.y > 1.0) return {shadow} * left;
+                return texture2D(niri_tex, (niri_geo_to_tex * c).st) * left;
+            }}
+        "
+    }}
+}}
+
 recent-windows {{
     highlight {{
         active-color "{rose}"
@@ -135,7 +173,14 @@ recent-windows {{
 }}
 {pointer}{environment}"#,
         banner = job.banner(),
+        shadow = glsl(ink),
     )
+}
+
+/// A colour as GLSL writes it, opaque.
+fn glsl(color: kirei_core::Rgba) -> String {
+    let f = |v: u8| f32::from(v) / 255.0;
+    format!("vec4({:.3}, {:.3}, {:.3}, 1.0)", f(color.r), f(color.g), f(color.b))
 }
 
 #[cfg(test)]
@@ -153,6 +198,8 @@ mod tests {
         assert!(moon.contains(r##"inactive-color "#00000000""##));
         let dawn = render(&sandbox.job("rose-pine-dawn"));
         assert!(dawn.contains(r##"background-color "#faf4ed""##), "{dawn}");
+        // Windows land on the theme's own ink.
+        assert!(moon.contains("custom-shader") && moon.contains("vec4(0."), "{moon}");
         // Balanced braces: the cheapest check that Niri can read it.
         assert_eq!(moon.matches('{').count(), moon.matches('}').count());
         // No Qt plugin in the sandbox: no environment.

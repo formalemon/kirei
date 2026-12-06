@@ -90,15 +90,15 @@ impl Transition {
     /// Panels, cards, and toasts appearing.
     pub const REVEAL: Self = Self::new(220, Easing::OutQuint);
     /// Panels, cards, and toasts leaving.
-    pub const DISMISS: Self = Self::new(250, Easing::InOutCubic);
+    pub const DISMISS: Self = Self::new(150, Easing::InCubic);
     /// A card growing out of the bar's clock island: the island swells, the
     /// card slides out from under it, drops, spreads and settles. Linear,
     /// because it runs in stages, each with its own easing (kirei-ui's
-    /// `emerge`); longer than a reveal, being several moves in one.
-    pub const EMERGE: Self = Self::new(420, Easing::Linear);
+    /// `emerge`); as long as a reveal, the stages packed tight.
+    pub const EMERGE: Self = Self::new(220, Easing::Linear);
     /// The same card going back into the island: the stages in reverse,
     /// quicker.
-    pub const RETURN: Self = Self::new(300, Easing::Linear);
+    pub const RETURN: Self = Self::new(160, Easing::Linear);
     /// The whole screen changing: one wallpaper giving way to another. Longer
     /// than interface motion, because it is scenery rather than an answer.
     pub const SCENE: Self = Self::new(420, Easing::InOutCubic);
@@ -303,8 +303,11 @@ mod tests {
             Transition::REFLOW,
             Transition::REVEAL,
             Transition::DISMISS,
+            Transition::EMERGE,
+            Transition::RETURN,
         ] {
-            assert!((180..=250).contains(&t.duration.as_millis()), "{t:?}");
+            // DESIGN.md: 100 to 220 ms.
+            assert!((100..=220).contains(&t.duration.as_millis()), "{t:?}");
         }
     }
 
