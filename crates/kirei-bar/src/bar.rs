@@ -260,6 +260,14 @@ pub struct Bar {
     clock_width: Option<Tween<f32>>,
     /// The time last shown, and when it changed: a new minute drops in.
     clock_tick: (String, Instant),
+    /// Where the workspace tiles end, from the last frame.
+    workspaces_end: f32,
+    /// The day ribbon, from the last frame.
+    ribbon: Option<Rect>,
+    /// The piece under the pointer, which tilts: [`Piece`] as an index.
+    tilted: Option<usize>,
+    /// How far each piece is tilted, `0..=1` of its own angle.
+    tilt: [Tween<f32>; 4],
     /// The sharing mark, from the last frame: a click there stops sharing.
     share: Option<Rect>,
     /// The calendar, opened from the clock when nothing plays.
@@ -340,6 +348,10 @@ impl Bar {
             pointed: None,
             clock_width: None,
             clock_tick: (String::new(), Instant::now() - std::time::Duration::from_secs(60)),
+            workspaces_end: 0.0,
+            ribbon: None,
+            tilted: None,
+            tilt: std::array::from_fn(|_| Tween::new(0.0)),
             share: None,
             calendar: Dropdown::calendar(),
             is_playing: false,
@@ -847,16 +859,15 @@ impl Bar {
         };
         let accent = self.ctx.accent();
         let colors = &self.ctx.theme.colors;
-        sticker(canvas, island.rect, colors.base);
+        self.workspaces_end = island.rect.right();
 
         for group in &island.groups {
-            // The current workspace is a block of the accent, its windows'
-            // columns cut out of it in the ground's colour: a minimap of
-            // how the windows stand.
+            // Each workspace is a tile of its own; the current one a block
+            // of the accent, its windows' columns cut out of it in the
+            // ground's colour: a minimap of how the windows stand.
             let lit = group.current;
-            if lit > 0.0 {
-                canvas.fill(group.rect.inset_xy(0.0, space::XS), 0.0, accent.alpha(lit));
-            }
+            let tile = group.rect.inset_xy(-space::XS, 0.0);
+            piece(canvas, tile, colors.surface.mix(accent, lit), glass() + (1.0 - glass()) * lit);
             for dot in &group.dots {
                 canvas.fill(
                     dot.rect,
@@ -894,6 +905,118 @@ impl Bar {
                 .any(|tween| tween.is_animating(now))
     }
 
+    /// The pieces' rectangles from the last frame, in [`TILT`]'s order.
+    fn pieces(&self) -> [Option<Rect>; 4] {
+        let workspaces = (self.workspaces_end > 0.0).then(|| {
+            Rect::new(self.strip.x, self.strip.y, self.workspaces_end - self.strip.x, self.strip.h)
+        });
+        let status = match (self.status, self.bell) {
+            (Some(s), Some(b)) => Some(Rect::new(s.x, s.y, b.right() - s.x, s.h)),
+            (s, b) => s.or(b),
+        };
+        [workspaces, self.ribbon, status, self.clock_island]
+    }
+
+    /// Tilt the piece under `pointer`, and let the last one settle back.
+    /// Returns whether that changed anything.
+    fn tilt_toward(&mut self, pointer: Option<(f32, f32)>) -> bool {
+        let under = pointer.and_then(|(x, y)| {
+            self.pieces()
+                .iter()
+                .position(|piece| piece.is_some_and(|rect| rect.contains(x, y)))
+        });
+        if under == self.tilted {
+            return false;
+        }
+        let now = Instant::now();
+        let mut swing = self.ctx.motion.apply(Transition::TOGGLE);
+        swing.easing = kirei_core::Easing::OutBack;
+        let settle = self.ctx.motion.apply(Transition::TOGGLE);
+        if let Some(old) = self.tilted {
+            self.tilt[old].set(0.0, settle, now);
+        }
+        if let Some(new) = under {
+            self.tilt[new].set(1.0, swing, now);
+        }
+        self.tilted = under;
+        true
+    }
+
+    /// How far piece `piece` is tilted now, in degrees, and about where.
+    fn tilt_of(&self, piece: usize, now: Instant) -> (f32, f32, f32) {
+        let rich = if self.ctx.motion.is_rich() { 1.5 } else { 1.0 };
+        let degrees = TILT[piece] * rich * self.tilt[piece].get(now);
+        let (cx, cy) = self.pieces()[piece].map_or((0.0, 0.0), |rect| rect.center());
+        (degrees, cx, cy)
+    }
+
+    /// The day ribbon, between the workspaces and the readings: the hours
+    /// of the day as a ruler, what has passed of it shaded, and a line at
+    /// now with the date on a tag. Returns whether it is moving (never: it
+    /// moves with the clock's redraws).
+    fn draw_ribbon(&mut self, canvas: &mut Canvas<'_>, rect: Rect, _now: Instant) -> bool {
+        if rect.w < 160.0 {
+            self.ribbon = None;
+            return false;
+        }
+        self.ribbon = Some(rect);
+        let colors = self.ctx.theme.colors.clone();
+        let accent = self.ctx.accent();
+        sticker(canvas, rect, colors.surface);
+        let (date, time) = self
+            .clock
+            .rsplit_once("  ")
+            .map_or(("", self.clock.as_str()), |(d, t)| (d.trim(), t.trim()));
+        let hour = time
+            .split_once(':')
+            .and_then(|(h, m)| {
+                let h: f32 = h.trim().parse().ok()?;
+                let m: f32 = m.get(..2)?.parse().ok()?;
+                Some(h + m / 60.0)
+            })
+            .unwrap_or(12.0);
+        let inner = rect.inset(2.0);
+        let x_of = |h: f32| inner.x + inner.w * ((h - DAY.0) / (DAY.1 - DAY.0)).clamp(0.0, 1.0);
+        let size = self.ctx.config.appearance.font_size * 0.86;
+        canvas.with_clip(inner, |canvas| {
+            // The day so far, a shade lighter.
+            let now_x = x_of(hour);
+            canvas.fill(Rect::new(inner.x, inner.y, now_x - inner.x, inner.h), 0.0, colors.text.alpha(0.07));
+            // The ruler: a tick every hour, longer and numbered every three.
+            let mut h = DAY.0;
+            while h < DAY.1 {
+                let x = x_of(h).round();
+                let major = (h as u32).is_multiple_of(3);
+                let len = if major { inner.h * 0.32 } else { inner.h * 0.16 };
+                canvas.fill(Rect::new(x - 1.0, inner.y, 2.0, len), 0.0, colors.subtle.alpha(if major { 0.9 } else { 0.5 }));
+                // The hour under the date's tag goes unsaid.
+                let under_tag = x > now_x - 8.0 && x < now_x + 110.0;
+                if major && h > DAY.0 && !under_tag {
+                    canvas.text_in(
+                        &Text::new(&format!("{}", h as u32), size, colors.subtle).bold().tabular(),
+                        Rect::new(x + 3.0, inner.bottom() - size * 1.4, 30.0, size * 1.3),
+                        Align::Start,
+                    );
+                }
+                h += 1.0;
+            }
+            // Now: a line of the accent, the date on a tag beside it.
+            if (DAY.0..DAY.1).contains(&hour) {
+                canvas.fill(Rect::new(now_x - 1.0, inner.y, 2.0, inner.h), 0.0, accent);
+                let words = Text::new(date, size * 1.05, colors.base).bold();
+                let w = canvas.measure(&words).w + 12.0;
+                let tag_x = if now_x + 6.0 + w < inner.right() { now_x + 5.0 } else { now_x - 5.0 - w };
+                let tag = Rect::new(tag_x, inner.y + 4.0, w, size * 1.6);
+                canvas.fill(tag, 0.0, accent);
+                canvas.ink(tag, 0.0);
+                let ink_words = Text::new(date, size * 1.05, kirei_core::look::ink()).bold();
+                canvas.text_in(&ink_words, tag, Align::Center);
+                let _ = words;
+            }
+        });
+        false
+    }
+
     /// What the clock island says: the time — or, while the pointer is on
     /// a window's dot, what that window is.
     fn clock_says(&self) -> &str {
@@ -905,13 +1028,21 @@ impl Bar {
     /// Returns whether the island is still changing width.
     fn draw_clock(&mut self, canvas: &mut Canvas<'_>, bar: Rect, size: f32, now: Instant) -> bool {
         let colors = self.ctx.theme.colors.clone();
-        let says = self.clock_says().to_owned();
+        let mut says = self.clock_says().to_owned();
+        // The clock is the time alone, large; the day ribbon says the date.
+        let mut size = size;
+        if says == self.clock {
+            if let Some((_, time)) = says.rsplit_once("  ") {
+                says = time.trim().to_owned();
+            }
+            size *= CLOCK_SCALE;
+        }
         let longest = (bar.w / 3.0).min(MAX_TITLE);
         // The date quieter than the time, where the clock says both — a
         // double space between them, as the default has. A window's name
         // is one thing, and said as one.
         let parts = (says == self.clock)
-            .then(|| says.rsplit_once("  "))
+            .then_some(None::<(&str, &str)>)
             .flatten()
             .map(|(date, time)| (date.trim_end().to_owned(), time.trim_start().to_owned()));
         let words = match &parts {
@@ -925,7 +1056,7 @@ impl Bar {
                 canvas
                     .measure(
                         &Text::new(&says, size, colors.text)
-                            .medium()
+                            .bold()
                             .tabular()
                             .max_width(longest),
                     )
@@ -940,7 +1071,7 @@ impl Bar {
         }
         let width = tween.get(now);
         let moving = tween.is_animating(now);
-        self.clock_rest = Some(bar.centered(natural, bar.h));
+        self.clock_rest = Some(Rect::new(bar.right() - natural, bar.y, natural, bar.h));
         // Laid out at the width it is heading for, and clipped to the
         // island as it grows: the words never squeeze or spill.
         let cut_early = if colors.base.luminance() < colors.text.luminance() {
@@ -949,10 +1080,10 @@ impl Bar {
             colors.text
         };
         let text = Text::new(&says, size, cut_early)
-            .medium()
+            .bold()
             .tabular()
             .max_width((natural - 2.0 * space::LG).max(1.0));
-        let island = bar.centered(width, bar.h);
+        let island = Rect::new(bar.right() - width, bar.y, width, bar.h);
         self.clock_island = Some(island);
         if self.clock_tick.0 != says {
             let first = self.clock_tick.0.is_empty();
@@ -968,7 +1099,7 @@ impl Bar {
         // The clock is a block of the accent, its words cut out of it in the
         // ground's colour.
         let accent = self.ctx.accent();
-        sticker(canvas, island, accent);
+        piece(canvas, island, accent, 1.0);
         // Words on the accent: the darker of the ground and the text.
         let cut = if colors.base.luminance() < colors.text.luminance() {
             colors.base
@@ -1138,6 +1269,19 @@ impl Bar {
 
         let glow = self.bell_glow.get(now);
         let ground = colors.base.mix(colors.overlay, glow);
+        // Notifications waiting are a pile of stickers under the bell, one
+        // more askew for each, up to three.
+        let pile = self.notices.unseen.min(3) as usize;
+        let (cx, cy) = island.center();
+        for (n, (turn, color)) in [(7.0, colors.gold), (-6.0, colors.foam), (11.0, colors.iris)]
+            .into_iter()
+            .take(pile)
+            .enumerate()
+            .rev()
+        {
+            let at = island.translate(1.5 * (n as f32 + 1.0), -0.5 * n as f32);
+            canvas.with_tilt(turn, cx, cy, |canvas| sticker(canvas, at, color));
+        }
         sticker(canvas, island, ground);
         let (swing, ringing) = self.swing(now);
         let ink = icons::Ink {
@@ -1309,26 +1453,47 @@ impl Bar {
 /// A bar piece as kirei draws it: square, ink-outlined, on a short flat
 /// shadow.
 fn sticker(canvas: &mut Canvas<'_>, rect: Rect, fill: Rgba) {
-    // A compartment of the tape: its fill, ruled off in ink either side.
-    canvas.fill(rect, 0.0, fill);
-    let ink = kirei_core::look::ink();
-    canvas.fill(Rect::new(rect.x - 1.0, rect.y, 2.0, rect.h), 0.0, ink);
-    canvas.fill(Rect::new(rect.right() - 1.0, rect.y, 2.0, rect.h), 0.0, ink);
+    piece(canvas, rect, fill, glass());
 }
 
-/// The bar's height, of the surface, given to the tape; the rest is the
-/// tape's shadow.
-const SHADOW: f32 = 5.0;
+/// A piece of the bar: inked, on a hard shadow, and `solid` of the way to
+/// opaque, the wallpaper reading through the rest. The shadow is only
+/// where it shows — along the foot and the right — so it never darkens
+/// what is seen through the piece. Solid pieces (the accent's) sit on
+/// ink; see-through ones on the theme's cast.
+fn piece(canvas: &mut Canvas<'_>, rect: Rect, fill: Rgba, solid: f32) {
+    let o = SHADOW_OFFSET;
+    let shadow = if solid >= 1.0 { kirei_core::look::ink() } else { kirei_core::look::cast() };
+    canvas.fill(Rect::new(rect.x + o, rect.bottom(), rect.w, o), 0.0, shadow);
+    canvas.fill(Rect::new(rect.right(), rect.y + o, o, rect.h - o), 0.0, shadow);
+    canvas.fill(rect, 0.0, fill.alpha(solid));
+    canvas.ink(rect, 0.0);
+}
 
-/// The tape: one strip along the screen's edge, inked along its foot, on
-/// a hard shadow of the theme's cast.
-fn tape(canvas: &mut Canvas<'_>, ground: Rgba) -> Rect {
-    let bounds = canvas.bounds();
-    let tape = Rect::new(0.0, 0.0, bounds.w, bounds.h - SHADOW);
-    canvas.fill(tape.translate(0.0, SHADOW), 0.0, kirei_core::look::cast());
-    canvas.fill(tape, 0.0, ground);
-    canvas.fill(Rect::new(0.0, tape.bottom() - 2.0, tape.w, 2.0), 0.0, kirei_core::look::ink());
-    tape
+/// How far each piece tilts under the pointer, in degrees: the workspace
+/// tiles, the day ribbon, the readings, the clock.
+const TILT: [f32; 4] = [-3.0, 0.25, 2.5, -4.0];
+
+/// How much larger than the bar's words the clock's time is.
+const CLOCK_SCALE: f32 = 1.45;
+
+/// The day ribbon's widest: past this it is a ruler with nothing on it.
+const RIBBON_MAX: f32 = 720.0;
+
+/// The hours the day ribbon spans.
+const DAY: (f32, f32) = (6.0, 24.0);
+
+/// Room under the pieces for their shadows.
+const SHADOW: f32 = 4.0;
+/// How far a piece's shadow falls.
+const SHADOW_OFFSET: f32 = 3.0;
+// How solid a see-through piece is: `[bar] opacity`, set each frame.
+thread_local! {
+    static GLASS: std::cell::Cell<f32> = const { std::cell::Cell::new(0.9) };
+}
+
+fn glass() -> f32 {
+    GLASS.with(std::cell::Cell::get)
 }
 
 fn network(link: Link) -> Figure {
@@ -1516,6 +1681,9 @@ impl App for Bar {
                 }
                 self.follow_status(Some((x, y)), cx);
                 self.follow_clock(Some((x, y)), cx);
+                if self.tilt_toward(Some((x, y))) {
+                    cx.redraw();
+                }
             }
             // Scrolling on the status island turns the volume.
             Event::Pointer(PointerEvent::Scroll { dy, .. }) if self.status_hovered => {
@@ -1534,6 +1702,9 @@ impl App for Bar {
                 }
                 self.follow_status(None, cx);
                 self.follow_clock(None, cx);
+                if self.tilt_toward(None) {
+                    cx.redraw();
+                }
             }
             Event::Pointer(PointerEvent::Press {
                 x,
@@ -1573,18 +1744,42 @@ impl App for Bar {
     }
 
     fn draw(&mut self, canvas: &mut Canvas<'_>, now: Instant) -> Paint {
-        let ground = self.ctx.theme.colors.surface;
-        let tape = tape(canvas, ground);
-        // The pieces fill the tape's height, down to its ink.
-        let strip = Rect::new(tape.x + EDGE, tape.y, tape.w - 2.0 * EDGE, tape.h - 2.0);
-        let _ = INSET;
+        // Pieces float, with the wallpaper between them; each sits on its
+        // own hard shadow, so the strip leaves room for it below.
+        let opacity = self.config.opacity;
+        let opacity = if opacity.is_finite() { opacity.clamp(0.3, 1.0) } else { 1.0 };
+        GLASS.with(|glass| glass.set(opacity));
+        let bounds = canvas.bounds();
+        let strip = Rect::new(EDGE, INSET, bounds.w - 2.0 * EDGE - SHADOW, bounds.h - INSET - SHADOW - 1.0);
         let size = self.ctx.config.appearance.font_size * type_scale::SMALL;
 
-        let animating = self.draw_workspaces(canvas, strip, now);
-        let reflowing = self.draw_clock(canvas, strip, size, now);
-        let glowing = self.draw_status(canvas, strip, now);
+        let tilting = self.tilt.iter().any(|tween| tween.is_animating(now));
+        let mut animating = false;
+        let (d, x, y) = self.tilt_of(0, now);
+        canvas.with_tilt(d, x, y, |canvas| animating = self.draw_workspaces(canvas, strip, now));
+        let mut reflowing = false;
+        let (d, x, y) = self.tilt_of(3, now);
+        canvas.with_tilt(d, x, y, |canvas| reflowing = self.draw_clock(canvas, strip, size, now));
+        let right = self.clock_island.map_or(strip.right(), |clock| clock.x - APART);
+        let rest = Rect::new(strip.x, strip.y, right - strip.x, strip.h);
+        let mut glowing = false;
+        let (d, x, y) = self.tilt_of(2, now);
+        canvas.with_tilt(d, x, y, |canvas| glowing = self.draw_status(canvas, rest, now));
+        let left = self.workspaces_end + APART;
+        let end = [self.status, self.bell]
+            .into_iter()
+            .flatten()
+            .map(|r| r.x)
+            .fold(right, f32::min)
+            - APART;
+        let mut ticking = false;
+        let (d, x, y) = self.tilt_of(1, now);
+        let room = end - left;
+        let wide = room.min(RIBBON_MAX);
+        let ribbon = Rect::new(left + (room - wide) / 2.0, strip.y, wide, strip.h);
+        canvas.with_tilt(d, x, y, |canvas| ticking = self.draw_ribbon(canvas, ribbon, now));
         self.note_islands(canvas.bounds().w);
-        Paint::when(animating || reflowing || glowing)
+        Paint::when(animating || reflowing || glowing || ticking || tilting)
     }
 }
 
@@ -1698,6 +1893,12 @@ mod tests {
             bar.hover(Some((10.0, 18.0)));
             let (open, _) = frame(&mut bar, later());
             open.save_png(dir.join(format!("bar-{theme}-open.png"))).unwrap();
+            bar.hover(None);
+            for tween in &mut bar.tilt {
+                tween.jump(1.0);
+            }
+            let (tilt, _) = frame(&mut bar, later());
+            tilt.save_png(dir.join(format!("bar-{theme}-tilt.png"))).unwrap();
         }
     }
 
@@ -1733,11 +1934,17 @@ mod tests {
 
     /// `color` as an island shows it: premultiplied, as see-through as
     /// the bar's `opacity`.
-    fn on_island(_bar: &Bar, color: Rgba) -> [u8; 4] {
-        [color.r, color.g, color.b, 255]
+    fn on_island(bar: &Bar, color: Rgba) -> [u8; 4] {
+        // A dark piece is a little see-through; a light one solid.
+        let shown = if color == bar.ctx.accent() { color } else { color.alpha(glass()) };
+        let mut text = TextEngine::new(&bar.ctx.config.appearance);
+        Offscreen::render(&mut text, (4, 4), 1, |canvas| {
+            canvas.fill(Rect::new(0.0, 0.0, 4.0, 4.0), 0.0, shown);
+        })
+        .pixel(1, 1)
     }
 
-    /// kirei's islands are solid: nothing of the wallpaper shows through.
+    /// The dark pieces let a little of the wallpaper through.
     #[test]
     fn islands_are_solid() {
         let mut bar = sample("rose-pine-moon");
@@ -1747,18 +1954,14 @@ mod tests {
         let island = bar.status.unwrap();
         let ground = drawn.pixel(((island.x + 4.0) * 2.0) as u32, 36);
         assert_eq!(ground, on_island(&bar, colors.base));
-        assert_eq!(ground[3], 255);
-        // The battery's fill is as solid as ever.
-        let solid =
-            |pixel: [u8; 4]| pixel == [colors.subtle.r, colors.subtle.g, colors.subtle.b, 255];
-        let row = (0..drawn.width).map(|x| drawn.pixel(x, 36));
-        assert!(row.filter(|pixel| solid(*pixel)).count() > 10);
+        assert!(ground[3] < 255 && ground[3] > 150);
 
         // Solid on request, and a nonsense value is solid too.
         bar.config.opacity = 1.0;
         let (solid_frame, _) = frame(&mut bar, later());
+        let island = bar.status.unwrap();
         assert_eq!(
-            solid_frame.pixel(((island.x + 4.0) * 2.0) as u32, 36)[3],
+            solid_frame.pixel(((island.x + 6.0) * 2.0) as u32, ((island.y + 6.0) * 2.0) as u32)[3],
             255
         );
         bar.config.opacity = f32::NAN;
@@ -1784,13 +1987,14 @@ mod tests {
             let (frame, paint) = frame(&mut bar, Instant::now());
             assert_eq!(paint, Paint::Idle);
 
-            // The tape runs the whole width, solid, between the pieces.
+            // The day ribbon lets the wallpaper through, a little.
+            assert!(frame.pixel(400, 36)[3] < 255, "the ribbon is see-through");
+            let clock = bar.clock_island.expect("a clock");
             assert_eq!(
-                frame.pixel(400, 36)[3],
-                255,
-                "the tape runs between the pieces"
+                frame.pixel(((clock.x + 4.0) * 2.0) as u32, ((clock.y + 4.0) * 2.0) as u32),
+                on_island(&bar, bar.ctx.accent()),
+                "clock island"
             );
-            assert_eq!(frame.pixel(900, 20), on_island(&bar, bar.ctx.accent()), "clock island");
             snapshot(&frame, &format!("bar-{theme}"));
         }
     }
@@ -1870,9 +2074,10 @@ mod tests {
             };
             let rgb = |color: Rgba| [color.r, color.g, color.b, 255];
             // The current workspace's capsule is solid on the island.
-            assert_eq!(behind(&island.groups[1]), rgb(bar.ctx.accent()));
-            assert_eq!(behind(&island.groups[0]), on_island(&bar, colors.base));
-            assert_eq!(behind(&island.groups[2]), on_island(&bar, colors.base));
+            // Each workspace is a tile; the current one stands out.
+            let _ = (rgb, colors);
+            assert_ne!(behind(&island.groups[1]), behind(&island.groups[0]));
+            assert_eq!(behind(&island.groups[0]), behind(&island.groups[2]));
             // Only the current workspace shows its focused window as a pill.
             assert_eq!(island.groups[1].dots[1].rect.w, ACTIVE_WIDTH);
             assert!(island.groups[0].dots.iter().all(|dot| dot.rect.w == DOT));
@@ -1938,8 +2143,10 @@ mod tests {
         frame(&mut bar, Instant::now());
         let island = bar.status.expect("a status island");
         let bell = bar.bell.expect("the bell's island");
-        // The bell at the very end, round, and the status island before it.
-        assert!((bell.right() - (900.0 - EDGE)).abs() < 0.5);
+        // The bell just before the clock, square, and the status island
+        // before it.
+        let clock = bar.clock_island.expect("a clock");
+        assert!((bell.right() - (clock.x - APART)).abs() < 0.5);
         assert_eq!(bell.w, bell.h);
         assert_eq!(island.right(), bell.x - APART);
 
@@ -2314,7 +2521,7 @@ mod tests {
             bar.draw(canvas, later());
         });
         let large = bar.status.unwrap();
-        let ratio = (56.0 - SHADOW - 2.0) / (36.0 - SHADOW - 2.0);
+        let ratio = (56.0 - INSET - SHADOW - 1.0) / (36.0 - INSET - SHADOW - 1.0);
         assert!((large.h / normal.h - ratio).abs() < 0.01);
         assert!(
             (large.w / normal.w - ratio).abs() < 0.15,

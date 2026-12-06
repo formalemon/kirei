@@ -17,6 +17,10 @@ cursor_size = 24
 # where the same few percent would all but vanish.
 terminal_opacity = 0.95
 
+[bar]
+# Tall enough for the big clock and the day ribbon's ruler.
+height = 44
+
 [wall]
 # Shown for every theme that has no picture of its own.
 default = "~/.config/kirei/wallpapers/samurai_bebop.png"

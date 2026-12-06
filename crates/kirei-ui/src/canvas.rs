@@ -131,6 +131,40 @@ impl<'a> Canvas<'a> {
         self.opacity = opacity.clamp(0.0, 1.0);
     }
 
+    /// Run `draw` tilted by `degrees` about (`cx`, `cy`): it is drawn to
+    /// a layer of its own, which is then laid down turned. Nothing is
+    /// turned at all when the tilt is nil, so a piece at rest costs nothing.
+    pub fn with_tilt(&mut self, degrees: f32, cx: f32, cy: f32, draw: impl FnOnce(&mut Canvas<'_>)) {
+        if degrees.abs() < 0.01 {
+            draw(self);
+            return;
+        }
+        let mut layer = vec![0u8; self.pixels.len()];
+        {
+            let mut sub = Canvas::new(&mut layer, self.width, self.height, self.scale, self.bgra, &mut *self.text);
+            sub.opacity = self.opacity;
+            draw(&mut sub);
+        }
+        let Some(src) = tiny_skia::PixmapRef::from_bytes(&layer, self.width, self.height) else {
+            return;
+        };
+        let turn = Transform::from_rotate_at(degrees, cx * self.scale, cy * self.scale);
+        let (target, mask) = self.target();
+        if let Some(mut target) = target {
+            target.draw_pixmap(
+                0,
+                0,
+                src,
+                &tiny_skia::PixmapPaint {
+                    quality: tiny_skia::FilterQuality::Bilinear,
+                    ..tiny_skia::PixmapPaint::default()
+                },
+                turn,
+                mask,
+            );
+        }
+    }
+
     /// Run `draw` with a temporary opacity.
     pub fn with_opacity(&mut self, opacity: f32, draw: impl FnOnce(&mut Self)) {
         let previous = self.opacity;
