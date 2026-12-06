@@ -331,7 +331,7 @@ impl App for Settings {
             let current = self.ctx.theme.id.clone();
             let (w, h) = (176.0, 128.0);
             let across = ((content.w + GAP) / (w + GAP)).floor().max(1.0) as usize;
-            let themes: Vec<_> = self.ctx.themes.iter().cloned().collect();
+            let themes: Vec<_> = self.ctx.themes.offered().into_iter().cloned().collect();
             for (i, theme) in themes.iter().enumerate() {
                 let x = content.x + (i % across) as f32 * (w + GAP);
                 let ty = y + (i / across) as f32 * (h + GAP + 8.0);

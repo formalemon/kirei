@@ -325,7 +325,15 @@ impl Panel {
             });
             let lower = self.ctx.theme.name.to_lowercase();
             let name = Text::new(&lower, look.small, colors.subtle).medium();
-            canvas.text_in(&name, Rect::new(tag.right(), tag.y, inner.right() - tag.right(), tag.h), Align::End);
+            // The theme's name, and a two-way arrow: one click turns to the
+            // other theme.
+            let said = canvas.text_in(&name, Rect::new(tag.right(), tag.y, inner.right() - tag.right() - 22.0, tag.h), Align::End);
+            let arrow = Rect::new(inner.right() - 18.0, tag.y, 18.0, tag.h);
+            canvas.text_in(&Text::new("⇄", look.base, look.accent).bold(), arrow, Align::End);
+            self.hits.push((
+                Rect::new(arrow.right() - said.w - 30.0, y, said.w + 30.0, HEADER),
+                Hit::NextTheme,
+            ));
             y += HEADER;
         }
 
@@ -618,43 +626,23 @@ impl Panel {
         canvas.fill(strip.translate(3.0, 3.0), 0.0, kirei_core::look::cast());
         canvas.fill(strip, 0.0, colors.overlay);
         canvas.ink(strip, 0.0);
+        // The chip is the switch: lit in the row's colour while on, hollow
+        // while off. The rest of the row opens the page.
         let chip = Rect::new(strip.x, strip.y, look.icon_width + space::SM, strip.h);
-        canvas.fill(chip, 0.0, own.alpha(dim));
+        let on = switch.unwrap_or(1.0);
+        canvas.fill(chip, 0.0, colors.overlay.mix(own, on).alpha(dim));
         canvas.ink(chip, 0.0);
         canvas.icon(
             glyph,
             look.icon,
-            colors.base,
+            colors.subtle.mix(colors.base, on),
             chip,
             Align::Center,
         );
-        let mut right = content.right();
-        if available {
-            canvas.icon(
-                icon::CHEVRON_RIGHT,
-                look.icon,
-                colors.muted,
-                Rect::new(right - CHEVRON, content.y, CHEVRON, content.h),
-                Align::End,
-            );
-            right -= CHEVRON + space::XS;
+        if switch.is_some() {
+            self.hits.push((chip.inset_xy(-space::XS, -6.0), Hit::Switch(page)));
         }
-        if let Some(on) = switch {
-            let rect = Rect::new(
-                right - SWITCH.0,
-                content.y + (content.h - SWITCH.1) / 2.0,
-                SWITCH.0,
-                SWITCH.1,
-            );
-            paint_switch(canvas, rect, on, look);
-            // A generous target around the switch, ahead of the row's own.
-            self.hits.push((
-                Rect::new(rect.x - space::SM, row.y, rect.w + 2.0 * space::SM, row.h),
-                Hit::Switch(page),
-            ));
-            right = rect.x - space::MD;
-        }
-
+        let right = content.right();
         let x = content.x + look.icon_width + space::SM;
         let title = Text::new(title, look.base, colors.text.alpha(dim)).medium();
         let used = canvas
@@ -1325,7 +1313,7 @@ impl Panel {
     }
 
     fn paint_theme(&self, canvas: &mut Canvas<'_>, row: Rect, index: usize, look: &Look) {
-        let Some(theme) = self.ctx.themes.iter().nth(index) else {
+        let Some(theme) = self.ctx.themes.offered().get(index).copied() else {
             return;
         };
         let colors = &look.colors;

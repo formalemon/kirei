@@ -395,6 +395,8 @@ enum Hit {
     QuietStep(usize, isize),
     /// A dot at the foot: go to that page.
     Dot(Page),
+    /// The theme's name in the header: on to the other theme.
+    NextTheme,
 }
 
 /// A passphrase being typed for a network.
@@ -670,7 +672,7 @@ impl Panel {
             }
             Page::Wifi => (0..self.networks().len()).map(Item::Network).collect(),
             Page::Bluetooth => (0..self.devices().len()).map(Item::Device).collect(),
-            Page::Theme => (0..self.ctx.themes.len()).map(Item::Theme).collect(),
+            Page::Theme => (0..self.ctx.themes.offered().len()).map(Item::Theme).collect(),
             Page::Displays => {
                 let many = self.displays.len() > 1;
                 let mut items = Vec::new();
@@ -1065,6 +1067,7 @@ impl Panel {
             Page::Theme => self
                 .ctx
                 .themes
+                .offered()
                 .iter()
                 .position(|theme| theme.id == self.ctx.theme.id)
                 .unwrap_or(0),
@@ -1213,7 +1216,7 @@ impl Panel {
 
     /// Apply a theme everywhere and recolour the panel itself.
     fn apply_theme(&mut self, index: usize) {
-        let Some(theme) = self.ctx.themes.iter().nth(index).cloned() else {
+        let Some(theme) = self.ctx.themes.offered().get(index).copied().cloned() else {
             return;
         };
         let reports = theme::apply(&self.ctx, &theme, &self.config.theme_targets);
@@ -1782,6 +1785,13 @@ impl Panel {
                 self.step_quiet(step, false);
             }
             Some(Hit::Dot(page)) => self.open(page),
+            Some(Hit::NextTheme) => {
+                let next = self.ctx.themes.next_after(&self.ctx.theme.id).map(|t| t.id.clone());
+                let offered: Vec<String> = self.ctx.themes.offered().iter().map(|t| t.id.clone()).collect();
+                if let Some(index) = next.and_then(|id| offered.iter().position(|o| *o == id)) {
+                    self.apply_theme(index);
+                }
+            }
             None if self.card.contains(x, y) => return Outcome::Ignored,
             // A click outside dismisses a panel that covers the screen; a
             // dropdown never sees one.

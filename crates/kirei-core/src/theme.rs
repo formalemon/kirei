@@ -29,6 +29,9 @@ include!(concat!(env!("OUT_DIR"), "/builtin_themes.rs"));
 /// Theme used when nothing else is configured.
 pub const DEFAULT_THEME: &str = "vapor-sunset";
 
+/// kirei's own themes, the ones it offers: the night, and the day.
+pub const OFFERED: [&str; 2] = ["vapor-sunset", "strawberry-milk"];
+
 /// Whether a theme is dark or light; drives the system colour-scheme preference.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -135,6 +138,20 @@ impl Registry {
             themes,
             warnings: Vec::new(),
         }
+    }
+
+    /// The themes kirei offers to choose between: its own two, when they
+    /// are there; every theme otherwise.
+    pub fn offered(&self) -> Vec<&Theme> {
+        let own: Vec<&Theme> = OFFERED.iter().filter_map(|id| self.get(id)).collect();
+        if own.is_empty() { self.iter().collect() } else { own }
+    }
+
+    /// The offered theme after `id`, round again at the end.
+    pub fn next_after(&self, id: &str) -> Option<&Theme> {
+        let offered = self.offered();
+        let at = offered.iter().position(|theme| theme.id == id).map_or(0, |i| i + 1);
+        offered.get(at % offered.len().max(1)).copied()
     }
 
     /// Built-ins plus every `*.toml` in the theme directories. A file with the

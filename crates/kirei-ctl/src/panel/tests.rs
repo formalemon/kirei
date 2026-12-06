@@ -1022,26 +1022,27 @@ fn the_bluetooth_page_searches_only_while_open() {
 fn the_theme_page_applies_themes() {
     let (mut panel, _requests) = panel("theme");
     open(&mut panel, Page::Theme);
-    // Built-ins sort as dawn, main, moon, strawberry milk, vapor sunset;
-    // vapor sunset is active, so selected.
-    assert_eq!(panel.selected, 4);
+    // Only kirei's own two are offered: vapor sunset, then strawberry milk.
+    // The sandbox's theme is neither, so the first is selected.
+    assert_eq!(panel.ctx.themes.offered().len(), 2);
+    assert_eq!(panel.selected, 0);
     let frame = render(&mut panel);
     snapshot(&frame, "ctl-theme");
 
     press(&mut panel, Key::Char('j'));
-    assert_eq!(panel.selected, 0);
+    assert_eq!(panel.selected, 1);
     press(&mut panel, Key::Enter);
-    assert_eq!(panel.ctx.theme.id, "rose-pine-dawn");
+    assert_eq!(panel.ctx.theme.id, "strawberry-milk");
     assert_eq!(
         kirei_core::theme::active(&panel.ctx.paths).as_deref(),
-        Some("rose-pine-dawn")
+        Some("strawberry-milk")
     );
 
     // A click applies too.
     render(&mut panel);
-    let (x, y) = centre_of(&panel, |hit| *hit == Hit::Item(1));
+    let (x, y) = centre_of(&panel, |hit| *hit == Hit::Item(0));
     panel.on_press(x, y);
-    assert_eq!(panel.ctx.theme.id, "rose-pine-main");
+    assert_eq!(panel.ctx.theme.id, "vapor-sunset");
 }
 
 // ---- Presentation ------------------------------------------------------------------
