@@ -14,6 +14,7 @@ include optional=true "~/.local/state/sumi/niri-enso-first.kdl"
 
 include "core/outputs.kdl"   // monitors
 include "core/input.kdl"     // keyboard, touchpad, mouse
+include "core/animations.kdl"
 include "core/layout.kdl"    // gaps, column widths, ring and shadow geometry
 include "core/theme.kdl"     // colours
 include "core/rules.kdl"     // window and layer rules
