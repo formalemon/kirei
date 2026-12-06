@@ -162,7 +162,8 @@ fn renders_a_folder() {
     }];
     let frame = render(&mut files, (900, 420));
     snapshot(&frame, "kirei-files");
-    assert_eq!(rows(&files), 9);
+    // Under the folder's ticket, eight rows show (the ninth is cut off).
+    assert_eq!(rows(&files), 8);
     assert!(
         files
             .hits

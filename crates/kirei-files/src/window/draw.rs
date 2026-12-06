@@ -24,6 +24,9 @@ use crate::{pane::Load, pick::Choice};
 
 pub(super) const TITLE_HEIGHT: f32 = 52.0;
 const HEADER_HEIGHT: f32 = 30.0;
+/// The folder's ticket over the list: its name, what's in it, and its
+/// fingerprint.
+const BANNER: f32 = 68.0;
 const STATUS_HEIGHT: f32 = 32.0;
 const BAR_HEIGHT: f32 = 64.0;
 /// Room for the size and date columns.
@@ -432,6 +435,16 @@ impl Files {
         let small = self.font(type_scale::SMALL);
         let grid = self.config.view == crate::config::View::Grid;
 
+        // A folder's ticket above it all, when it leaves room for the rest:
+        // a large tile needs its height.
+        let needed = if grid { self.tile().1 * 1.6 } else { BANNER * 2.0 };
+        let area = if self.pane.source().is_folder() && area.h - BANNER > needed {
+            self.draw_banner(canvas, Rect::new(area.x, area.y, area.w, BANNER));
+            Rect::new(area.x, area.y + BANNER, area.w, area.h - BANNER)
+        } else {
+            area
+        };
+
         // Column headings (a grid has none).
         let header = Rect::new(
             area.x,
@@ -440,13 +453,13 @@ impl Files {
             if grid { 0.0 } else { HEADER_HEIGHT },
         );
         let columns = Columns::new(header.inset_xy(space::LG, 0.0));
-        let heading = |label| Text::new(label, small, colors.muted).medium();
+        let heading = |label: &'static str| Text::new(label, small * 0.9, colors.subtle).bold();
         if !grid {
-            canvas.text_in(&heading("Name"), columns.name, Align::Start);
+            canvas.text_in(&heading("NAME"), columns.name, Align::Start);
         }
         if columns.size.w > 0.0 && !grid {
-            canvas.text_in(&heading("Size"), columns.size, Align::End);
-            canvas.text_in(&heading("Modified"), columns.date, Align::Start);
+            canvas.text_in(&heading("SIZE"), columns.size, Align::End);
+            canvas.text_in(&heading("MODIFIED"), columns.date, Align::Start);
         }
         if !grid {
             canvas.fill(
@@ -506,9 +519,12 @@ impl Files {
                         ),
                     }
                 };
+                // An open box, empty, over what's (not) here.
+                let (cx, cy) = list.center();
+                draw_box(canvas, cx, cy - 40.0, &colors, accent);
                 canvas.text_in(
-                    &Text::new(&message, body, colors.muted),
-                    list,
+                    &Text::new(&message, body, colors.subtle),
+                    Rect::new(list.x, cy + 30.0, list.w, 30.0),
                     Align::Center,
                 );
                 return false;
@@ -628,6 +644,21 @@ impl Files {
                         (columns.name.w - size.w - space::MD).max(0.0),
                         columns.name.h,
                     );
+                    // A file's kind as a little D tag after its name: PNG, RS.
+                    let ext = (!dir && folder.is_none() && self.pane.note(row).is_none())
+                        .then(|| own.rsplit_once('.').map(|(_, ext)| ext.to_uppercase()))
+                        .flatten()
+                        .filter(|ext| !ext.is_empty() && ext.len() <= 5);
+                    if let Some(ext) = ext
+                        && after.w > 56.0
+                    {
+                        let word = Text::new(&ext, small * 0.8, kirei_core::look::ink()).bold();
+                        let tw = canvas.measure(&word).w.ceil();
+                        let tag = Rect::new(after.x, after.y + (after.h - 18.0) / 2.0, tw + 16.0, 18.0);
+                        canvas.fill_d(tag, faded(kind.color(&colors, accent)));
+                        canvas.stroke_d(tag, kirei_core::look::ink());
+                        canvas.text_in(&word, Rect::new(tag.x + 5.0, tag.y, tw, tag.h), Align::Start);
+                    }
                     if after.w > 24.0 {
                         if let Some(note) = self.pane.note(row) {
                             let text = Text::new(note, small, colors.subtle)
@@ -1154,4 +1185,119 @@ pub(super) fn title(path: &Path, home: &Path) -> String {
         )
     };
     format!("{name} — Files")
+}
+
+
+/// An open cardboard box in ink, empty: for a folder with nothing in it.
+fn draw_box(canvas: &mut Canvas<'_>, cx: f32, cy: f32, colors: &kirei_core::Palette, accent: Rgba) {
+    let ink = kirei_core::look::ink();
+    let s = 34.0;
+    let front = Rect::new(cx - s, cy - s * 0.4, s * 2.0, s * 1.3);
+    canvas.fill(front.translate(5.0, 5.0), 0.0, kirei_core::look::cast());
+    // The flaps, open, behind and either side.
+    let left = [(front.x, front.y), (front.x - s * 0.7, front.y - s * 0.55), (front.x - s * 0.2, front.y - s * 0.75), (front.x + s * 0.5, front.y)];
+    let right = [(front.right(), front.y), (front.right() + s * 0.7, front.y - s * 0.55), (front.right() + s * 0.2, front.y - s * 0.75), (front.right() - s * 0.5, front.y)];
+    for flap in [left, right] {
+        canvas.polygon(&flap.map(|(x, y)| (x + 2.0, y + 2.0)), ink);
+        canvas.polygon(&flap, colors.gold.mix(colors.base, 0.25));
+    }
+    canvas.fill(front, 0.0, colors.gold.mix(colors.base, 0.1));
+    canvas.ink(front, 0.0);
+    // A strip of tape across the front, and a little label.
+    canvas.fill(Rect::new(cx - s * 0.18, front.y, s * 0.36, front.h), 0.0, colors.gold.mix(colors.text, 0.25).alpha(0.6));
+    let label = Rect::new(front.x + s * 0.25, front.y + s * 0.55, s * 0.55, s * 0.4);
+    canvas.fill(label, 0.0, accent);
+    canvas.ink(label, 0.0);
+}
+
+impl Files {
+    /// The folder's ticket: an accent chip, its name large, what's in it,
+    /// and on the right its fingerprint — a bar of what kinds of file make
+    /// it up, each in its colour.
+    fn draw_banner(&mut self, canvas: &mut Canvas<'_>, area: Rect) {
+        let colors = self.ctx.theme.colors.clone();
+        let accent = self.ctx.accent();
+        let ink = kirei_core::look::ink();
+        let body = self.font(type_scale::BODY);
+        let small = self.font(type_scale::SMALL);
+        let inner = area.inset_xy(space::LG, space::MD);
+        let chip = Rect::new(inner.x, inner.y + (inner.h - 40.0) / 2.0, 40.0, 40.0);
+        canvas.fill(chip.translate(3.0, 3.0), 0.0, kirei_core::look::cast());
+        canvas.fill(chip, 0.0, accent);
+        canvas.ink(chip, 0.0);
+        canvas.icon(icon::FOLDER, 20.0, ink, chip, Align::Center);
+        let location = self.pane.location().to_owned();
+        let name = if location == self.home {
+            "Home".to_owned()
+        } else {
+            location.file_name().map_or_else(|| "Computer".to_owned(), |name| name.to_string_lossy().into_owned())
+        };
+        // What's here, and the kinds of it.
+        let mut counts = [0usize; 9];
+        let (mut folders, mut files, mut bytes) = (0usize, 0usize, 0u64);
+        for row in 0..self.pane.len().min(5000) {
+            let entry = *self.pane.entry(row);
+            let dir = entry.kind.is_dir();
+            if dir {
+                folders += 1;
+            } else {
+                files += 1;
+                bytes += entry.meta.map_or(0, |meta| meta.size);
+            }
+            let executable = entry.meta.is_some_and(|meta| meta.mode & 0o111 != 0);
+            let kind = crate::kind::Kind::of(&self.pane.name(row), dir, executable);
+            counts[kind as usize] += 1;
+        }
+        let mut said = Vec::new();
+        if folders > 0 {
+            said.push(format::count(folders, "folder", "folders"));
+        }
+        if files > 0 {
+            said.push(format!("{} · {}", format::count(files, "file", "files"), kirei_fs::format::size(bytes)));
+        }
+        if said.is_empty() {
+            said.push("empty".to_owned());
+        }
+        let text_x = chip.right() + space::MD;
+        let bar_w = (inner.w * 0.28).clamp(0.0, 260.0);
+        let room = (inner.right() - bar_w - space::XL - text_x).max(40.0);
+        canvas.text_in(
+            &Text::new(&name, body * 1.45, colors.text).bold().max_width(room),
+            Rect::new(text_x, inner.y - 2.0, room, inner.h * 0.6),
+            Align::Start,
+        );
+        canvas.text_in(
+            &Text::new(&said.join(" · "), small, colors.subtle).max_width(room),
+            Rect::new(text_x, inner.y + inner.h * 0.58, room, inner.h * 0.42),
+            Align::Start,
+        );
+        // The fingerprint.
+        let total: usize = counts.iter().sum();
+        if bar_w >= 80.0 && total > 0 {
+            let bar = Rect::new(inner.right() - bar_w, inner.y + (inner.h - 14.0) / 2.0, bar_w, 14.0);
+            canvas.fill(bar.translate(3.0, 3.0), 0.0, kirei_core::look::cast());
+            let kinds = [
+                crate::kind::Kind::Folder,
+                crate::kind::Kind::Image,
+                crate::kind::Kind::Video,
+                crate::kind::Kind::Audio,
+                crate::kind::Kind::Archive,
+                crate::kind::Kind::Code,
+                crate::kind::Kind::Document,
+                crate::kind::Kind::Program,
+                crate::kind::Kind::Other,
+            ];
+            let mut x = bar.x;
+            for kind in kinds {
+                let n = counts[kind as usize];
+                if n == 0 {
+                    continue;
+                }
+                let w = bar.w * n as f32 / total as f32;
+                canvas.fill(Rect::new(x, bar.y, w + 0.5, bar.h), 0.0, kind.color(&colors, accent));
+                x += w;
+            }
+            canvas.ink(bar, 0.0);
+        }
+    }
 }
