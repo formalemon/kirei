@@ -36,6 +36,7 @@ const PARTS: &[(&str, &str)] = &[
     ("play", "what's playing"),
     ("power", "power menu"),
     ("settings", "every setting, in one window"),
+    ("splash", "turn to a theme, with a splash"),
     ("view", "photos and videos"),
     ("wall", "wallpaper"),
 ];
@@ -67,6 +68,7 @@ fn run(part: &str) -> Option<ExitCode> {
         "play" => kirei_play::main(),
         "power" => kirei_power::main(),
         "settings" => kirei_settings::main(),
+        "splash" => kirei_splash::main(),
         "view" => kirei_view::main(),
         "wall" => kirei_wall::main(),
         _ => return None,

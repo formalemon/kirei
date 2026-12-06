@@ -1222,6 +1222,17 @@ impl Panel {
         let Some(theme) = self.ctx.themes.offered().get(index).copied().cloned() else {
             return;
         };
+        // With a splash: kirei-splash covers the screens and sets the theme
+        // behind its curtain; the panel recolours when the state says so.
+        if !cfg!(test)
+            && self.ctx.motion.is_enabled()
+            && std::process::Command::new(kirei_core::exe::companion("kirei-splash"))
+                .arg(&theme.id)
+                .spawn()
+                .is_ok()
+        {
+            return;
+        }
         let reports = theme::apply(&self.ctx, &theme, &self.config.theme_targets);
         if let Some(err) = theme::failure(&reports) {
             self.notice = Some(sentence(&err));

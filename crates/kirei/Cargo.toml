@@ -31,6 +31,7 @@ kirei-power = { path = "../kirei-power" }
 kirei-settings = { path = "../kirei-settings" }
 kirei-view = { path = "../kirei-view" }
 kirei-wall = { path = "../kirei-wall" }
+kirei-splash = { path = "../kirei-splash" }
 
 [lints]
 workspace = true

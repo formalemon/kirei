@@ -218,7 +218,7 @@ done
 # to it for each part, which is how niri and the parts start one another.
 
 repo=$(cd "$here/.." && pwd)
-parts=(bar launch ctl notify wall power lock files view listen auth keyring play clip dusk greet boot settings)
+parts=(bar launch ctl notify wall power lock files view listen auth keyring play clip dusk greet boot settings splash)
 bin=$HOME/.local/bin
 home=$data/kirei/bin
 

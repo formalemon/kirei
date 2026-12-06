@@ -83,6 +83,10 @@ pub enum Role {
     /// Behind every window, taking no input. `namespace` identifies the
     /// surfaces to the compositor (for Niri `layer-rule`s).
     Wallpaper { namespace: String },
+    /// Over everything on each output, windows and bars included, and
+    /// taking no input: a moment of the screen's own, such as kirei's theme
+    /// splash. Clicks pass through to what is under it.
+    Splash { namespace: String },
     /// The session lock: nothing else is shown, and nothing else gets input,
     /// until the app calls [`Cx::exit`]. If the app dies instead, the
     /// compositor keeps the session locked.
@@ -171,7 +175,7 @@ pub fn run_screens<A: Screens>(app: A, appearance: &Appearance) -> Result<(), Er
 
     let role = app.role();
     let (layer_shell, locker) = match &role {
-        Role::Wallpaper { .. } | Role::Greeter => {
+        Role::Wallpaper { .. } | Role::Splash { .. } | Role::Greeter => {
             let shell = LayerShell::bind(&globals, &qh)
                 .map_err(|err| Error::new("compositor lacks wlr-layer-shell", err))?;
             (Some(shell), None)
@@ -394,11 +398,16 @@ impl<A: Screens> Runtime<A> {
             )
         });
         let kind = match (&self.role, &self.layer_shell, &self.lock) {
-            (Role::Wallpaper { namespace }, Some(shell), _) => {
+            (Role::Wallpaper { namespace } | Role::Splash { namespace }, Some(shell), _) => {
+                let level = if matches!(self.role, Role::Splash { .. }) {
+                    wlr_layer::Layer::Overlay
+                } else {
+                    wlr_layer::Layer::Background
+                };
                 let layer = shell.create_layer_surface(
                     &self.qh,
                     wl_surface,
-                    wlr_layer::Layer::Background,
+                    level,
                     Some(namespace.clone()),
                     Some(&output),
                 );

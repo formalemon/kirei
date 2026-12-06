@@ -983,6 +983,7 @@ dependencies = [
  "kirei-play",
  "kirei-power",
  "kirei-settings",
+ "kirei-splash",
  "kirei-view",
  "kirei-wall",
 ]
@@ -1244,6 +1245,14 @@ dependencies = [
  "kirei-core",
  "kirei-ui",
  "toml",
+]
+
+[[package]]
+name = "kirei-splash"
+version = "0.7.3"
+dependencies = [
+ "kirei-core",
+ "kirei-ui",
 ]
 
 [[package]]

@@ -1,0 +1,19 @@
+[package]
+name = "kirei-splash"
+description = "The theme splash: a curtain in the new theme's colours, and the switch made behind it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+kirei-core.workspace = true
+kirei-ui.workspace = true
+
+[dev-dependencies]
+kirei-ui = { workspace = true, features = ["png"] }
+
+[lints]
+workspace = true

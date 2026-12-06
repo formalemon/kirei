@@ -143,9 +143,17 @@ impl Settings {
         match hit {
             Hit::Page(page) => self.go(page),
             Hit::Theme(id) => {
-                let ctl = exe::companion("kirei-ctl");
-                if let Err(err) = Command::new(ctl).args(["theme", "set", &id]).spawn() {
-                    eprintln!("kirei-settings: cannot set the theme: {err}");
+                if id == self.ctx.theme.id {
+                    return;
+                }
+                // With a splash, when it can be had; plainly otherwise.
+                let splash = self.ctx.motion.is_enabled()
+                    && Command::new(exe::companion("kirei-splash")).arg(&id).spawn().is_ok();
+                if !splash {
+                    let ctl = exe::companion("kirei-ctl");
+                    if let Err(err) = Command::new(ctl).args(["theme", "set", &id]).spawn() {
+                        eprintln!("kirei-settings: cannot set the theme: {err}");
+                    }
                 }
             }
             Hit::Switch(s) => {
