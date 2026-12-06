@@ -169,8 +169,8 @@ pub fn roll(canvas: &mut Canvas<'_>, theme: &Theme, still: &kirei_ui::still::Sti
     let (w, h) = (bounds.w, bounds.h);
     let c = &theme.colors;
     let ink = kirei_core::look::ink();
-    let u = (h * 0.011).clamp(7.0, 14.0);
-    let drum = u * 4.0;
+    let u = (h * 0.0065).clamp(4.5, 8.0);
+    let drum = u * 6.0;
     // It starts low enough for the cat on it to show at the top.
     let start = u * 10.0;
     // The roller's top edge: at the top of the screen, then down past the
@@ -190,6 +190,20 @@ pub fn roll(canvas: &mut Canvas<'_>, theme: &Theme, still: &kirei_ui::still::Sti
     let body = Rect::new((w - span) / 2.0, top, span, drum);
     if body.w < 1.0 {
         return;
+    }
+    // Paw prints in the wet paint, down the middle behind the roller:
+    // one every so often, left and right in turn, fading as it ends.
+    if rolled > 0.0 {
+        let fade = 1.0 - ((rolled - 0.85) / 0.15).clamp(0.0, 1.0);
+        let gap = u * 4.5;
+        let mut y = start + drum + gap;
+        let mut k = 0;
+        while y < top - gap * 0.5 {
+            let x = w / 2.0 + if k % 2 == 0 { -1.3 * u } else { 1.3 * u };
+            paw(canvas, x, y, u * 0.55, ink.alpha(0.35 * fade));
+            y += gap;
+            k += 1;
+        }
     }
     canvas.fill(body.translate(0.0, 7.0), 0.0, ink);
     canvas.fill(body, 0.0, c.rose);
@@ -215,10 +229,30 @@ pub fn roll(canvas: &mut Canvas<'_>, theme: &Theme, still: &kirei_ui::still::Sti
     let pose = kirei_ui::cat::Pose {
         lift: (1.0 - drop) * (body.y + 12.0 * u),
         crouch: 0.0,
-        paw: if running { 0.0 } else { ((since * 3.0).sin() * 0.5 + 0.5) * 0.3 },
+        paw: if drop >= 1.0 { 1.0 } else { 0.0 },
         step: if running { since * 22.0 } else { 0.0 },
     };
     kirei_ui::cat::cat(canvas, w / 2.0, body.y, u, 1.0, since, c.gold, ink, pose);
+    // The roller's handle, once the cat is down: a rod up from the drum's
+    // axle, bent over to a grip in the cat's raised paw.
+    if drop >= 1.0 {
+        let post = w / 2.0 + 9.0 * u;
+        let (gx, gy) = (w / 2.0 + 5.6 * u, body.y - 2.2 * u);
+        let rod = 0.7 * u;
+        canvas.fill(Rect::new(post - rod / 2.0, gy - rod / 2.0, rod, body.y + body.h * 0.5 - gy), 0.0, ink);
+        canvas.fill(Rect::new(gx, gy - rod / 2.0, post - gx, rod), 0.0, ink);
+        let grip = Rect::new(gx - 0.2 * u, gy - 0.8 * u, 2.2 * u, 1.6 * u);
+        canvas.fill(grip.inset(-0.35 * u), 0.0, ink);
+        canvas.fill(grip, 0.0, c.iris);
+    }
+}
+
+/// A paw print at (`x`, `y`), `s` across: a pad and four toes.
+fn paw(canvas: &mut Canvas<'_>, x: f32, y: f32, s: f32, color: Rgba) {
+    canvas.circle(x, y, s, color);
+    for (dx, dy) in [(-1.1, -1.3), (-0.4, -1.8), (0.4, -1.8), (1.1, -1.3)] {
+        canvas.circle(x + dx * s, y + dy * s, s * 0.42, color);
+    }
 }
 
 /// The curtain's stripes, back to front: the last is the ground.

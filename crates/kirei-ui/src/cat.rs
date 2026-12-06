@@ -54,7 +54,8 @@ pub fn cat(canvas: &mut Canvas<'_>, x: f32, y: f32, u: f32, dir: f32, t: f32, fu
     canvas.fill(body.inset(-line), 1.5 * u + line, ink);
     canvas.fill(body, 1.5 * u, fur);
     let (hx, hy) = (mx(2.6 * u), body_cy - 2.2 * u + pose.crouch * 0.9 * u);
-    let r = 2.4 * u;
+    // A big round head: the cute part.
+    let r = 2.8 * u;
     let twitch = if (t % 2.9) > 2.75 { 0.4 * u } else { 0.0 };
     let ear = |canvas: &mut Canvas<'_>, side: f32, grow: f32, color: Rgba| {
         let bx = hx + side * 1.4 * u * dir;
@@ -67,6 +68,7 @@ pub fn cat(canvas: &mut Canvas<'_>, x: f32, y: f32, u: f32, dir: f32, t: f32, fu
     for side in [-1.0, 1.0] {
         ear(canvas, side, line, ink);
         ear(canvas, side, 0.0, fur);
+        ear(canvas, side, -0.45 * u, blush.alpha(0.85));
     }
     canvas.circle(hx, hy, r + line, ink);
     canvas.circle(hx, hy, r, fur);
@@ -74,16 +76,26 @@ pub fn cat(canvas: &mut Canvas<'_>, x: f32, y: f32, u: f32, dir: f32, t: f32, fu
         let bx = hx + side * 1.4 * u * dir;
         canvas.polygon(&[(bx - 0.45 * u, hy - 1.8 * u), (bx + side * 0.2 * u * dir, hy - r - 0.1 * u), (bx + 0.45 * u, hy - 1.8 * u)], blush.alpha(0.8));
     }
-    // Big eyes, looking at the ball; a blink now and then.
+    // Big shiny eyes, two sparkles each; a blink now and then.
     let blink = (t % 3.7) > 3.55;
-    for ox in [0.1, 1.5] {
+    for ox in [0.0, 1.6] {
         let ex = hx + ox * u * dir;
-        let ey = hy - 0.1 * u;
+        let ey = hy - 0.05 * u;
         if blink {
-            canvas.fill(Rect::new(ex - 0.45 * u, ey, 0.9 * u, line), 0.0, ink);
+            canvas.fill(Rect::new(ex - 0.5 * u, ey, 1.0 * u, line), 0.0, ink);
         } else {
-            canvas.circle(ex, ey, 0.6 * u, ink);
-            canvas.circle(ex + 0.22 * u * dir, ey - 0.22 * u, 0.22 * u, Rgba::rgb(255, 255, 255));
+            canvas.circle(ex, ey, 0.8 * u, ink);
+            canvas.circle(ex + 0.25 * u * dir, ey - 0.28 * u, 0.28 * u, Rgba::rgb(255, 255, 255));
+            canvas.circle(ex - 0.25 * u * dir, ey + 0.3 * u, 0.13 * u, Rgba::rgb(255, 255, 255));
+        }
+    }
+    // Whiskers, three, thin, out past the near cheek.
+    for side in [1.0f32] {
+        let base = hx + (0.8 + side * 2.0) * u * dir;
+        for k in [-1.0f32, 0.0, 1.0] {
+            let y = hy + (0.75 + k * 0.35) * u;
+            let x0 = if side > 0.0 { base } else { base - 1.3 * u };
+            canvas.fill(Rect::new(x0.min(x0 + 1.3 * u * dir), y - line * 0.25, 1.3 * u, line * 0.5), 0.0, ink.alpha(0.7));
         }
     }
     canvas.circle(hx - 0.7 * u * dir, hy + 0.9 * u, 0.45 * u, blush.alpha(0.6));
