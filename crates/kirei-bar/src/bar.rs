@@ -2251,7 +2251,8 @@ mod tests {
         // Switching workspace swaps the island's windows for the new ones.
         bar.set_workspaces(desktop(1, 11));
         assert_eq!(frame(&mut bar, Instant::now()).1, Paint::Animating);
-        assert_eq!(frame(&mut bar, later()).1, Paint::Idle);
+        // The workspace's number is stamped a moment longer, then gone.
+        assert_eq!(frame(&mut bar, later() + Duration::from_secs(2)).1, Paint::Idle);
         assert_eq!(windows(&bar), [11, 12]);
         assert_eq!(workspaces(&bar), [1]);
     }
