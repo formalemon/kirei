@@ -71,12 +71,12 @@ pub fn render(job: &Job<'_>) -> String {
     let theme: &Theme = job.theme;
     let c = job.colors();
     let (base, accent, quiet, urgent) = (c.base, c.iris, c.highlight_med, c.love);
-    // A shadow that reads on a dark desktop is heavy on a light one.
-    let shadow = if theme.is_dark() {
-        "#00000066"
-    } else {
-        "#00000033"
-    };
+    // kirei's windows: a 2px border of ink, and a hard shadow of the
+    // theme's cast under the focused one only.
+    let ink = c.ink.unwrap_or(if theme.is_dark() { c.base } else { c.text });
+    let shadow = c.shadow.unwrap_or(c.rose);
+    let rose = c.rose;
+    let clear = "#00000000";
     let corner = radius::PANEL;
     let pointer = cursor::usable(job).map_or_else(String::new, |cursor| {
         format!(
@@ -101,13 +101,14 @@ layout {{
     }}
 
     border {{
-        active-color "{accent}"
-        inactive-color "{quiet}"
+        active-color "{ink}"
+        inactive-color "{ink}"
         urgent-color "{urgent}"
     }}
 
     shadow {{
         color "{shadow}"
+        inactive-color "{clear}"
     }}
 
     tab-indicator {{
@@ -127,7 +128,7 @@ overview {{
 
 recent-windows {{
     highlight {{
-        active-color "{accent}"
+        active-color "{rose}"
         urgent-color "{urgent}"
         corner-radius {corner}
     }}
@@ -149,10 +150,9 @@ mod tests {
         assert!(moon.contains(r##"background-color "#232136""##), "{moon}");
         assert!(moon.contains(r##"active-color "#c4a7e7""##));
         assert!(moon.contains(r##"color "#c4a7e766""##));
-        assert!(moon.contains(r##"color "#00000066""##));
+        assert!(moon.contains(r##"inactive-color "#00000000""##));
         let dawn = render(&sandbox.job("rose-pine-dawn"));
         assert!(dawn.contains(r##"background-color "#faf4ed""##), "{dawn}");
-        assert!(dawn.contains(r##"color "#00000033""##));
         // Balanced braces: the cheapest check that Niri can read it.
         assert_eq!(moon.matches('{').count(), moon.matches('}').count());
         // No Qt plugin in the sandbox: no environment.

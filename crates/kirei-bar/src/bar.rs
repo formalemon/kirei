@@ -267,7 +267,7 @@ pub struct Bar {
     /// The piece under the pointer, which tilts: [`Piece`] as an index.
     tilted: Option<usize>,
     /// How far each piece is tilted, `0..=1` of its own angle.
-    tilt: [Tween<f32>; 4],
+    tilt: [Tween<f32>; 5],
     /// The sharing mark, from the last frame: a click there stops sharing.
     share: Option<Rect>,
     /// The calendar, opened from the clock when nothing plays.
@@ -906,15 +906,11 @@ impl Bar {
     }
 
     /// The pieces' rectangles from the last frame, in [`TILT`]'s order.
-    fn pieces(&self) -> [Option<Rect>; 4] {
+    fn pieces(&self) -> [Option<Rect>; 5] {
         let workspaces = (self.workspaces_end > 0.0).then(|| {
             Rect::new(self.strip.x, self.strip.y, self.workspaces_end - self.strip.x, self.strip.h)
         });
-        let status = match (self.status, self.bell) {
-            (Some(s), Some(b)) => Some(Rect::new(s.x, s.y, b.right() - s.x, s.h)),
-            (s, b) => s.or(b),
-        };
-        [workspaces, self.ribbon, status, self.clock_island]
+        [workspaces, self.ribbon, self.status, self.bell, self.clock_island]
     }
 
     /// Tilt the piece under `pointer`, and let the last one settle back.
@@ -948,73 +944,6 @@ impl Bar {
         let degrees = TILT[piece] * rich * self.tilt[piece].get(now);
         let (cx, cy) = self.pieces()[piece].map_or((0.0, 0.0), |rect| rect.center());
         (degrees, cx, cy)
-    }
-
-    /// The day ribbon, between the workspaces and the readings: the hours
-    /// of the day as a ruler, what has passed of it shaded, and a line at
-    /// now with the date on a tag. Returns whether it is moving (never: it
-    /// moves with the clock's redraws).
-    fn draw_ribbon(&mut self, canvas: &mut Canvas<'_>, rect: Rect, _now: Instant) -> bool {
-        if rect.w < 160.0 {
-            self.ribbon = None;
-            return false;
-        }
-        self.ribbon = Some(rect);
-        let colors = self.ctx.theme.colors.clone();
-        let accent = self.ctx.accent();
-        sticker(canvas, rect, colors.surface);
-        let (date, time) = self
-            .clock
-            .rsplit_once("  ")
-            .map_or(("", self.clock.as_str()), |(d, t)| (d.trim(), t.trim()));
-        let hour = time
-            .split_once(':')
-            .and_then(|(h, m)| {
-                let h: f32 = h.trim().parse().ok()?;
-                let m: f32 = m.get(..2)?.parse().ok()?;
-                Some(h + m / 60.0)
-            })
-            .unwrap_or(12.0);
-        let inner = rect.inset(2.0);
-        let x_of = |h: f32| inner.x + inner.w * ((h - DAY.0) / (DAY.1 - DAY.0)).clamp(0.0, 1.0);
-        let size = self.ctx.config.appearance.font_size * 0.86;
-        canvas.with_clip(inner, |canvas| {
-            // The day so far, a shade lighter.
-            let now_x = x_of(hour);
-            canvas.fill(Rect::new(inner.x, inner.y, now_x - inner.x, inner.h), 0.0, colors.text.alpha(0.07));
-            // The ruler: a tick every hour, longer and numbered every three.
-            let mut h = DAY.0;
-            while h < DAY.1 {
-                let x = x_of(h).round();
-                let major = (h as u32).is_multiple_of(3);
-                let len = if major { inner.h * 0.32 } else { inner.h * 0.16 };
-                canvas.fill(Rect::new(x - 1.0, inner.y, 2.0, len), 0.0, colors.subtle.alpha(if major { 0.9 } else { 0.5 }));
-                // The hour under the date's tag goes unsaid.
-                let under_tag = x > now_x - 8.0 && x < now_x + 110.0;
-                if major && h > DAY.0 && !under_tag {
-                    canvas.text_in(
-                        &Text::new(&format!("{}", h as u32), size, colors.subtle).bold().tabular(),
-                        Rect::new(x + 3.0, inner.bottom() - size * 1.4, 30.0, size * 1.3),
-                        Align::Start,
-                    );
-                }
-                h += 1.0;
-            }
-            // Now: a line of the accent, the date on a tag beside it.
-            if (DAY.0..DAY.1).contains(&hour) {
-                canvas.fill(Rect::new(now_x - 1.0, inner.y, 2.0, inner.h), 0.0, accent);
-                let words = Text::new(date, size * 1.05, colors.base).bold();
-                let w = canvas.measure(&words).w + 12.0;
-                let tag_x = if now_x + 6.0 + w < inner.right() { now_x + 5.0 } else { now_x - 5.0 - w };
-                let tag = Rect::new(tag_x, inner.y + 4.0, w, size * 1.6);
-                canvas.fill(tag, 0.0, accent);
-                canvas.ink(tag, 0.0);
-                let ink_words = Text::new(date, size * 1.05, kirei_core::look::ink()).bold();
-                canvas.text_in(&ink_words, tag, Align::Center);
-                let _ = words;
-            }
-        });
-        false
     }
 
     /// What the clock island says: the time — or, while the pointer is on
@@ -1313,11 +1242,10 @@ impl Bar {
     /// and the battery, every one drawn at the bar's scale, ending where
     /// the bell's begins — or, for a moment after a level changes, that
     /// level. Returns whether it is still animating.
-    fn draw_status(&mut self, canvas: &mut Canvas<'_>, bar: Rect, now: Instant) -> bool {
+    fn draw_status(&mut self, canvas: &mut Canvas<'_>, bar: Rect, right: f32, bell_moving: bool, now: Instant) -> bool {
         self.status = None;
         self.status_rest = None;
         self.share = None;
-        let (right, bell_moving) = self.draw_bell(canvas, bar, now);
         let scale = icons::Scale::new(bar.h);
         let battery = icons::Battery::new(scale);
         let items = self.status_items();
@@ -1471,8 +1399,8 @@ fn piece(canvas: &mut Canvas<'_>, rect: Rect, fill: Rgba, solid: f32) {
 }
 
 /// How far each piece tilts under the pointer, in degrees: the workspace
-/// tiles, the day ribbon, the readings, the clock.
-const TILT: [f32; 4] = [-3.0, 0.25, 2.5, -4.0];
+/// tiles, the day ribbon, the readings, the bell, the clock.
+const TILT: [f32; 5] = [-2.0, 0.25, 2.0, -7.0, -2.5];
 
 /// How much larger than the bar's words the clock's time is.
 const CLOCK_SCALE: f32 = 1.45;
@@ -1480,8 +1408,6 @@ const CLOCK_SCALE: f32 = 1.45;
 /// The day ribbon's widest: past this it is a ruler with nothing on it.
 const RIBBON_MAX: f32 = 720.0;
 
-/// The hours the day ribbon spans.
-const DAY: (f32, f32) = (6.0, 24.0);
 
 /// Room under the pieces for their shadows.
 const SHADOW: f32 = 4.0;
@@ -1758,13 +1684,20 @@ impl App for Bar {
         let (d, x, y) = self.tilt_of(0, now);
         canvas.with_tilt(d, x, y, |canvas| animating = self.draw_workspaces(canvas, strip, now));
         let mut reflowing = false;
-        let (d, x, y) = self.tilt_of(3, now);
+        let (d, x, y) = self.tilt_of(4, now);
         canvas.with_tilt(d, x, y, |canvas| reflowing = self.draw_clock(canvas, strip, size, now));
         let right = self.clock_island.map_or(strip.right(), |clock| clock.x - APART);
         let rest = Rect::new(strip.x, strip.y, right - strip.x, strip.h);
+        // The bell and the readings are pieces of their own: each tilts
+        // alone.
+        let mut bell = (rest.right(), false);
+        let (d, x, y) = self.tilt_of(3, now);
+        canvas.with_tilt(d, x, y, |canvas| bell = self.draw_bell(canvas, rest, now));
         let mut glowing = false;
         let (d, x, y) = self.tilt_of(2, now);
-        canvas.with_tilt(d, x, y, |canvas| glowing = self.draw_status(canvas, rest, now));
+        canvas.with_tilt(d, x, y, |canvas| {
+            glowing = self.draw_status(canvas, rest, bell.0, bell.1, now);
+        });
         let left = self.workspaces_end + APART;
         let end = [self.status, self.bell]
             .into_iter()
@@ -1777,7 +1710,10 @@ impl App for Bar {
         let room = end - left;
         let wide = room.min(RIBBON_MAX);
         let ribbon = Rect::new(left + (room - wide) / 2.0, strip.y, wide, strip.h);
-        canvas.with_tilt(d, x, y, |canvas| ticking = self.draw_ribbon(canvas, ribbon, now));
+        // The day ribbon is set aside for now: a ruler of hours read as
+        // clutter. It comes back when it has the day's events to show.
+        let _ = (d, x, y, ribbon, &mut ticking);
+        self.ribbon = None;
         self.note_islands(canvas.bounds().w);
         Paint::when(animating || reflowing || glowing || ticking || tilting)
     }
