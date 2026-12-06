@@ -1,7 +1,7 @@
 //! kirei's cat changing what's on screen: the theme switch and the lock.
-//! A box drops in at the top, the cat peeks out of it and yawns; it hops
-//! out and falls down the screen, and what was there goes with it; it
-//! drops back into its box, and is soon off after a butterfly.
+//! The cat comes out of its place on the bar, yawns, hops out and falls
+//! down the screen — what was there goes with it — leaps back up, and is
+//! soon off after a butterfly.
 
 use std::f32::consts::PI;
 
@@ -21,137 +21,143 @@ fn ease(x: f32) -> f32 {
     Easing::OutCubic.apply(x.clamp(0.0, 1.0))
 }
 
-/// The old screen `still` and the cat with its box over it. `since`:
-/// seconds since it began; `after`: seconds since the go (the new screen
-/// ready underneath), once given.
-pub fn scene(canvas: &mut Canvas<'_>, theme: &Theme, still: &crate::still::Still, since: f32, after: Option<f32>) {
+/// The bar's stage, where the cat lives while the machine is kept awake:
+/// in the middle of a bar `bar_height` tall, on a screen `width` wide.
+pub fn home(width: f32, bar_height: f32) -> Rect {
+    use kirei_core::style::edge;
+    let strip_h = (bar_height - edge::ISLAND_INSET - 5.0).max(12.0);
+    let wide = strip_h * 5.4;
+    let centre = edge::SCREEN + (width - 2.0 * edge::SCREEN - 4.0) / 2.0;
+    Rect::new((centre - wide / 2.0).round(), edge::ISLAND_INSET, wide.round(), strip_h)
+}
+
+/// The old screen `still` and the cat over it. `home`: the bar's stage, where
+/// the cat starts and ends; `since`: seconds since it began; `after`:
+/// seconds since the go (the new screen ready underneath), once given.
+///
+/// The stage opens in the bar and the cat peeks up from its sand and
+/// yawns. Then it hops out, growing as it comes, and falls down the screen,
+/// the old screen going with it; it leaps back up from the bottom into its
+/// sand, and is soon off after a butterfly along the bar.
+pub fn scene(canvas: &mut Canvas<'_>, theme: &Theme, still: &crate::still::Still, home: Rect, since: f32, after: Option<f32>) {
     let bounds = canvas.bounds();
     let (w, h) = (bounds.w, bounds.h);
     let c = &theme.colors;
     let ink = kirei_core::look::ink();
-    let u = (h * 0.0075).clamp(5.0, 9.0);
-    let cx = w / 2.0;
     let a = after.unwrap_or(-1.0);
+    let sand = home.inset_xy(5.0, 4.0);
+    let small = (sand.h / 9.0).max(1.5);
+    let big = (h * 0.0075).clamp(5.0, 9.0);
+    let ground = sand.bottom() - 1.2 * small;
+    let cx = sand.center().0;
 
-    // The box: dropped in from above; lifted away at the very end.
-    let rim = 12.0 * u - (1.0 - ease(since / 0.3)) * 20.0 * u - ease((a - 2.45) / 0.3) * 30.0 * u;
-    // The cat's feet, and how it holds itself.
-    let mut pose = Pose::default();
-    let mut dir = 1.0;
+    let mut u = small;
     let mut x = cx;
-    let hidden = rim + 10.0 * u;
-    let sitting = rim + 3.4 * u;
-    let mut y = hidden + (sitting - hidden) * ease((since - 0.3) / 0.3);
-    let mut inside = true;
-    // The yawn, while it waits.
-    let yawn_at = since - 0.65;
-    if a < 0.0 && yawn_at > 0.0 {
-        pose.yawn = (yawn_at / 0.6 * PI).sin().max(0.0);
-        if yawn_at > 0.6 {
-            pose.yawn = 0.0;
-        }
-    }
-    // Where the old screen still stands: below this.
+    let mut y = sand.bottom() + 8.0 * small + (ground - sand.bottom() - 8.0 * small) * ease((since - 0.25) / 0.3);
+    let mut dir = 1.0;
+    let mut pose = Pose::default();
+    let mut clipped = true;
     let mut cut = 0.0f32;
-    if a >= 0.0 {
-        if a < 0.25 {
-            // Up and out.
-            let up = ease(a / 0.25);
-            y = sitting - up * 7.0 * u;
-            pose.lift = 0.0;
-            inside = up < 0.6;
-        } else if a < 0.85 {
-            // Falling, the old screen going with it.
-            let f = (a - 0.25) / 0.6;
-            let apex = sitting - 7.0 * u;
-            y = apex + (h + 12.0 * u - apex) * f * f;
-            inside = false;
-            pose.paw = 1.0;
-            pose.crouch = 0.0;
-            cut = y - 3.0 * u;
-        } else if a < 1.3 {
-            // Back down from the top, into the box.
-            let f = (a - 0.85) / 0.45;
-            y = -8.0 * u + (sitting + 8.0 * u) * f * f;
-            inside = f > 0.85;
-            cut = h;
-        } else {
-            cut = h;
-            y = sitting;
-            // A butterfly; the cat watches, then is off after it.
-            let b = a - 1.3;
-            let bx = -6.0 * u + (w * 0.5 + 30.0 * u) * ease(b / 1.1) + b.max(0.0) * 90.0 * u * (b > 1.1) as u8 as f32;
-            let by = rim - 6.0 * u + (b * 7.0).sin() * 2.0 * u;
-            butterfly(canvas, bx, by, u, a, c.rose, c.iris, ink);
-            dir = if bx < cx { -1.0 } else { 1.0 };
-            if b > 0.15 && b < 0.3 {
-                pose.crouch = 0.8;
-            }
-            if b > 0.75 {
-                pose.crouch = ((b - 0.75) / 0.15).clamp(0.0, 1.0);
-            }
-            if b > 0.9 {
-                // Leap, and away to the right.
-                let run = (b - 0.9) / 0.5;
-                inside = run < 0.15;
-                dir = 1.0;
-                pose.crouch = 0.0;
-                pose.lift = (run.min(0.4) / 0.4 * PI).sin() * 4.0 * u;
-                pose.step = a * 24.0;
-                x = cx + run * run * (w * 0.6);
-                y = sitting - 2.0 * u + run.min(1.0) * 4.0 * u;
-            }
+    let mut fly = None;
+    if a < 0.0 {
+        let yawn = since - 0.65;
+        if (0.0..0.6).contains(&yawn) {
+            pose.yawn = (yawn / 0.6 * PI).sin();
         }
-    }
-    if a >= 0.25 {
-        cut = cut.max(0.0);
+    } else if a < 0.25 {
+        // A hop up out of the sand, growing as it comes.
+        let up = ease(a / 0.25);
+        y = ground - up * 5.0 * small;
+        u = small + (big - small) * up * 0.5;
+        clipped = up < 0.3;
+        pose.crouch = (1.0 - up) * 0.6;
+    } else if a < 0.85 {
+        // Falling down the screen; the old screen goes with it.
+        let f = (a - 0.25) / 0.6;
+        let apex = ground - 5.0 * small;
+        y = apex + (h + 14.0 * big - apex) * f * f;
+        u = small + (big - small) * (0.5 + 0.5 * ease(f / 0.4));
+        clipped = false;
+        pose.paw = 1.0;
+        cut = y - 2.0 * u;
+    } else if a < 1.35 {
+        // A great leap back up from the bottom, into the sand.
+        let f = ease((a - 0.85) / 0.5);
+        let from = h + 14.0 * big;
+        y = from + (ground - from) * f;
+        u = big + (small - big) * f;
+        clipped = f > 0.95;
+        pose.lift = 0.0;
+        pose.paw = 1.0 - f;
+        cut = h;
+    } else {
+        cut = h;
+        y = ground;
+        // Landed, a little squash; then a butterfly along the bar.
+        let b = a - 1.35;
+        pose.crouch = (1.0 - b / 0.15).clamp(0.0, 1.0) * 0.7;
+        let bx = home.x - 20.0 + (cx - home.x + 20.0 + home.w * 0.3) * ease(b / 0.7) + (b - 0.7).max(0.0) * 500.0;
+        let by = home.y + home.h * 0.35 + (b * 9.0).sin() * home.h * 0.18;
+        fly = Some((bx, by));
+        dir = if bx < x { -1.0 } else { 1.0 };
+        if b > 0.55 {
+            pose.crouch = ((b - 0.55) / 0.15).clamp(0.0, 1.0);
+        }
+        if b > 0.7 {
+            // Off after it, out of the sand and away along the bar.
+            let run = b - 0.7;
+            dir = 1.0;
+            pose.crouch = 0.0;
+            pose.step = a * 26.0;
+            pose.lift = ((run / 0.3).min(1.0) * PI).sin() * 2.0 * small;
+            x = cx + run * run * 900.0;
+            clipped = false;
+        }
     }
 
-    // The old screen, below the line.
+    // The old screen, below the line, its edge inked and banded.
     if cut < h {
         canvas.with_clip(Rect::new(0.0, cut, w, h - cut), |canvas| {
             canvas.pixels(&still.rgba, still.width, still.height, bounds);
         });
         if cut > 0.0 {
-            // The torn edge: ink, and the new theme's colours in a band.
             for (k, color) in [ink, c.rose, c.gold, c.iris].iter().enumerate() {
                 canvas.fill(Rect::new(0.0, cut + k as f32 * 3.0, w, 3.0), 0.0, *color);
             }
         }
     }
 
-    // Behind the cat: the box's open flaps and its dark inside.
-    let half = 5.5 * u;
-    let front = Rect::new(cx - half, rim, half * 2.0, 6.0 * u);
-    let card = c.gold.mix(c.base, 0.15);
-    let flaps = [
-        [(cx - half, rim), (cx - half - 3.0 * u, rim - 2.4 * u), (cx - half - 1.2 * u, rim - 3.4 * u), (cx - half + 2.6 * u, rim)],
-        [(cx + half, rim), (cx + half + 3.0 * u, rim - 2.4 * u), (cx + half + 1.2 * u, rim - 3.4 * u), (cx + half - 2.6 * u, rim)],
-    ];
-    for flap in flaps {
-        canvas.polygon(&flap.map(|(x, y)| (x + 0.3 * u, y + 0.3 * u)), ink);
-        canvas.polygon(&flap, card.mix(c.base, 0.2));
+    // The stage, as the bar draws it: opening from the middle at first,
+    // folding away at the end.
+    let open = ease(since / 0.3) * (1.0 - ease((a - 2.45) / 0.3));
+    if open > 0.02 {
+        let wide = home.w * open;
+        let stage = Rect::new(home.center().0 - wide / 2.0, home.y, wide, home.h);
+        let o = 3.0;
+        canvas.fill(Rect::new(stage.x + o, stage.bottom(), stage.w, o), 0.0, ink);
+        canvas.fill(Rect::new(stage.right(), stage.y + o, o, stage.h - o), 0.0, ink);
+        canvas.fill(stage, 0.0, c.surface);
+        canvas.ink(stage, 0.0);
+        let inner = stage.inset_xy(5.0, 4.0);
+        if inner.w > 2.0 {
+            canvas.fill(inner, 0.0, c.gold.mix(c.base, 0.25));
+            for k in 0..10 {
+                let f = k as f32;
+                let gx = inner.x + inner.w * ((f * 0.618) % 1.0);
+                let gy = inner.y + inner.h * ((f * 0.382 + 0.1) % 0.9);
+                canvas.fill(Rect::new(gx, gy, 1.5, 1.5), 0.0, c.gold.mix(c.base, 0.5));
+            }
+        }
     }
-    canvas.fill(Rect::new(front.x, rim - 1.0 * u, front.w, 1.0 * u), 0.0, card.mix(ink, 0.55));
-    if !inside {
-        draw_front(canvas, front, card, c.rose, ink, u);
-        cat(canvas, x, y, u, dir, since, c.gold, ink, pose);
+    if let Some((bx, by)) = fly {
+        butterfly(canvas, bx, by, small, a, c.rose, c.iris, ink);
+    }
+    let fur = if c.base.luminance() < c.text.luminance() { c.gold } else { Rgba::rgb(255, 255, 255) };
+    if clipped {
+        canvas.with_clip(sand, |canvas| cat(canvas, x, y, u, dir, since, fur, ink, pose));
     } else {
-        cat(canvas, x, y, u, dir, since, c.gold, ink, pose);
-        draw_front(canvas, front, card, c.rose, ink, u);
+        cat(canvas, x, y, u, dir, since, fur, ink, pose);
     }
-}
-
-/// The box's front: card, a strip of tape, a little label; inked, on its
-/// shadow.
-fn draw_front(canvas: &mut Canvas<'_>, front: Rect, card: Rgba, label: Rgba, ink: Rgba, u: f32) {
-    canvas.fill(front.translate(0.6 * u, 0.6 * u), 0.0, ink);
-    canvas.fill(front, 0.0, card);
-    canvas.fill(Rect::new(front.center().0 - 0.8 * u, front.y, 1.6 * u, front.h), 0.0, card.mix(Rgba::rgb(255, 255, 255), 0.25));
-    let tag = Rect::new(front.x + 1.2 * u, front.y + 2.6 * u, 2.6 * u, 1.8 * u);
-    canvas.fill(tag, 0.0, label);
-    canvas.ink(tag, 0.0);
-    canvas.ink(front, 0.0);
 }
 
 /// A butterfly at (`x`, `y`), its wings beating.

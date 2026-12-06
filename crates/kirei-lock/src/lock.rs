@@ -174,6 +174,8 @@ pub struct Lock {
     /// When the lock screen first showed, and when it began to leave.
     shown_at: Option<Instant>,
     leaving_at: Option<Instant>,
+    /// How tall the bar is: the cat comes from the middle of it.
+    bar_height: f32,
 }
 
 /// How long the desktop takes to come back up on leaving.
@@ -192,6 +194,11 @@ impl Lock {
         if self.ctx.motion.is_enabled() {
             self.stills = stills;
         }
+        #[derive(serde::Deserialize, Default)]
+        struct Bar {
+            height: Option<u32>,
+        }
+        self.bar_height = kirei_core::chosen::section::<Bar>(&self.ctx.paths, "bar").height.unwrap_or(36) as f32;
         self
     }
 
@@ -224,6 +231,7 @@ impl Lock {
             stills: Vec::new(),
             shown_at: None,
             leaving_at: None,
+            bar_height: 36.0,
         };
         lock.refresh_clock();
         lock
@@ -733,7 +741,8 @@ impl Screens for Lock {
                 rolling = true;
             } else if since < ready + kirei_ui::roller::END {
                 let after = (since >= ready).then_some(since - ready);
-                kirei_ui::roller::scene(canvas, &self.ctx.theme, still, since, after);
+                let home = kirei_ui::roller::home(bounds.w, self.bar_height);
+                kirei_ui::roller::scene(canvas, &self.ctx.theme, still, home, since, after);
                 rolling = true;
             }
         }

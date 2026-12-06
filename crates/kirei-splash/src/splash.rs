@@ -37,6 +37,8 @@ pub struct Splash {
     /// away by the brush. None taken: the curtain instead.
     stills: Vec<kirei_ui::still::Still>,
     wipe: Option<Instant>,
+    /// How tall the bar is: the cat's place is in the middle of it.
+    bar_height: f32,
 }
 
 impl Splash {
@@ -47,8 +49,18 @@ impl Splash {
             start: None,
             stills: Vec::new(),
             wipe: None,
+            bar_height: bar_height(&ctx.paths),
         }
     }
+}
+
+/// The bar's height, from its settings.
+pub fn bar_height(paths: &kirei_core::Paths) -> f32 {
+    #[derive(serde::Deserialize, Default)]
+    struct Bar {
+        height: Option<u32>,
+    }
+    kirei_core::chosen::section::<Bar>(paths, "bar").height.unwrap_or(36) as f32
 }
 
 /// Set the theme everywhere, the same as `kirei-ctl theme set`.
@@ -134,7 +146,8 @@ impl Screens for Splash {
             let since = now.saturating_duration_since(start).as_secs_f32();
             let after = self.wipe.map(|at| now.saturating_duration_since(at).as_secs_f32());
             canvas.clear(Rgba::new(0, 0, 0, 0));
-            kirei_ui::roller::scene(canvas, &self.theme, still, since, after);
+            let home = kirei_ui::roller::home(canvas.bounds().w, self.bar_height);
+            kirei_ui::roller::scene(canvas, &self.theme, still, home, since, after);
             return if after.is_none_or(|a| a < kirei_ui::roller::END) { Paint::Animating } else { Paint::Idle };
         }
         let start = *self.start.get_or_insert(now);
@@ -307,7 +320,7 @@ mod tests {
         ];
         for (n, (since, after)) in frames.into_iter().enumerate() {
             let image = Offscreen::render(&mut text, (w, h), 1, |canvas| {
-                kirei_ui::roller::scene(canvas, &theme, &still, since, after);
+                kirei_ui::roller::scene(canvas, &theme, &still, kirei_ui::roller::home(960.0, 36.0), since, after);
             });
             if let Some(dir) = &dir {
                 image.save_png(dir.join(format!("box-{n}.png"))).unwrap();

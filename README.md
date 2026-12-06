@@ -33,11 +33,13 @@ one program, in one design language.
   - The status readings sit on a ticket stub, separated by tear lines.
 - **The stamp.** Cards don't fade in. They're set down from the top left
   onto their own shadow.
-- **The cat changes the theme.** No curtain, no loading screen. A box
-  drops in at the top of the screen; the cat peeks out and yawns while
-  everything changes out of sight. Then it hops out and falls down the
-  screen, taking the old theme with it, drops back into its box, and is
-  soon off after a butterfly. Locking the screen is the same cat.
+- **The cat changes the theme.** No curtain, no loading screen. The
+  cat's stage opens in the middle of the bar, where it plays while the
+  machine is kept awake; the cat peeks up from the sand and yawns while
+  everything changes out of sight. Then it hops out, growing as it comes,
+  and falls down the screen, taking the old theme with it; it leaps back
+  up into its sand, and is soon off after a butterfly along the bar.
+  Locking the screen is the same cat.
 - **Everything is stamped.** Windows land on their own ink shadow and lift
   off it when closed; notifications land from the top left and peel off
   to the right; in the viewer, each picture drops onto the mat. Volume and

@@ -11,6 +11,7 @@ license.workspace = true
 [dependencies]
 kirei-core.workspace = true
 kirei-ui.workspace = true
+serde.workspace = true
 
 [dev-dependencies]
 kirei-ui = { workspace = true, features = ["png"] }
