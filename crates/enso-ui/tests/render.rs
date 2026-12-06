@@ -80,8 +80,9 @@ fn canvas_draws_shapes_text_and_icons() {
         .zip(px(colors.surface))
         .all(|(a, b)| a.abs_diff(b) <= 4);
     assert!(near, "{inside:?} is not the surface");
-    // The rounded corner leaves the card's bounding-box corner unfilled.
-    assert_ne!(frame.pixel(41, 41), px(colors.surface));
+    // The card is square: its bounding-box corner is drawn, not left as
+    // the page behind it.
+    assert_ne!(frame.pixel(41, 41), px(colors.base));
     // The first swatch is the `love` accent.
     assert_eq!(frame.pixel(100, 250), px(colors.love));
     // Text was rasterised: some pixels in the heading are not plain surface.

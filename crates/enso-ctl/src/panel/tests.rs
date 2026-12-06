@@ -1022,8 +1022,9 @@ fn the_bluetooth_page_searches_only_while_open() {
 fn the_theme_page_applies_themes() {
     let (mut panel, _requests) = panel("theme");
     open(&mut panel, Page::Theme);
-    // Built-ins sort as dawn, main, moon; moon is active, so selected.
-    assert_eq!(panel.selected, 2);
+    // Built-ins sort as dawn, main, moon, strawberry milk, vapor sunset;
+    // vapor sunset is active, so selected.
+    assert_eq!(panel.selected, 4);
     let frame = render(&mut panel);
     snapshot(&frame, "ctl-theme");
 

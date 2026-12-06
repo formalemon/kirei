@@ -1123,7 +1123,7 @@ mod tests {
         let (gliding, paint) = frame_at(&mut daemon, halfway);
         assert_eq!(paint, Paint::Animating);
         let surface = daemon.ctx.theme.colors.surface;
-        let below = ((card.bottom() - 3.0) * 2.0) as u32;
+        let below = ((card.bottom() - 5.0) * 2.0) as u32;
         assert_eq!(
             gliding.pixel(200, below),
             [surface.r, surface.g, surface.b, 255]

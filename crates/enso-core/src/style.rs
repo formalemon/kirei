@@ -1,21 +1,29 @@
 //! Style tokens: the shared geometry, spacing, and type scale behind the
-//! "soft pastel zen" look. All values are logical pixels.
+//! kirei look: square, ink-outlined surfaces on flat offset shadows. All values are logical pixels.
 //!
 //! Components should reach for these instead of literal numbers so the suite
 //! reads as one family.
 
 /// Corner radii.
 pub mod radius {
-    /// Floating cards, launcher, notification toasts.
-    pub const CARD: f32 = 14.0;
-    /// Docked panels and larger inner containers.
-    pub const PANEL: f32 = 12.0;
-    /// Rows, buttons, inputs.
-    pub const CONTROL: f32 = 8.0;
+    /// Floating cards, launcher, notification toasts: square.
+    pub const CARD: f32 = 0.0;
+    /// Docked panels and larger inner containers: square.
+    pub const PANEL: f32 = 0.0;
+    /// Rows, buttons, inputs: square.
+    pub const CONTROL: f32 = 0.0;
     /// Fully rounded ends for a shape of the given height (active indicators, chips).
     pub const fn pill(height: f32) -> f32 {
         height / 2.0
     }
+}
+
+/// Depth: how far a surface's flat shadow falls, down and to the right.
+pub mod depth {
+    /// Cards, panels and toasts.
+    pub const CARD: f32 = 5.0;
+    /// The ink outline every surface wears.
+    pub const INK: f32 = 2.0;
 }
 
 /// Where floating things sit. The bar's islands and every card that drops

@@ -664,10 +664,10 @@ mod tests {
     fn lists_themes_and_marks_the_active_one() {
         let sandbox = Sandbox::new("list");
         let out = run_to_string(&sandbox, ThemeCommand::List).unwrap();
-        assert_eq!(out.lines().count(), 3);
+        assert_eq!(out.lines().count(), 5);
         let active: Vec<&str> = out.lines().filter(|line| line.starts_with('●')).collect();
         assert_eq!(active.len(), 1);
-        assert!(active[0].contains("rose-pine-moon"));
+        assert!(active[0].contains("vapor-sunset"));
     }
 
     #[test]
@@ -749,7 +749,7 @@ mod tests {
         sandbox.write(".config/niri/config.kdl", "// nothing yet\n");
         let out = run_to_string(&sandbox, ThemeCommand::Apply).unwrap();
         let lines: Vec<&str> = out.lines().collect();
-        assert_eq!(lines[0], "Rosé Pine Moon (rose-pine-moon)");
+        assert_eq!(lines[0], "Vapor Sunset (vapor-sunset)");
         for place in Place::ALL {
             assert!(
                 lines

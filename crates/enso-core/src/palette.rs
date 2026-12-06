@@ -43,6 +43,12 @@ pub struct Palette {
     pub highlight_med: Rgba,
     /// Strong highlight (borders, dividers).
     pub highlight_high: Rgba,
+    /// The outline every surface wears; made from `base` when left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ink: Option<Rgba>,
+    /// The flat shadow's colour; the ink when left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shadow: Option<Rgba>,
 }
 
 impl Palette {

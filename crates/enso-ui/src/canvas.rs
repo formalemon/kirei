@@ -280,16 +280,23 @@ impl<'a> Canvas<'a> {
 
     /// A floating card — the launcher, the panels, toasts, menus, and
     /// dialogs: lifted off what is behind it, filled, grained, and edged.
-    pub fn card(&mut self, rect: Rect, fill: Rgba, edge: Rgba) {
+    pub fn card(&mut self, rect: Rect, fill: Rgba, _edge: Rgba) {
         use enso_core::style::radius;
-        if fill.a == u8::MAX {
-            self.lift_opaque(rect, radius::CARD, 1.0);
-        } else {
-            self.lift(rect, radius::CARD, 1.0);
-        }
+        self.lift(rect, radius::CARD, 1.0);
         self.fill(rect, radius::CARD, fill);
-        self.grain(rect, radius::CARD);
-        self.rim(rect, radius::CARD, edge);
+        self.ink(rect, radius::CARD);
+    }
+
+    /// The ink outline every kirei surface wears, drawn inside `rect`.
+    pub fn ink(&mut self, rect: Rect, radius: f32) {
+        use enso_core::style::depth;
+        let width = depth::INK;
+        self.stroke(
+            rect.inset(width / 2.0),
+            (radius - width / 2.0).max(0.0),
+            width,
+            enso_core::look::ink(),
+        );
     }
 
     /// The shadow of something floating `amount` (`0..=1`) of the way off
@@ -297,7 +304,13 @@ impl<'a> Canvas<'a> {
     /// wide one under it — as light falls, rather than one soft haze.
     /// Draw it before the shape.
     pub fn lift(&mut self, rect: Rect, radius: f32, amount: f32) {
-        self.lift_over(rect, radius, amount, None);
+        use enso_core::style::depth;
+        if amount <= 0.0 {
+            return;
+        }
+        // One flat shape: no blur, so it costs a single fill.
+        let fall = depth::CARD * amount.min(1.0);
+        self.fill(rect.translate(fall, fall), radius, enso_core::look::cast());
     }
 
     /// [`Canvas::lift`] for something opaque drawn next over the whole of
@@ -307,22 +320,7 @@ impl<'a> Canvas<'a> {
     /// card draws it on every frame it moves. Drawing see-through (fading)
     /// or clipped, the whole shadow is drawn, as some of it may show.
     pub fn lift_opaque(&mut self, rect: Rect, radius: f32, amount: f32) {
-        let covered =
-            (self.opacity >= 1.0 && self.clip.is_none()).then(|| rect.inset(radius.max(1.0)));
-        self.lift_over(rect, radius, amount, covered);
-    }
-
-    fn lift_over(&mut self, rect: Rect, radius: f32, amount: f32, covered: Option<Rect>) {
-        if amount <= 0.0 {
-            return;
-        }
-        for shadow in [Shadow::AMBIENT, Shadow::CONTACT] {
-            let shadow = Shadow {
-                opacity: shadow.opacity * amount.min(1.0),
-                ..shadow
-            };
-            self.shadow_over(rect, radius, shadow, covered);
-        }
+        self.lift(rect, radius, amount);
     }
 
     /// A card's edge: a hairline of `edge` that catches the light along

@@ -27,7 +27,7 @@ use crate::{Error, palette::Palette, paths::Paths};
 include!(concat!(env!("OUT_DIR"), "/builtin_themes.rs"));
 
 /// Theme used when nothing else is configured.
-pub const DEFAULT_THEME: &str = "rose-pine-moon";
+pub const DEFAULT_THEME: &str = "vapor-sunset";
 
 /// Whether a theme is dark or light; drives the system colour-scheme preference.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -239,7 +239,7 @@ mod tests {
         let default = registry.default_theme();
         assert_eq!(default.id, DEFAULT_THEME);
         assert!(default.is_dark());
-        assert_eq!(default.colors.base.to_string(), "#232136");
+        assert_eq!(default.colors.base.to_string(), "#1b1530");
         assert!(!registry.get("rose-pine-dawn").unwrap().is_dark());
     }
 
@@ -266,12 +266,12 @@ mod tests {
             .1;
         fs::write(
             dir.join("my-theme.toml"),
-            moon.replace("Rosé Pine Moon", "Mine"),
+            moon.replace("Vapor Sunset", "Mine"),
         )
         .unwrap();
         fs::write(
-            dir.join("rose-pine-moon.toml"),
-            moon.replace("#232136", "#000000"),
+            dir.join("vapor-sunset.toml"),
+            moon.replace("#1b1530", "#000000"),
         )
         .unwrap();
         fs::write(dir.join("broken.toml"), "name = 3").unwrap();
@@ -293,7 +293,7 @@ mod tests {
             .find(|(id, _)| *id == DEFAULT_THEME)
             .unwrap()
             .1;
-        let missing = moon.replace("iris = \"#c4a7e7\"\n", "");
+        let missing = moon.replace("iris = \"#a5c8ff\"\n", "");
         assert!(Theme::parse("x", &missing, Origin::Builtin).is_err());
         let extra = format!("{moon}mauve = \"#ffffff\"\n");
         assert!(Theme::parse("x", &extra, Origin::Builtin).is_err());

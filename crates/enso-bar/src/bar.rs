@@ -60,7 +60,7 @@ const APART: f32 = edge::SCREEN;
 /// Diameter of a window dot, and height of the focused window's pill.
 const DOT: f32 = 8.0;
 /// Width of the focused window's pill.
-const ACTIVE_WIDTH: f32 = 24.0;
+const ACTIVE_WIDTH: f32 = 18.0;
 /// Space between neighbouring dots.
 const DOT_GAP: f32 = space::SM;
 /// Padding around the dots of one workspace; the current workspace's capsule
@@ -757,7 +757,9 @@ impl Bar {
                 )
             });
 
-            let size = DOT * open;
+            // Each window is a column as tall as the island allows, so a
+            // workspace reads as a small map of its columns.
+            let size = (strip.h - 2.0 * space::SM).max(DOT) * open;
             let mut offset = GROUP_PAD;
             let dots: Vec<Dot> = empty
                 .into_iter()
@@ -840,21 +842,24 @@ impl Bar {
         let Some(island) = self.island(strip, expand, |tween| tween.get(now)) else {
             return false;
         };
+        let accent = self.ctx.accent();
         let colors = &self.ctx.theme.colors;
-        canvas.pill(island.rect, self.island_color(colors.base));
+        sticker(canvas, island.rect, colors.base);
 
         for group in &island.groups {
-            // A soft capsule marks the current workspace once there are
-            // others to tell it apart from.
-            let highlight = expand * group.current;
-            if highlight > 0.0 {
-                canvas.pill(
-                    group.rect.inset_xy(0.0, space::XS),
-                    colors.overlay.alpha(highlight),
-                );
+            // The current workspace is a block of the accent, its windows'
+            // columns cut out of it in the ground's colour: a minimap of
+            // how the windows stand.
+            let lit = group.current;
+            if lit > 0.0 {
+                canvas.fill(group.rect.inset_xy(0.0, space::XS), 0.0, accent.alpha(lit));
             }
             for dot in &group.dots {
-                canvas.pill(dot.rect, dot.color.alpha(group.open));
+                canvas.fill(
+                    dot.rect,
+                    0.0,
+                    dot.color.mix(colors.base, lit).alpha(group.open),
+                );
             }
 
             // Clickable once it is open enough to aim at. Targets are
@@ -941,7 +946,7 @@ impl Bar {
             .max_width((natural - 2.0 * space::LG).max(1.0));
         let island = bar.centered(width, bar.h);
         self.clock_island = Some(island);
-        canvas.pill(island, self.island_color(colors.base));
+        sticker(canvas, island, colors.base);
         let fill = self.water.get(now);
         let t = now.saturating_duration_since(self.epoch).as_secs_f32();
         // Dusk: a sea along the foot of the pill, under the words — iris far
@@ -1097,7 +1102,7 @@ impl Bar {
 
         let glow = self.bell_glow.get(now);
         let ground = colors.base.mix(colors.overlay, glow);
-        canvas.pill(island, self.island_color(ground));
+        sticker(canvas, island, ground);
         let (swing, ringing) = self.swing(now);
         let ink = icons::Ink {
             on: self.tint(Item::Bell).mix(colors.text, glow * 0.5),
@@ -1190,7 +1195,7 @@ impl Bar {
         // It warms a shade under the pointer: there is something behind it.
         let glow = self.status_glow.get(now);
         let ground = colors.base.mix(colors.overlay, glow);
-        canvas.pill(island, self.island_color(ground));
+        sticker(canvas, island, ground);
         let t = now.saturating_duration_since(self.epoch).as_secs_f32();
 
         if shown > 0.0 {
@@ -1255,6 +1260,14 @@ impl Bar {
 }
 
 /// The figure for how the machine is online.
+/// A bar piece as kirei draws it: square, ink-outlined, on a short flat
+/// shadow.
+fn sticker(canvas: &mut Canvas<'_>, rect: Rect, fill: Rgba) {
+    canvas.lift(rect, 0.0, 0.6);
+    canvas.fill(rect, 0.0, fill);
+    canvas.ink(rect, 0.0);
+}
+
 fn network(link: Link) -> Figure {
     match link {
         Link::Wired => Figure::Ethernet,
@@ -1603,6 +1616,24 @@ mod tests {
         (frame, paint)
     }
 
+    /// Pictures of the bar to look at by eye, when KIREI_PREVIEW names a
+    /// folder: at rest and opened out, in both kirei themes.
+    #[test]
+    fn preview() {
+        let Some(dir) = std::env::var_os("KIREI_PREVIEW") else {
+            return;
+        };
+        let dir = std::path::PathBuf::from(dir);
+        for theme in ["vapor-sunset", "strawberry-milk"] {
+            let mut bar = sample(theme);
+            let (rest, _) = frame(&mut bar, later());
+            rest.save_png(dir.join(format!("bar-{theme}.png"))).unwrap();
+            bar.hover(Some((10.0, 18.0)));
+            let (open, _) = frame(&mut bar, later());
+            open.save_png(dir.join(format!("bar-{theme}-open.png"))).unwrap();
+        }
+    }
+
     fn later() -> Instant {
         Instant::now() + Duration::from_secs(1)
     }
@@ -1635,16 +1666,13 @@ mod tests {
 
     /// `color` as an island shows it: premultiplied, as see-through as
     /// the bar's `opacity`.
-    fn on_island(bar: &Bar, color: Rgba) -> [u8; 4] {
-        let a = u32::from(bar.island_color(color).a);
-        let mul = |c: u8| ((u32::from(c) * a + 127) / 255) as u8;
-        [mul(color.r), mul(color.g), mul(color.b), a as u8]
+    fn on_island(_bar: &Bar, color: Rgba) -> [u8; 4] {
+        [color.r, color.g, color.b, 255]
     }
 
-    /// The islands let a little of the wallpaper through, and only they:
-    /// what sits on them — icons, the battery — stays solid.
+    /// kirei's islands are solid: nothing of the wallpaper shows through.
     #[test]
-    fn islands_are_a_little_see_through() {
+    fn islands_are_solid() {
         let mut bar = sample("rose-pine-moon");
         let colors = bar.ctx.theme.colors.clone();
         assert_eq!(BarConfig::default().opacity, 0.9);
@@ -1652,7 +1680,7 @@ mod tests {
         let island = bar.status.unwrap();
         let ground = drawn.pixel(((island.x + 4.0) * 2.0) as u32, 36);
         assert_eq!(ground, on_island(&bar, colors.base));
-        assert_eq!(ground[3], 230);
+        assert_eq!(ground[3], 255);
         // The battery's fill is as solid as ever.
         let solid =
             |pixel: [u8; 4]| pixel == [colors.subtle.r, colors.subtle.g, colors.subtle.b, 255];
@@ -1726,7 +1754,8 @@ mod tests {
         assert_eq!(island.rect.w, content + 2.0 * space::MD);
         let first = island.groups[1].dots[0].rect;
         assert_eq!(first.x, island.rect.x + space::MD);
-        assert_eq!((first.w, first.h), (DOT, DOT));
+        assert_eq!(first.w, DOT);
+        assert!(first.h > DOT, "a window is a column, taller than wide");
         assert_eq!(island.groups[1].dots[1].rect.w, ACTIVE_WIDTH);
     }
 
@@ -1740,7 +1769,8 @@ mod tests {
 
         let dot = resting(&bar, false).groups[3].dots[0];
         assert_eq!(dot.window, None);
-        let quiet = bar.ctx.theme.colors.highlight_high;
+        // Cut out of the current workspace's block in the ground's colour.
+        let quiet = bar.ctx.theme.colors.base;
         let (x, y) = dot.rect.center();
         assert_eq!(
             frame.pixel((x * 2.0) as u32, (y * 2.0) as u32),
@@ -1775,7 +1805,7 @@ mod tests {
             };
             let rgb = |color: Rgba| [color.r, color.g, color.b, 255];
             // The current workspace's capsule is solid on the island.
-            assert_eq!(behind(&island.groups[1]), rgb(colors.overlay));
+            assert_eq!(behind(&island.groups[1]), rgb(bar.ctx.accent()));
             assert_eq!(behind(&island.groups[0]), on_island(&bar, colors.base));
             assert_eq!(behind(&island.groups[2]), on_island(&bar, colors.base));
             // Only the current workspace shows its focused window as a pill.

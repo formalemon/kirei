@@ -71,6 +71,7 @@ pub fn render(job: &Job<'_>) -> String {
         highlight_low,
         highlight_med,
         highlight_high,
+        ..
     } = job.colors();
     let dark = job.theme.is_dark();
     // The plugin's palettes come three to a name; the one of the right

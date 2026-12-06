@@ -4,9 +4,10 @@
 # Every key is optional; the values below are the defaults.
 
 # Theme used until one is chosen with `enso-ctl theme set <id>`.
-# Built in: rose-pine-moon, rose-pine-main, rose-pine-dawn.
+# Built in: vapor-sunset, strawberry-milk, rose-pine-moon, rose-pine-main,
+# rose-pine-dawn.
 # Your own themes go in ~/.config/enso/themes/<id>.toml.
-theme = "rose-pine-moon"
+theme = "vapor-sunset"
 
 [appearance]
 # Palette role used for active indicators and focus:

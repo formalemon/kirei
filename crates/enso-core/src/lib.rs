@@ -23,6 +23,7 @@ pub mod exe;
 pub mod hex;
 pub mod ipc;
 pub mod island;
+pub mod look;
 pub mod motion;
 pub mod notices;
 pub mod palette;
@@ -83,6 +84,7 @@ impl Context {
         let (theme, warning) = themes.resolve(&active_theme_id(&paths, &config));
         let theme = theme.clone();
         warnings.extend(warning);
+        look::set(&theme.colors);
 
         let motion = Motion::new(config.motion);
         Self {
@@ -104,6 +106,7 @@ impl Context {
             .0
             .clone();
         let changed = theme != self.theme;
+        look::set(&theme.colors);
         self.theme = theme;
         changed
     }
