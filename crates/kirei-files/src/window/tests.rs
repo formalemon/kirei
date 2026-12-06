@@ -625,6 +625,7 @@ fn renders_a_grid_with_thumbnails() {
         }),
     );
     files.selection.insert("/home/me/dev/kirei/README.md".into());
+    files.selection.insert("/home/me/dev/kirei/docs".into());
     files.pane.set_cursor(2);
     let frame = render(&mut files, (900, 520));
     snapshot(&frame, "kirei-files-grid");
