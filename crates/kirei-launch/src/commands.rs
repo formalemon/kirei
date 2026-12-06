@@ -51,10 +51,10 @@ pub fn all(themes: &Registry) -> Vec<Command> {
         // The control center's pages, by what they're for.
         command(
             "Settings",
-            &["control center", "preferences", "lock after", "sleep"],
+            &["preferences", "options", "look", "motion", "bar", "lock after", "night", "sleep"],
             Figure::Sliders,
-            "kirei-ctl",
-            &["--page", "settings"],
+            "kirei-settings",
+            &[],
         ),
         command(
             "Wi-Fi",
