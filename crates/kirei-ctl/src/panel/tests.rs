@@ -306,37 +306,26 @@ fn tiles_say_what_matters() {
     let pair = |value: &str, label: &str| (value.to_owned(), label.to_owned());
     let off = draw::Switches::default();
 
-    // The battery and how long it lasts; the profile, with how hard the
-    // machine works under it; then the two switches.
+    // One row: the profile, with the machine's heat under it; then the two
+    // switches. The battery is the bar's to tell.
     let mut hardware = hardware();
-    let battery = hardware.battery.clone().unwrap();
     let tiles = read(&hardware, off);
-    assert_eq!(tiles[0].0, format!("{}%", battery.percent));
-    assert_eq!(tiles[0].1, "2 h 15 min left");
-    assert_eq!(tiles[1], pair("Balanced", "54° · 2400 rpm"));
     assert_eq!(
-        tiles[2..],
-        [pair("Do not disturb", "Off"), pair("Keep awake", "Off")]
+        tiles,
+        [pair("Balanced", "54°"), pair("Quiet", "Off"), pair("Awake", "Off")]
     );
-    hardware.fans[0].rpm = 0;
-    assert_eq!(read(&hardware, off)[1], pair("Balanced", "54°"));
+    assert_eq!(draw::tiles(&hardware, off).len(), 1);
 
     // Switched on, they say so — and until when, if it ends by itself.
     let on = draw::Switches {
         quiet: Some(0),
         awake: Some(0),
     };
-    assert_eq!(
-        read(&hardware, on)[2..],
-        [pair("Do not disturb", "On"), pair("Keep awake", "On")]
-    );
+    assert_eq!(read(&hardware, on)[1..], [pair("Quiet", "On"), pair("Awake", "On")]);
 
-    // A desktop without a battery or power profiles shows the temperature
-    // alone; a machine that says nothing still has its switches.
-    hardware.battery = None;
+    // Without power profiles, only the switches.
     hardware.profile = None;
-    assert_eq!(read(&hardware, off)[0], pair("54°", "CPU"));
-    assert_eq!(draw::tiles(&Hardware::default(), off).len(), 1);
+    assert_eq!(read(&hardware, off).len(), 2);
 }
 
 #[test]
@@ -1147,45 +1136,24 @@ fn lock_as_read(panel: &Panel, requests: &Receiver<Request>) -> LockTimes {
 }
 
 #[test]
-fn screen_and_sleep_sits_beside_the_first_page() {
+fn the_first_page_ends_in_displays_and_all_settings() {
     let (mut panel, _requests) = panel("screen-turn");
-    // Tab turns to it, and goes round back again.
-    assert_eq!(press(&mut panel, Key::Tab), Outcome::Changed);
-    assert_eq!(panel.page, Page::Settings);
-    assert_eq!(press(&mut panel, Key::Tab), Outcome::Changed);
-    assert_eq!(panel.page, Page::Main);
-
-    // A swipe turns it; a short one, or a wheel's up and down, doesn't.
-    assert_eq!(panel.on_swipe(30.0, false), Outcome::Ignored);
-    assert_eq!(panel.page, Page::Main);
-    assert_eq!(panel.on_swipe(40.0, false), Outcome::Changed);
-    assert_eq!(panel.page, Page::Settings);
-    // Further along the same way there's nothing more.
+    // One page now: nothing to turn to.
     assert_eq!(panel.on_swipe(80.0, false), Outcome::Ignored);
-    assert_eq!(panel.on_swipe(-80.0, false), Outcome::Changed);
     assert_eq!(panel.page, Page::Main);
-    // The wheel tilted sideways turns a page a notch.
-    assert_eq!(panel.on_swipe(15.0, true), Outcome::Changed);
-    assert_eq!(panel.page, Page::Settings);
 
     let frame = render(&mut panel);
-    snapshot(&frame, "ctl-screen");
+    snapshot(&frame, "ctl-foot");
     assert_eq!(panel.card.h, panel.height_target());
     assert!(panel.hits.iter().all(|(rect, _)| {
         panel.card.contains(rect.x, rect.y)
             && panel.card.contains(rect.right() - 1.0, rect.bottom() - 1.0)
     }));
-    // The dot of the first page leads back to it.
-    let (x, y) = centre_of(&panel, |hit| *hit == Hit::Dot(Page::Main));
+    assert!(panel.hits.iter().any(|(_, hit)| *hit == Hit::AllSettings));
+    // Displays opens its page.
+    let (x, y) = centre_of(&panel, |hit| *hit == Hit::Dot(Page::Displays));
     assert_eq!(panel.on_press(x, y), Outcome::Changed);
-    assert_eq!(panel.page, Page::Main);
-    render(&mut panel);
-    assert!(
-        panel
-            .hits
-            .iter()
-            .any(|(_, hit)| *hit == Hit::Dot(Page::Settings))
-    );
+    assert_eq!(panel.page, Page::Displays);
 }
 
 #[test]
@@ -1252,9 +1220,7 @@ fn settings_holds_the_theme_and_do_not_disturb() {
     // page — with the theme still selected.
     assert_eq!(press(&mut panel, Key::Enter), Outcome::Changed);
     assert_eq!(panel.page, Page::Theme);
-    press(&mut panel, Key::Escape);
-    assert_eq!(panel.page, Page::Settings);
-    assert_eq!(panel.items()[panel.selected], Item::Open(Page::Theme));
+    panel.open(Page::Settings);
 
     // Do not disturb is kept where kirei-notify reads it.
     press(&mut panel, Key::Down);

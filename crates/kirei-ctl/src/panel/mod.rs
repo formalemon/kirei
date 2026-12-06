@@ -90,7 +90,8 @@ const HEADER: f32 = 34.0;
 const ROW_HEIGHT: f32 = 44.0;
 const NOTICE_HEIGHT: f32 = 28.0;
 /// The dots at the foot of the pages a swipe moves between.
-const DOTS_HEIGHT: f32 = 18.0;
+/// The first page's foot: its two buttons.
+const DOTS_HEIGHT: f32 = 40.0;
 /// How far fingers travel across a touchpad to turn the page.
 const SWIPE: f32 = 60.0;
 /// Rows a list shows before it scrolls.
@@ -203,7 +204,7 @@ fn next_morning(now: u64) -> u64 {
 }
 
 /// The pages side by side, which a swipe moves between.
-const SIDE_BY_SIDE: [Page; 2] = [Page::Main, Page::Settings];
+const SIDE_BY_SIDE: [Page; 1] = [Page::Main];
 
 /// A time on the Screen & sleep page.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -397,6 +398,8 @@ enum Hit {
     Dot(Page),
     /// The theme's name in the header: on to the other theme.
     NextTheme,
+    /// The foot's button: the settings app, for everything else.
+    AllSettings,
 }
 
 /// A passphrase being typed for a network.
@@ -1806,6 +1809,13 @@ impl Panel {
                 self.step_quiet(step, false);
             }
             Some(Hit::Dot(page)) => self.open(page),
+            Some(Hit::AllSettings) => {
+                if let Err(err) = std::process::Command::new(kirei_core::exe::companion("kirei-settings")).spawn() {
+                    self.notice = Some(sentence(&format!("cannot open settings: {err}")));
+                } else {
+                    return Outcome::Close;
+                }
+            }
             Some(Hit::NextTheme) => {
                 let next = self.ctx.themes.next_after(&self.ctx.theme.id).map(|t| t.id.clone());
                 let offered: Vec<String> = self.ctx.themes.offered().iter().map(|t| t.id.clone()).collect();

@@ -74,107 +74,47 @@ pub(super) struct Switches {
 /// The tiles, in rows of two: the readings the machine has — the battery,
 /// how hard it's working — then the two switches everybody reaches for.
 pub(super) fn tiles(hardware: &Hardware, switches: Switches) -> Vec<Vec<Tile>> {
-    let mut readings = Vec::new();
-    if let Some(battery) = &hardware.battery {
-        readings.push(Tile {
-            icon: if battery.is_plugged_in() {
-                icon::BATTERY_CHARGING
-            } else {
-                icon::BATTERY
-            },
-            value: format!("{}%", battery.percent.min(100)),
-            label: battery_label(battery),
-            hit: None,
-            on: None,
-        });
-    }
-    // The fastest fan says how hard the machine is working.
-    let working = hardware.temperature.map(|temperature| {
-        match hardware.fans.iter().map(|fan| fan.rpm).max() {
-            Some(rpm) if rpm > 0 => format!("{temperature:.0}° · {rpm} rpm"),
-            _ => format!("{temperature:.0}°"),
-        }
-    });
-    if let Some(profile) = &hardware.profile {
-        readings.push(Tile {
-            icon: icon::POWER_PROFILE,
-            value: capitalised(&profile.current),
-            label: working.unwrap_or_else(|| "Profile".to_owned()),
-            hit: Some(Hit::Profile),
-            on: None,
-        });
-    } else if let Some(temperature) = hardware.temperature {
-        let label = match hardware.fans.iter().map(|fan| fan.rpm).max() {
-            Some(rpm) if rpm > 0 => format!("{rpm} rpm"),
-            _ => "CPU".to_owned(),
-        };
-        readings.push(Tile {
-            icon: icon::THERMOMETER,
-            value: format!("{temperature:.0}°"),
-            label,
-            hit: None,
-            on: None,
-        });
-    }
+    // One row of switches. The battery is the bar's to tell; the machine's
+    // heat rides under the power profile.
     let until = |state: Option<u64>| match state {
         None => "Off".to_owned(),
         Some(0) => "On".to_owned(),
         Some(at) => format!("Until {}", crate::commands::clock_at(at)),
     };
-    let toggles = vec![
-        Tile {
-            icon: if switches.quiet.is_some() {
-                icon::BELL_OFF
-            } else {
-                icon::BELL
-            },
-            value: "Do not disturb".to_owned(),
-            label: until(switches.quiet),
-            hit: Some(Hit::Quiet),
-            on: Some(switches.quiet.is_some()),
+    let mut row = Vec::new();
+    if let Some(profile) = &hardware.profile {
+        let heat = hardware
+            .temperature
+            .map_or_else(|| "Profile".to_owned(), |temperature| format!("{temperature:.0}°"));
+        row.push(Tile {
+            icon: icon::POWER_PROFILE,
+            value: capitalised(&profile.current),
+            label: heat,
+            hit: Some(Hit::Profile),
+            on: None,
+        });
+    }
+    row.push(Tile {
+        icon: if switches.quiet.is_some() {
+            icon::BELL_OFF
+        } else {
+            icon::BELL
         },
-        Tile {
-            icon: icon::CUP,
-            value: "Keep awake".to_owned(),
-            label: until(switches.awake),
-            hit: Some(Hit::Awake),
-            on: Some(switches.awake.is_some()),
-        },
-    ];
-    let mut rows: Vec<Vec<Tile>> = readings.chunks(2).map(<[Tile]>::to_vec).collect();
-    rows.push(toggles);
-    rows
+        value: "Quiet".to_owned(),
+        label: until(switches.quiet),
+        hit: Some(Hit::Quiet),
+        on: Some(switches.quiet.is_some()),
+    });
+    row.push(Tile {
+        icon: icon::CUP,
+        value: "Awake".to_owned(),
+        label: until(switches.awake),
+        hit: Some(Hit::Awake),
+        on: Some(switches.awake.is_some()),
+    });
+    vec![row]
 }
 
-/// What the battery's tile says under its figure: how long it lasts, or
-/// how long until it's full.
-fn battery_label(battery: &kirei_sys::power::Battery) -> String {
-    use kirei_sys::power::BatteryStatus;
-    let span = |minutes: u32| match minutes {
-        m if m >= 60 => format!("{} h {} min", m / 60, m % 60),
-        m => format!("{m} min"),
-    };
-    if battery.is_held() {
-        // Not a fault: the system stops there to spare the battery.
-        return format!("Kept at {}%", battery.limit.unwrap_or(100));
-    }
-    let full = match battery.limit {
-        Some(limit) => format!("{limit}%"),
-        None => "Full".to_owned(),
-    };
-    match (battery.status, battery.minutes_left) {
-        (BatteryStatus::Discharging, Some(minutes)) => format!("{} left", span(minutes)),
-        (BatteryStatus::Charging, Some(minutes)) if battery.limit.is_some() => {
-            format!("{full} in {}", span(minutes))
-        }
-        (BatteryStatus::Discharging, None) => "On battery".to_owned(),
-        (BatteryStatus::Charging, Some(minutes)) => format!("Full in {}", span(minutes)),
-        (BatteryStatus::Charging, None) => "Charging".to_owned(),
-        (BatteryStatus::Full, _) => "Full".to_owned(),
-        (BatteryStatus::NotCharging, _) => "Plugged in, holding".to_owned(),
-        (BatteryStatus::Unknown, _) => "Battery".to_owned(),
-    }
-}
 
 /// `balanced` → `Balanced`.
 fn capitalised(word: &str) -> String {
@@ -267,10 +207,10 @@ impl Panel {
                 );
             }
         }
-        // The dots stay put while the pages slide past them.
-        if self.side_by_side() {
+        // The first page's foot: Displays, and the settings app for the rest.
+        if self.page == Page::Main {
             canvas.set_opacity(presence);
-            self.paint_dots(canvas, card, &look);
+            self.paint_footer(canvas, card, &look);
         }
         canvas.set_opacity(1.0);
         let pressing = self.presses.draw(canvas, now, look.accent);
@@ -341,7 +281,8 @@ impl Panel {
 
         for tiles in tiles(&self.hardware, self.switches()) {
             let gap = space::SM;
-            let width = (inner.w - gap) / 2.0;
+            let count = tiles.len().max(1) as f32;
+            let width = (inner.w - gap * (count - 1.0)) / count;
             for (i, tile) in tiles.iter().enumerate() {
                 let rect = Rect::new(inner.x + i as f32 * (width + gap), y, width, TILE_HEIGHT);
                 // A switch that's on is lit in the accent.
@@ -1064,6 +1005,28 @@ impl Panel {
 
     /// The dots at the foot of the pages that sit side by side: the one
     /// showing drawn long, and brighter.
+    /// The first page's foot: two sticker buttons, Displays and All
+    /// settings.
+    fn paint_footer(&mut self, canvas: &mut Canvas<'_>, card: Rect, look: &Look) {
+        let colors = &look.colors;
+        let ink = kirei_core::look::ink();
+        let y = card.bottom() - space::SM - DOTS_HEIGHT;
+        let inner = card.inset_xy(EDGE, 0.0);
+        let half = (inner.w - space::SM) / 2.0;
+        let buttons = [
+            (Rect::new(inner.x, y, half, DOTS_HEIGHT - 4.0), "Displays", colors.overlay, colors.text, Hit::Dot(Page::Displays)),
+            (Rect::new(inner.x + half + space::SM, y, half, DOTS_HEIGHT - 4.0), "All settings  →", look.accent, colors.base, Hit::AllSettings),
+        ];
+        for (rect, words, fill, text, hit) in buttons {
+            canvas.fill(rect.translate(3.0, 3.0), 0.0, ink);
+            canvas.fill(rect, 0.0, fill);
+            canvas.ink(rect, 0.0);
+            canvas.text_in(&Text::new(words, look.small, text).medium(), rect, Align::Center);
+            self.hits.push((rect, hit));
+        }
+    }
+
+    #[allow(dead_code)]
     fn paint_dots(&mut self, canvas: &mut Canvas<'_>, card: Rect, look: &Look) {
         const DOT: f32 = 6.0;
         const LONG: f32 = 16.0;
