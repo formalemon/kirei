@@ -87,6 +87,7 @@ impl Context {
         look::set(&theme.colors);
 
         let motion = Motion::new(config.motion);
+        look::set_rich(motion.is_rich());
         Self {
             paths,
             config,

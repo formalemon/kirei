@@ -24,6 +24,7 @@
 //! shaping (cosmic-text). Colours, spacing, and motion come from `kirei-core`.
 
 pub mod canvas;
+mod sweep;
 pub mod clipboard;
 pub mod emerge;
 pub mod figure;

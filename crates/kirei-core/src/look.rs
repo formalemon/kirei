@@ -3,7 +3,7 @@
 //! so drawing code that has no theme at hand (the canvas) can still reach
 //! them.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 
 use crate::{Palette, Rgba};
 
@@ -20,6 +20,35 @@ fn unpack(v: u32) -> Rgba {
     Rgba { r, g, b, a }
 }
 
+/// A fingerprint of the palette last set, and how many times it has
+/// changed since the first: what a running tool watches to sweep a new
+/// theme across what it shows.
+static PRINT: AtomicU64 = AtomicU64::new(0);
+static EPOCH: AtomicU64 = AtomicU64::new(0);
+/// Whether motion is rich (see [`crate::motion::Style`]).
+static RICH: AtomicBool = AtomicBool::new(false);
+
+fn fingerprint(palette: &Palette) -> u64 {
+    palette.iter().fold(0xcbf2_9ce4_8422_2325, |hash, (_, c)| {
+        (hash ^ u64::from(pack(c))).wrapping_mul(0x0100_0000_01b3)
+    }) | 1
+}
+
+/// How many times the theme has changed while this program ran.
+pub fn epoch() -> u64 {
+    EPOCH.load(Ordering::Relaxed)
+}
+
+/// Say whether motion is rich.
+pub fn set_rich(rich: bool) {
+    RICH.store(rich, Ordering::Relaxed);
+}
+
+/// Whether motion is rich: longer, fuller, with each part's signature.
+pub fn rich() -> bool {
+    RICH.load(Ordering::Relaxed)
+}
+
 /// Take the ink and cast from `palette`: its own if it names them, else
 /// ones made from its base (ink) and its text (cast), so any theme works.
 pub fn set(palette: &Palette) {
@@ -27,6 +56,11 @@ pub fn set(palette: &Palette) {
         .ink
         .unwrap_or_else(|| palette.base.mix(Rgba::rgb(0, 0, 0), 0.6));
     let cast = palette.shadow.unwrap_or(ink);
+    let print = fingerprint(palette);
+    let before = PRINT.swap(print, Ordering::Relaxed);
+    if before != 0 && before != print {
+        EPOCH.fetch_add(1, Ordering::Relaxed);
+    }
     INK.store(pack(ink), Ordering::Relaxed);
     CAST.store(pack(cast), Ordering::Relaxed);
 }

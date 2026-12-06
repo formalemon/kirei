@@ -15,7 +15,7 @@
 use kirei_core::{
     Easing, Motion, Palette, Rgba, Transition,
     island::{self, Island, Which},
-    style::{edge, radius, space},
+    style::{edge, radius},
 };
 use niri_ipc::{Request, Response, socket::Socket};
 
@@ -184,9 +184,8 @@ impl Perch {
                 card
             }
             None => {
-                let card = card.translate(0.0, (p - 1.0) * space::MD);
-                canvas.set_opacity(p);
-                canvas.card(card, colors.surface, colors.highlight_med);
+                stamp(canvas, card, p, colors.surface);
+                canvas.set_opacity(Easing::OutCubic.apply(((p - 0.5) * 2.0).clamp(0.0, 1.0)));
                 card
             }
         }
@@ -268,8 +267,8 @@ pub fn emerge(
     // where the two meet.
     if stage.swell > 0.0 {
         let mut ring = Shape::new();
-        pill(&mut ring, swollen, true);
-        pill(&mut ring, clock.inset(1.0), false);
+        square(&mut ring, swollen, true);
+        square(&mut ring, clock.inset(1.0), false);
         canvas.fill_shape(&ring, shore);
     }
     if stage.solid <= 0.0 {
@@ -286,7 +285,7 @@ pub fn emerge(
         lerp(foot.w, card.w, across),
         lerp(foot.h, card.h, down),
     );
-    let corner = lerp(foot.h / 2.0, radius::CARD, across.min(1.0)).min(now.h / 2.0);
+    let corner = radius::CARD;
     let alpha = lerp(f32::from(shore.a) / 255.0, 1.0, stage.tint);
     let fill = Rgba {
         a: 255,
@@ -304,35 +303,74 @@ pub fn emerge(
         // Its depth comes as it leaves the bar: the shadow, the grain, and
         // the light along its rim, as every card has them.
         // Out and solid, it covers its middle: the shadow need only go round.
-        if fill.a == u8::MAX {
-            canvas.lift_opaque(now, corner, stage.tint);
+        // Rich, the shadow swings out past its rest as the card lands,
+        // and the ink is drawn round it once it is out.
+        let rich = kirei_core::look::rich();
+        let press = if rich {
+            (std::f32::consts::PI * stage.content).sin() * 0.7
         } else {
-            canvas.lift(now, corner, stage.tint);
-        }
+            0.0
+        };
+        canvas.lift(now, corner, stage.tint + press);
         canvas.fill(now, corner, fill);
-        canvas.with_opacity(stage.tint, |canvas| {
-            canvas.grain(now, corner);
-            canvas.rim(now, corner, colors.highlight_med);
-        });
+        if rich {
+            canvas.ink_trace(now, stage.tint);
+        } else {
+            canvas.with_opacity(stage.tint, |canvas| canvas.ink(now, corner));
+        }
     });
     if hidden {
         canvas.set_clip(None);
     }
 }
 
-/// Add a pill filling `rect` to `shape`, round clockwise or the other way:
-/// a pill inside another, turning the other way, is a hole in it.
-fn pill(shape: &mut Shape, rect: Rect, clockwise: bool) {
-    use std::f32::consts::{FRAC_PI_2, PI};
-    let r = (rect.h.min(rect.w) / 2.0).max(0.0);
-    let (left, right) = ((rect.x + r, rect.y + r), (rect.right() - r, rect.y + r));
-    shape.move_to(left.0, rect.y);
-    if clockwise {
-        shape.arc_to(right, r, -FRAC_PI_2, PI);
-        shape.arc_to(left, r, FRAC_PI_2, PI);
+/// How far up and to the left a card starts before it is set down.
+const STAMP: f32 = 16.0;
+
+/// A card `p` of the way to being set down at `card`: it comes in from
+/// above and to the left, onto its own shadow, like a sticker pressed
+/// down. Rich, it presses a little past its shadow and its ink is drawn
+/// round it once it has landed.
+pub fn stamp(canvas: &mut Canvas<'_>, card: Rect, p: f32, fill: Rgba) {
+    let rich = kirei_core::look::rich();
+    let land = Easing::OutCubic.apply((p / 0.7).clamp(0.0, 1.0));
+    let at = card.translate(-STAMP * (1.0 - land), -STAMP * (1.0 - land));
+    // The shadow falls far while it is in the air and short once down.
+    let press = if rich {
+        (std::f32::consts::PI * ((p - 0.55) / 0.45).clamp(0.0, 1.0)).sin() * 0.6
     } else {
-        shape.arc_to(left, r, -FRAC_PI_2, -PI);
-        shape.arc_to(right, r, FRAC_PI_2, -PI);
+        0.0
+    };
+    let fall = 1.0 + 1.6 * (1.0 - land) + press;
+    canvas.with_opacity(Easing::OutCubic.apply((p * 4.0).min(1.0)), |canvas| {
+        canvas.lift(at, 0.0, fall);
+        canvas.fill(at, 0.0, fill);
+        if rich {
+            canvas.ink_trace(at, ((p - 0.35) / 0.65).clamp(0.0, 1.0));
+        } else {
+            canvas.ink(at, 0.0);
+        }
+    });
+}
+
+/// Add a rectangle filling `rect` to `shape`, clockwise or the other way:
+/// one inside another, turning the other way, is a hole in it.
+fn square(shape: &mut Shape, rect: Rect, clockwise: bool) {
+    let corners = [
+        (rect.x, rect.y),
+        (rect.right(), rect.y),
+        (rect.right(), rect.bottom()),
+        (rect.x, rect.bottom()),
+    ];
+    shape.move_to(corners[0].0, corners[0].1);
+    if clockwise {
+        for (x, y) in &corners[1..] {
+            shape.line_to(*x, *y);
+        }
+    } else {
+        for (x, y) in corners[1..].iter().rev() {
+            shape.line_to(*x, *y);
+        }
     }
     shape.close();
 }

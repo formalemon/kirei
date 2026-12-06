@@ -317,11 +317,20 @@ impl Panel {
             for (i, tile) in tiles.iter().enumerate() {
                 let rect = Rect::new(inner.x + i as f32 * (width + gap), y, width, TILE_HEIGHT);
                 // A switch that's on is lit in the accent.
-                let fill = match tile.on {
-                    Some(true) => colors.overlay.mix(look.accent, 0.22),
-                    _ => colors.overlay,
-                };
+                // A switch that's on is a block of the accent on a short
+                // shadow; the rest are plain, inked.
+                let lit = tile.on == Some(true);
+                let fill = if lit { look.accent } else { colors.overlay };
+                if lit {
+                    canvas.fill(rect.translate(3.0, 3.0), 0.0, kirei_core::look::ink());
+                }
                 canvas.fill(rect, radius::CONTROL, fill);
+                canvas.ink(rect, 0.0);
+                let (words, quiet) = if lit {
+                    (colors.base, colors.base.mix(look.accent, 0.25))
+                } else {
+                    (colors.text, colors.subtle)
+                };
                 // Words in line with the rows' icons below.
                 let content = rect.inset_xy(space::SM, space::SM);
                 let top = Rect::new(content.x, content.y, content.w, content.h / 2.0);
@@ -329,17 +338,18 @@ impl Panel {
                 // The reading comes first: its glyph is drawn only if there
                 // is room beside it, and a long word steps down a size
                 // rather than lose its end.
-                let value = Text::new(&tile.value, look.base, colors.text).medium().tabular();
+                let value = Text::new(&tile.value, look.base, words).medium().tabular();
                 let width = canvas.measure(&value).w;
                 let value = if width <= content.w {
                     value
                 } else {
-                    Text::new(&tile.value, look.small, colors.text).medium().tabular()
+                    Text::new(&tile.value, look.small, words).medium().tabular()
                 };
                 let tile_icon = look.icon - 2.0;
                 let tint = match tile.on {
                     Some(false) => colors.subtle,
-                    _ => look.accent,
+                    Some(true) => colors.base,
+                    None => look.accent,
                 };
                 if canvas.glyphs() && width + space::SM + tile_icon <= content.w {
                     // Kept awake: the steam over the cup drifts.
@@ -355,7 +365,7 @@ impl Panel {
                 }
                 canvas.text_in(&value, top, Align::Start);
                 canvas.text_in(
-                    &Text::new(&tile.label, look.small, colors.subtle),
+                    &Text::new(&tile.label, look.small, quiet),
                     bottom,
                     Align::Start,
                 );
@@ -443,24 +453,22 @@ impl Panel {
 
         // The knob travels the whole track, so its centre stops a radius
         // short of each end.
-        const KNOB: f32 = 7.0;
-        let track = Rect::new(left, content.y + (content.h - 6.0) / 2.0, right - left, 6.0);
-        let travel = Rect::new(track.x + KNOB, track.y, track.w - 2.0 * KNOB, track.h);
-        let knob = travel.x + travel.w * f32::from(percent.min(100)) / 100.0;
-        canvas.pill(track, colors.highlight_med);
-        // A level is a quantity, not a state: the fill is quiet, and the
-        // accent is left for what is on. A muted volume keeps its place but
-        // goes quieter still.
-        let fill = if muted { colors.muted } else { colors.subtle };
-        canvas.pill(
-            Rect::new(track.x, track.y, knob + KNOB - track.x, track.h),
-            fill,
-        );
-        let (_, cy) = track.center();
-        // The knob sits on the track, lifted a little off it.
-        let disc = Rect::new(knob - KNOB, cy - KNOB, 2.0 * KNOB, 2.0 * KNOB);
-        canvas.shadow(disc, KNOB, kirei_core::style::Shadow::RAISED);
-        canvas.circle(knob, cy, KNOB, colors.text);
+        // kirei's slider: an inked bar, filled as far as the level, the
+        // fill ending in a line of ink. A muted level keeps its place but
+        // goes quiet.
+        const KNOB: f32 = 0.0;
+        const BAR: f32 = 16.0;
+        let track = Rect::new(left, content.y + (content.h - BAR) / 2.0, right - left, BAR);
+        let knob = track.x + track.w * f32::from(percent.min(100)) / 100.0;
+        canvas.fill(track, 0.0, colors.base);
+        let fill = if muted { colors.muted } else { look.accent };
+        let level = Rect::new(track.x, track.y, knob - track.x, track.h);
+        canvas.fill(level, 0.0, fill);
+        if level.w > 1.0 {
+            canvas.fill(Rect::new(knob - 2.0, track.y, 2.0, track.h), 0.0, kirei_core::look::ink());
+        }
+        canvas.ink(track, 0.0);
+        let travel = track;
 
         // Specific targets first: the mute button, then the track — a
         // little wider than it, for the knob at either end — which is the
@@ -1017,7 +1025,7 @@ impl Panel {
             } else {
                 look.colors.highlight_high
             };
-            canvas.pill(dot, tint);
+            canvas.fill(dot, 0.0, tint);
             if !current {
                 self.hits.push((
                     dot.inset_xy(-GAP, -(DOTS_HEIGHT - DOT) / 2.0),
@@ -1384,16 +1392,13 @@ fn paint_label(
 /// An on/off switch; `on` runs from `0` to `1` as it slides.
 fn paint_switch(canvas: &mut Canvas<'_>, rect: Rect, on: f32, look: &Look) {
     let colors = &look.colors;
-    canvas.pill(rect, colors.highlight_med.mix(look.accent, on));
-    let knob = rect.h - 6.0;
-    let travel = rect.w - knob - 6.0;
-    let (_, cy) = rect.center();
-    canvas.circle(
-        rect.x + 3.0 + knob / 2.0 + travel * on,
-        cy,
-        knob / 2.0,
-        colors.subtle.mix(colors.base, on),
-    );
+    canvas.fill(rect, 0.0, colors.highlight_med.mix(look.accent, on));
+    canvas.ink(rect, 0.0);
+    let knob = rect.h - 8.0;
+    let travel = rect.w - knob - 8.0;
+    let block = Rect::new(rect.x + 4.0 + travel * on, rect.y + 4.0, knob, knob);
+    canvas.fill(block, 0.0, colors.subtle.mix(colors.base, on));
+    canvas.ink(block, 0.0);
 }
 
 /// Seconds since the panel first drew: the clock small motions keep.

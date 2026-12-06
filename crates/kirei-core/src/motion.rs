@@ -7,7 +7,15 @@
 
 use std::time::{Duration, Instant};
 
-use crate::config::MotionConfig;
+use crate::config::{MotionConfig, MotionStyle};
+
+/// Where the kernel says which power profile the machine runs in.
+const PLATFORM_PROFILE: &str = "/sys/firmware/acpi/platform_profile";
+
+/// Whether the machine runs in its performance profile.
+pub fn performance_profile() -> bool {
+    std::fs::read_to_string(PLATFORM_PROFILE).is_ok_and(|profile| profile.trim() == "performance")
+}
 
 /// An easing curve mapping linear progress `0..=1` to eased progress.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,13 +121,23 @@ impl Transition {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Motion {
     scale: f32,
+    rich: bool,
 }
 
 impl Default for Motion {
     fn default() -> Self {
-        Self { scale: 1.0 }
+        Self {
+            scale: 1.0,
+            rich: false,
+        }
     }
 }
+
+/// How much longer rich motion takes than snappy.
+const RICH: f32 = 1.5;
+/// Motions longer than this are scenery (a brush stroke, a breath) and
+/// keep their pace in either style.
+const SCENERY: Duration = Duration::from_millis(1000);
 
 impl Motion {
     pub fn new(config: MotionConfig) -> Self {
@@ -128,12 +146,25 @@ impl Motion {
         } else {
             0.0
         };
-        Self { scale }
+        let rich = match config.style {
+            MotionStyle::Rich => true,
+            MotionStyle::Snappy => false,
+            MotionStyle::Auto => performance_profile(),
+        };
+        Self { scale, rich }
     }
 
     /// All transitions instant (reduced motion).
     pub const fn none() -> Self {
-        Self { scale: 0.0 }
+        Self {
+            scale: 0.0,
+            rich: false,
+        }
+    }
+
+    /// Rich motion: each part's signature, given more time.
+    pub fn is_rich(&self) -> bool {
+        self.rich && self.is_enabled()
     }
 
     pub fn is_enabled(&self) -> bool {
@@ -142,8 +173,16 @@ impl Motion {
 
     /// `transition` with its duration scaled by the user's preference.
     pub fn apply(&self, transition: Transition) -> Transition {
+        let base = transition.duration;
+        let styled = if base >= SCENERY {
+            base
+        } else if self.rich {
+            base.mul_f32(RICH)
+        } else {
+            base
+        };
         Transition {
-            duration: transition.duration.mul_f32(self.scale),
+            duration: styled.mul_f32(self.scale),
             ..transition
         }
     }
@@ -292,7 +331,7 @@ mod tests {
     fn disabled_motion_makes_transitions_instant() {
         let motion = Motion::new(MotionConfig {
             enabled: false,
-            speed: 1.0,
+            ..MotionConfig::default()
         });
         assert!(!motion.is_enabled());
         let now = Instant::now();
@@ -302,12 +341,34 @@ mod tests {
         assert!(!tween.is_animating(now));
 
         let slow = Motion::new(MotionConfig {
-            enabled: true,
             speed: 2.0,
+            style: MotionStyle::Snappy,
+            ..MotionConfig::default()
         });
         assert_eq!(
             slow.apply(Transition::TOGGLE).duration,
             Duration::from_millis(400)
         );
+    }
+
+    #[test]
+    fn rich_motion_takes_longer_than_snappy() {
+        let snappy = Motion::new(MotionConfig {
+            style: MotionStyle::Snappy,
+            ..MotionConfig::default()
+        });
+        assert!(!snappy.is_rich());
+        assert_eq!(snappy.apply(Transition::DISMISS), Transition::DISMISS);
+        let rich = Motion::new(MotionConfig {
+            style: MotionStyle::Rich,
+            ..MotionConfig::default()
+        });
+        assert!(rich.is_rich());
+        assert_eq!(
+            rich.apply(Transition::REVEAL).duration,
+            Duration::from_millis(330)
+        );
+        // Scenery keeps its pace.
+        assert_eq!(rich.apply(Transition::BRUSH), snappy.apply(Transition::BRUSH));
     }
 }

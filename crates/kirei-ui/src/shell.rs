@@ -873,6 +873,9 @@ pub fn run<A: App>(app: A, appearance: &Appearance) -> Result<(), Error> {
         input_region: None,
         configured: false,
         frame_pending: false,
+        rest: None,
+        seen_epoch: kirei_core::look::epoch(),
+        sweep: None,
         dirty: false,
         exit: false,
         failure: None,
@@ -946,6 +949,13 @@ struct Runtime<A: App> {
     input_region: Option<Rect>,
     configured: bool,
     frame_pending: bool,
+    /// The last frame drawn at rest, and its size: what a new theme sweeps
+    /// away.
+    rest: Option<(i32, i32, Vec<u8>)>,
+    /// The theme's change count when last drawn.
+    seen_epoch: u64,
+    /// A new theme on its way down the surface.
+    sweep: Option<crate::sweep::Sweep>,
     dirty: bool,
     exit: bool,
     failure: Option<Error>,
@@ -1404,17 +1414,44 @@ impl<A: App> Runtime<A> {
             };
         pixels.fill(0);
 
+        let scale = scale120 as f32 / 120.0;
         let mut canvas = Canvas::new(
-            pixels,
+            &mut *pixels,
             width as u32,
             height as u32,
-            scale120 as f32 / 120.0,
+            scale,
             true,
             &mut self.text,
         );
         canvas.set_preedit(self.composition.preedit().cloned());
-        let paint = self.app.draw(&mut canvas, Instant::now());
+        let mut paint = self.app.draw(&mut canvas, Instant::now());
         let caret = canvas.text_input();
+
+        // A new theme: the old frame stays below a line that sweeps down.
+        let epoch = kirei_core::look::epoch();
+        if epoch != self.seen_epoch {
+            self.seen_epoch = epoch;
+            if let Some((_, _, old)) = self
+                .rest
+                .take()
+                .filter(|(w, h, _)| (*w, *h) == (width, height))
+            {
+                self.sweep = Some(crate::sweep::Sweep::new(old));
+            }
+        }
+        if let Some(sweep) = &self.sweep {
+            if sweep.draw(pixels, width as usize, height as usize, scale, Instant::now()) {
+                paint = Paint::Animating;
+            } else {
+                self.sweep = None;
+            }
+        }
+        if paint != Paint::Animating {
+            match &mut self.rest {
+                Some((w, h, old)) if (*w, *h) == (width, height) => old.copy_from_slice(pixels),
+                rest => *rest = Some((width, height, pixels.to_vec())),
+            }
+        }
         if let Some(request) = self.composition.drawn(caret) {
             self.request(request);
         }

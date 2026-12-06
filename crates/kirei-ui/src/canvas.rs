@@ -287,15 +287,89 @@ impl<'a> Canvas<'a> {
         self.ink(rect, radius::CARD);
     }
 
+    /// kirei's mark: `rect` square at its start and fully round at its
+    /// end, as a shape.
+    fn d_shape(rect: Rect) -> Shape {
+        use std::f32::consts::FRAC_PI_2;
+        let r = (rect.h / 2.0).min(rect.w);
+        let mut shape = Shape::new();
+        shape.move_to(rect.x, rect.y);
+        shape.line_to(rect.right() - r, rect.y);
+        shape.arc_to((rect.right() - r, rect.y + r), r, -FRAC_PI_2, std::f32::consts::PI);
+        shape.line_to(rect.x, rect.bottom());
+        shape.close();
+        shape
+    }
+
+    /// Fill kirei's D shape: square at the start, round at the end.
+    pub fn fill_d(&mut self, rect: Rect, color: Rgba) {
+        self.fill_shape(&Self::d_shape(rect), color);
+    }
+
+    /// Ink the outline of kirei's D shape.
+    pub fn stroke_d(&mut self, rect: Rect, color: Rgba) {
+        use kirei_core::style::depth;
+        let rect = rect.inset(depth::INK / 2.0);
+        self.stroke_shape(&Self::d_shape(rect), depth::INK, color);
+    }
+
+    /// The ink outline drawn `part` (`0..=1`) of the way round `rect`,
+    /// from its top-left corner, clockwise: the outline being inked.
+    pub fn ink_trace(&mut self, rect: Rect, part: f32) {
+        use kirei_core::style::depth;
+        let part = part.clamp(0.0, 1.0);
+        if part >= 1.0 {
+            return self.ink(rect, 0.0);
+        }
+        if part <= 0.0 {
+            return;
+        }
+        let r = rect.inset(depth::INK / 2.0);
+        let corners = [
+            (r.x, r.y),
+            (r.right(), r.y),
+            (r.right(), r.bottom()),
+            (r.x, r.bottom()),
+            (r.x, r.y),
+        ];
+        let mut left = part * 2.0 * (r.w + r.h);
+        let mut shape = Shape::new();
+        shape.move_to(corners[0].0, corners[0].1);
+        for pair in corners.windows(2) {
+            let ((x0, y0), (x1, y1)) = (pair[0], pair[1]);
+            let side = (x1 - x0).abs() + (y1 - y0).abs();
+            if left >= side {
+                shape.line_to(x1, y1);
+                left -= side;
+            } else {
+                let f = left / side;
+                shape.line_to(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f);
+                break;
+            }
+        }
+        self.stroke_shape(&shape, depth::INK, kirei_core::look::ink());
+    }
+
     /// The ink outline every kirei surface wears, drawn inside `rect`.
     pub fn ink(&mut self, rect: Rect, radius: f32) {
         use kirei_core::style::depth;
         let width = depth::INK;
+        let ink = kirei_core::look::ink();
+        if radius <= 0.0 {
+            // Square: four bars, inside the edge, so nothing of what is
+            // under it shows past the ink.
+            let w = width.min(rect.w / 2.0).min(rect.h / 2.0);
+            self.fill(Rect::new(rect.x, rect.y, rect.w, w), 0.0, ink);
+            self.fill(Rect::new(rect.x, rect.bottom() - w, rect.w, w), 0.0, ink);
+            self.fill(Rect::new(rect.x, rect.y + w, w, rect.h - 2.0 * w), 0.0, ink);
+            self.fill(Rect::new(rect.right() - w, rect.y + w, w, rect.h - 2.0 * w), 0.0, ink);
+            return;
+        }
         self.stroke(
             rect.inset(width / 2.0),
             (radius - width / 2.0).max(0.0),
             width,
-            kirei_core::look::ink(),
+            ink,
         );
     }
 
@@ -309,7 +383,7 @@ impl<'a> Canvas<'a> {
             return;
         }
         // One flat shape: no blur, so it costs a single fill.
-        let fall = depth::CARD * amount.min(1.0);
+        let fall = depth::CARD * amount.min(2.0);
         self.fill(rect.translate(fall, fall), radius, kirei_core::look::cast());
     }
 

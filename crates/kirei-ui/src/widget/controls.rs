@@ -137,7 +137,18 @@ impl<'a> Button<'a> {
     }
 
     pub fn draw(&self, canvas: &mut Canvas<'_>, rect: Rect, look: &Look, state: Interaction) {
-        let pill = radius::pill(rect.h);
+        // kirei's buttons: the loud kinds are D-shaped (square at the start,
+        // round at the end) and sit on a short flat shadow, which a press
+        // pushes them down into.
+        let pill = 0.0;
+        let raised = matches!(self.kind, Kind::Primary | Kind::Danger | Kind::Secondary);
+        let rect = if state.pressed && raised {
+            rect.translate(2.0, 2.0)
+        } else if state.hovered && raised {
+            rect.translate(-1.0, -1.0)
+        } else {
+            rect
+        };
         // The loud kinds aren't loud until there's something to do: not
         // yet ready, they're as quiet as can be, with no colour at all.
         let waiting = state.disabled && matches!(self.kind, Kind::Primary | Kind::Danger);
@@ -172,7 +183,18 @@ impl<'a> Button<'a> {
                         } else {
                             color
                         };
-                        canvas.fill(rect, pill, color);
+                        let d = matches!(self.kind, Kind::Primary | Kind::Danger);
+                        if !state.pressed {
+                            let fall = if state.hovered { 4.0 } else { 3.0 };
+                            canvas.fill(rect.translate(fall, fall), 0.0, kirei_core::look::ink());
+                        }
+                        if d {
+                            canvas.fill_d(rect, color);
+                            canvas.stroke_d(rect, kirei_core::look::ink());
+                        } else {
+                            canvas.fill(rect, pill, color);
+                            canvas.ink(rect, 0.0);
+                        }
                     }
                     None if state.hovered || state.pressed => {
                         canvas.fill(rect, pill, look.highlight_low)
@@ -180,7 +202,7 @@ impl<'a> Button<'a> {
                     None => {}
                 }
                 if state.focused {
-                    canvas.stroke(rect.inset(-3.0), pill + 3.0, stroke::FOCUS, look.accent);
+                    canvas.stroke(rect.inset(-4.0), 0.0, stroke::FOCUS, look.accent);
                 }
                 let label = Text::new(self.label, look.size, ink).medium();
                 let label_width = if self.label.is_empty() {
@@ -263,14 +285,12 @@ impl Toggle {
                 1.0
             },
             |canvas| {
-                canvas.pill(rect, track);
+                // A square track, inked, and a square knob that stretches
+                // as it slides.
+                canvas.fill(rect, 0.0, track);
+                canvas.ink(rect, 0.0);
                 if state.focused {
-                    canvas.stroke(
-                        rect.inset(-3.0),
-                        radius::pill(rect.h) + 3.0,
-                        stroke::FOCUS,
-                        look.accent,
-                    );
+                    canvas.stroke(rect.inset(-4.0), 0.0, stroke::FOCUS, look.accent);
                 }
                 let knob = rect.h - 6.0;
                 let x = rect.x + 3.0 + t * (rect.w - knob - 6.0);
@@ -292,7 +312,9 @@ impl Toggle {
                 let left = (x - stretch / 2.0).max(rect.x + 3.0);
                 let right = (x + knob + stretch / 2.0).min(rect.right() - 3.0);
                 let y = rect.y + (rect.h - knob) / 2.0;
-                canvas.pill(Rect::new(left, y, right - left, knob), knob_color);
+                let knob = Rect::new(left, y, right - left, knob);
+                canvas.fill(knob, 0.0, knob_color);
+                canvas.ink(knob, 0.0);
             },
         );
         self.knob.is_animating(now)

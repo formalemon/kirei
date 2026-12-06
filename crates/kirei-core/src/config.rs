@@ -101,6 +101,20 @@ pub enum IconMode {
     Text,
 }
 
+/// How much things move.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MotionStyle {
+    /// Rich while the machine runs in its performance profile, snappy
+    /// otherwise.
+    #[default]
+    Auto,
+    /// Short and direct: everything settles in a fifth of a second.
+    Snappy,
+    /// Longer and fuller, with each part's signature motion.
+    Rich,
+}
+
 /// Animation preferences.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -109,6 +123,8 @@ pub struct MotionConfig {
     pub enabled: bool,
     /// Duration multiplier: `2.0` is twice as slow, `0.5` twice as fast.
     pub speed: f32,
+    /// Snappy, rich, or rich only in the performance profile.
+    pub style: MotionStyle,
 }
 
 impl Default for MotionConfig {
@@ -116,6 +132,7 @@ impl Default for MotionConfig {
         Self {
             enabled: true,
             speed: 1.0,
+            style: MotionStyle::Auto,
         }
     }
 }
