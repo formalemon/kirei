@@ -1,0 +1,97 @@
+//! kirei's cat: a chibi cat in ink, drawn wherever it turns up (on the
+//! bar's beach, rolling a new theme down the screen).
+
+use std::f32::consts::PI;
+
+use kirei_core::Rgba;
+
+use crate::{Canvas, Rect};
+
+/// How a cat holds itself.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Pose {
+    /// Up off the ground.
+    pub lift: f32,
+    /// Low at the front, rump up, before a pounce (0..1).
+    pub crouch: f32,
+    /// A front paw out, batting (0..1).
+    pub paw: f32,
+    /// Legs stepping.
+    pub step: f32,
+}
+
+/// A chibi cat, its feet at (`x`, `y`), facing `dir` (`1` right).
+#[allow(clippy::too_many_arguments)]
+pub fn cat(canvas: &mut Canvas<'_>, x: f32, y: f32, u: f32, dir: f32, t: f32, fur: Rgba, ink: Rgba, pose: Pose) {
+    let line = (u * 0.35).max(1.0);
+    let mx = |ox: f32| x + ox * dir;
+    let blush = Rgba::rgb(255, 140, 170);
+    let bob = pose.step.sin().abs() * 0.3 * u * (pose.step != 0.0) as u8 as f32 + pose.lift;
+    let body_cy = y - 2.2 * u - bob + pose.crouch * 0.5 * u;
+    // Tail: beads rising, swishing; up high when crouched.
+    for k in 0..5 {
+        let k = k as f32;
+        let sway = (t * 5.0 - k * 0.7).sin() * 0.3 * k * u;
+        let (tx, ty) = (mx(-2.6 * u - k * 0.45 * u), body_cy - 0.4 * u - k * (0.8 + pose.crouch * 0.2) * u);
+        canvas.circle(tx + sway * dir, ty, 0.8 * u + line, ink);
+        canvas.circle(tx + sway * dir, ty, 0.8 * u, fur);
+    }
+    // Legs: the front two batting or stepping.
+    for (k, ox) in [(0.0, -1.5), (1.0, -0.6), (1.0, 0.9), (0.0, 1.8)] {
+        let front = ox > 0.0;
+        let lift = if pose.lift > 0.5 * u {
+            0.6 * u
+        } else {
+            (pose.step + k * PI).sin().max(0.0) * 0.5 * u * (pose.step != 0.0) as u8 as f32
+        };
+        let (reach, raise) = if front && ox > 1.0 { (pose.paw * 1.2 * u, pose.paw * 1.4 * u) } else { (0.0, 0.0) };
+        let tall = (1.6 * u - lift + bob - pose.lift * 0.6 - pose.crouch * 0.6 * u * front as u8 as f32).max(0.6 * u);
+        let r = Rect::new(mx(ox * u + reach) - 0.5 * u, body_cy + 0.6 * u - raise, u, tall);
+        canvas.fill(r.inset(-line), 0.5 * u + line, ink);
+        canvas.fill(r, 0.5 * u, fur);
+    }
+    let body = Rect::new(x - 2.8 * u, body_cy - 1.5 * u, 5.6 * u, 3.0 * u);
+    canvas.fill(body.inset(-line), 1.5 * u + line, ink);
+    canvas.fill(body, 1.5 * u, fur);
+    let (hx, hy) = (mx(2.6 * u), body_cy - 2.2 * u + pose.crouch * 0.9 * u);
+    let r = 2.4 * u;
+    let twitch = if (t % 2.9) > 2.75 { 0.4 * u } else { 0.0 };
+    let ear = |canvas: &mut Canvas<'_>, side: f32, grow: f32, color: Rgba| {
+        let bx = hx + side * 1.4 * u * dir;
+        let tip = if side > 0.0 { twitch } else { 0.0 };
+        canvas.polygon(
+            &[(bx - 1.0 * u - grow, hy - 1.2 * u), (bx + side * 0.3 * u * dir, hy - r - 0.7 * u - grow * 1.5 + tip), (bx + 1.0 * u + grow, hy - 1.2 * u)],
+            color,
+        );
+    };
+    for side in [-1.0, 1.0] {
+        ear(canvas, side, line, ink);
+        ear(canvas, side, 0.0, fur);
+    }
+    canvas.circle(hx, hy, r + line, ink);
+    canvas.circle(hx, hy, r, fur);
+    for side in [-1.0f32, 1.0] {
+        let bx = hx + side * 1.4 * u * dir;
+        canvas.polygon(&[(bx - 0.45 * u, hy - 1.8 * u), (bx + side * 0.2 * u * dir, hy - r - 0.1 * u), (bx + 0.45 * u, hy - 1.8 * u)], blush.alpha(0.8));
+    }
+    // Big eyes, looking at the ball; a blink now and then.
+    let blink = (t % 3.7) > 3.55;
+    for ox in [0.1, 1.5] {
+        let ex = hx + ox * u * dir;
+        let ey = hy - 0.1 * u;
+        if blink {
+            canvas.fill(Rect::new(ex - 0.45 * u, ey, 0.9 * u, line), 0.0, ink);
+        } else {
+            canvas.circle(ex, ey, 0.6 * u, ink);
+            canvas.circle(ex + 0.22 * u * dir, ey - 0.22 * u, 0.22 * u, Rgba::rgb(255, 255, 255));
+        }
+    }
+    canvas.circle(hx - 0.7 * u * dir, hy + 0.9 * u, 0.45 * u, blush.alpha(0.6));
+    canvas.circle(hx + 2.0 * u * dir, hy + 0.9 * u, 0.4 * u, blush.alpha(0.6));
+    // A little "w" mouth.
+    let my = hy + 0.8 * u;
+    let mxc = hx + 0.8 * u * dir;
+    canvas.fill(Rect::new(mxc - 0.45 * u, my, 0.4 * u, line * 0.8), 0.0, ink);
+    canvas.fill(Rect::new(mxc + 0.05 * u, my, 0.4 * u, line * 0.8), 0.0, ink);
+}
+

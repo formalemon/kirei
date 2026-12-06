@@ -15,8 +15,8 @@ const COVERED: f32 = 0.42;
 /// When the curtain starts to pull away.
 const AWAY: f32 = 1.02;
 
-/// How long the peel takes, corner to corner.
-const WIPE: f32 = 0.95;
+/// How long the roll down the screen takes.
+const WIPE: f32 = 1.1;
 /// The longest the old screen is held while everything changes behind it.
 const HOLD_MAX: Duration = Duration::from_millis(1400);
 
@@ -87,8 +87,12 @@ impl Screens for Splash {
                     let _ = set_theme(&id);
                     let _ = done.send(());
                 });
+                let begun = Instant::now();
                 let _ = wait.recv_timeout(HOLD_MAX);
-                std::thread::sleep(Duration::from_millis(220));
+                // Everything a moment to redraw, and the cat time to land.
+                std::thread::sleep(
+                    Duration::from_millis(220).max(Duration::from_secs_f32(ARRIVE + 0.15).saturating_sub(begun.elapsed())),
+                );
                 proxy.send(Message::Wipe);
                 std::thread::sleep(Duration::from_secs_f32(WIPE) + Duration::from_millis(60));
                 proxy.send(Message::Done);
@@ -128,8 +132,10 @@ impl Screens for Splash {
                 .iter()
                 .find(|still| still.name.is_some() && still.name == screen.name)
                 .unwrap_or(&self.stills[0]);
+            let start = *self.start.get_or_insert(now);
+            let since = now.saturating_duration_since(start).as_secs_f32();
             let t = self.wipe.map_or(0.0, |at| now.saturating_duration_since(at).as_secs_f32() / WIPE);
-            wipe(canvas, &self.theme, still, t.min(1.0));
+            roll(canvas, &self.theme, still, since, t.min(1.0));
             return if self.wipe.is_none() || t < 1.0 { Paint::Animating } else { Paint::Idle };
         }
         let start = *self.start.get_or_insert(now);
@@ -146,135 +152,73 @@ impl Splash {
     }
 }
 
-/// The old screen \`still\`, peeled away \`t\` (\`0..=1\`) of the way, like a
-/// sticker off the page: the corner at the bottom right lifts, then the
-/// whole screen comes away on a diagonal fold, its back — printed in the new
-/// theme's colours, inked, on a hard shadow — folding over toward the top
-/// left. Underneath, the screen as it is now.
-pub fn wipe(canvas: &mut Canvas<'_>, theme: &Theme, still: &kirei_ui::still::Still, t: f32) {
+/// How long the cat takes to land on its roller.
+const ARRIVE: f32 = 0.5;
+
+/// The old screen `still`, and kirei's cat painting the new theme over
+/// it. `since`: seconds since it began; `rolled`: how far (`0..=1`) the
+/// roll down the screen has gone, once the new theme is ready under it.
+///
+/// A paint roller in the new theme's colours unrolls across the top, and
+/// the cat drops onto it at the middle. It sits, tail going, while the
+/// theme changes out of sight; then it runs on the roller as on a log, and
+/// the roller rolls down the screen, leaving the new theme behind it.
+pub fn roll(canvas: &mut Canvas<'_>, theme: &Theme, still: &kirei_ui::still::Still, since: f32, rolled: f32) {
     let bounds = canvas.bounds();
     canvas.clear(Rgba::new(0, 0, 0, 0));
     let (w, h) = (bounds.w, bounds.h);
-    // The corner lifts a little, a breath, then the rest comes away.
-    let p = if t < 0.28 {
-        0.07 * Easing::OutCubic.apply(t / 0.28)
-    } else {
-        0.07 + 0.93 * Easing::InOutCubic.apply((t - 0.28) / 0.72)
-    };
-    // The fold is the line x + y = d; past it the sticker has come away.
-    // It ends past the top left, so not even the shadow is left behind.
-    let d = (w + h + 2.0) * (1.0 - p) - 24.0 * p;
-    let bands = 72;
-    let rows = still.height as usize;
-    let stride = still.width as usize * 4;
-    for band in 0..bands {
-        let r0 = rows * band / bands;
-        let r1 = rows * (band + 1) / bands;
-        if r1 <= r0 {
-            continue;
-        }
-        let y0 = r0 as f32 * h / rows as f32;
-        let y1 = r1 as f32 * h / rows as f32;
-        // Kept: left of the fold at this band's lower edge (the step hides
-        // under the flap).
-        let x = (d - y1).min(w);
-        if x <= 0.0 {
-            continue;
-        }
-        canvas.with_clip(Rect::new(0.0, y0, x, y1 - y0), |canvas| {
-            canvas.pixels(&still.rgba[r0 * stride..r1 * stride], still.width, (r1 - r0) as u32, Rect::new(0.0, y0, w, y1 - y0));
-        });
-    }
-    if p <= 0.0 {
-        return;
-    }
-    // What has come away: the screen past the fold…
-    let corners = [(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)];
-    let side = |(x, y): (f32, f32)| x + y - d;
-    let mut peeled = Vec::new();
-    for i in 0..4 {
-        let a = corners[i];
-        let b = corners[(i + 1) % 4];
-        let (sa, sb) = (side(a), side(b));
-        if sa >= 0.0 {
-            peeled.push(a);
-        }
-        if (sa >= 0.0) != (sb >= 0.0) {
-            let k = sa / (sa - sb);
-            peeled.push((a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k));
-        }
-    }
-    if peeled.len() < 3 {
-        return;
-    }
-    // …folded back over it: each point mirrored in the fold.
-    let flap: Vec<(f32, f32)> = peeled.iter().map(|&(x, y)| (d - y, d - x)).collect();
     let c = &theme.colors;
     let ink = kirei_core::look::ink();
-    let shadow: Vec<(f32, f32)> = flap.iter().map(|&(x, y)| (x + 10.0, y + 10.0)).collect();
-    canvas.polygon(&shadow, ink);
-    canvas.polygon(&flap, c.surface);
-    // The sticker's back: bands in the new theme's colours, running along
-    // the fold, the way a backing sheet is printed.
-    let reach = (w + h) * p;
-    let stripes = [c.rose, c.gold, c.iris, c.foam];
-    let width = 26.0;
-    let mut k = 0;
-    let mut off = 18.0;
-    while off < reach {
-        // A band between the lines x + y = d - off and d - off - width,
-        // cut to the flap: the flap is the triangle (or more) inside the
-        // fold, so the band's ends are clamped to where it lies.
-        let band = clip(&flap, d - off - width, d - off);
-        if band.len() >= 3 {
-            canvas.polygon(&band, stripes[k % stripes.len()].alpha(0.9));
-        }
-        off += width * 2.2;
-        k += 1;
+    let u = (h * 0.011).clamp(7.0, 14.0);
+    let drum = u * 4.0;
+    // It starts low enough for the cat on it to show at the top.
+    let start = u * 10.0;
+    // The roller's top edge: at the top of the screen, then down past the
+    // bottom, the cat on it too.
+    let p = Easing::InOutCubic.apply(rolled.clamp(0.0, 1.0));
+    let top = start + p * (h - start + drum * 2.5);
+    // The old screen, below the roller's middle (all of it, until it rolls).
+    let cut = if rolled > 0.0 { (top + drum / 2.0).max(0.0) } else { 0.0 };
+    if cut < h {
+        canvas.with_clip(Rect::new(0.0, cut, w, h - cut), |canvas| {
+            canvas.pixels(&still.rgba, still.width, still.height, bounds);
+        });
     }
-    // Inked edges all round the flap, the fold heaviest.
-    for i in 0..flap.len() {
-        let a = flap[i];
-        let b = flap[(i + 1) % flap.len()];
-        line(canvas, a, b, 3.0, ink);
-    }
-}
-
-/// The part of the convex polygon \`shape\` between the lines x + y = lo
-/// and x + y = hi.
-fn clip(shape: &[(f32, f32)], lo: f32, hi: f32) -> Vec<(f32, f32)> {
-    let cut = |points: Vec<(f32, f32)>, keep: &dyn Fn(f32) -> f32| {
-        let mut out = Vec::new();
-        for i in 0..points.len() {
-            let a = points[i];
-            let b = points[(i + 1) % points.len()];
-            let (sa, sb) = (keep(a.0 + a.1), keep(b.0 + b.1));
-            if sa >= 0.0 {
-                out.push(a);
-            }
-            if (sa >= 0.0) != (sb >= 0.0) {
-                let k = sa / (sa - sb);
-                out.push((a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k));
-            }
-        }
-        out
-    };
-    let above = cut(shape.to_vec(), &|s| s - lo);
-    if above.len() < 3 {
-        return above;
-    }
-    cut(above, &|s| hi - s)
-}
-
-/// A straight inked line from \`a\` to \`b\`, \`width\` wide.
-fn line(canvas: &mut Canvas<'_>, a: (f32, f32), b: (f32, f32), width: f32, color: Rgba) {
-    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-    let len = (dx * dx + dy * dy).sqrt();
-    if len < 0.5 {
+    // The roller unrolls from the middle out.
+    let open = Easing::OutCubic.apply((since / 0.3).clamp(0.0, 1.0));
+    let span = w * open;
+    let body = Rect::new((w - span) / 2.0, top, span, drum);
+    if body.w < 1.0 {
         return;
     }
-    let (nx, ny) = (-dy / len * width / 2.0, dx / len * width / 2.0);
-    canvas.polygon(&[(a.0 + nx, a.1 + ny), (b.0 + nx, b.1 + ny), (b.0 - nx, b.1 - ny), (a.0 - nx, a.1 - ny)], color);
+    canvas.fill(body.translate(0.0, 7.0), 0.0, ink);
+    canvas.fill(body, 0.0, c.rose);
+    // Bands round the drum, turning as it rolls: each a stripe in the new
+    // theme's colours, squeezed toward the drum's edges.
+    let turn = top / drum * 1.4;
+    for (k, color) in [c.gold, c.iris, c.foam].iter().enumerate() {
+        let a = turn + k as f32 * 2.1;
+        if a.cos() < 0.0 {
+            continue;
+        }
+        let y = body.y + body.h * (0.5 - 0.42 * a.sin());
+        let thick = body.h * 0.16 * a.cos().max(0.2);
+        canvas.fill(Rect::new(body.x, y - thick / 2.0, body.w, thick), 0.0, *color);
+    }
+    canvas.ink(body, 0.0);
+    // The cat: dropping onto the roller, then sitting, then running on it.
+    let drop = Easing::OutCubic.apply(((since - 0.12) / (ARRIVE - 0.12)).clamp(0.0, 1.0));
+    if drop <= 0.0 {
+        return;
+    }
+    let running = rolled > 0.0;
+    let pose = kirei_ui::cat::Pose {
+        lift: (1.0 - drop) * (body.y + 12.0 * u),
+        crouch: 0.0,
+        paw: if running { 0.0 } else { ((since * 3.0).sin() * 0.5 + 0.5) * 0.3 },
+        step: if running { since * 22.0 } else { 0.0 },
+    };
+    kirei_ui::cat::cat(canvas, w / 2.0, body.y, u, 1.0, since, c.gold, ink, pose);
 }
 
 /// The curtain's stripes, back to front: the last is the ground.
@@ -402,15 +346,14 @@ mod tests {
         }
     }
 
-    /// The peel: the old screen whole at the start, gone at the end, and
-    /// partway, gone at the bottom right while the top left still stands.
+    /// The roll: the old screen whole while the cat waits, half new
+    /// halfway, all new at the end.
     #[test]
-    fn the_old_screen_peels_away() {
+    fn the_cat_rolls_the_new_theme_down() {
         let ctx = Context::load_from(Paths::rooted("/nonexistent/kirei-splash"));
         let mut text = TextEngine::new(&ctx.config.appearance);
         let dir = std::env::var_os("KIREI_PREVIEW").map(std::path::PathBuf::from);
         let theme = ctx.themes.get("strawberry-milk").unwrap().clone();
-        // A stand-in for a dark screen: rows of windows on a night ground.
         let (w, h) = (960u32, 540u32);
         let mut rgba = vec![0u8; (w * h * 4) as usize];
         for y in 0..h {
@@ -422,20 +365,21 @@ mod tests {
             }
         }
         let still = kirei_ui::still::Still { name: None, width: w, height: h, rgba };
-        for (n, t) in [0.0f32, 0.15, 0.3, 0.5, 0.7, 0.85, 1.0].into_iter().enumerate() {
-            let image = Offscreen::render(&mut text, (w, h), 1, |canvas| wipe(canvas, &theme, &still, t));
+        let frames = [(0.15f32, 0.0f32), (0.35, 0.0), (0.8, 0.0), (1.0, 0.25), (1.2, 0.5), (1.4, 0.75), (1.7, 1.0)];
+        for (n, (since, rolled)) in frames.into_iter().enumerate() {
+            let image = Offscreen::render(&mut text, (w, h), 1, |canvas| roll(canvas, &theme, &still, since, rolled));
             if let Some(dir) = &dir {
-                image.save_png(dir.join(format!("peel-{n}.png"))).unwrap();
+                image.save_png(dir.join(format!("roll-{n}.png"))).unwrap();
             }
-            if t == 0.0 {
-                assert_eq!(image.pixel(w - 2, h - 2)[3], 255);
+            if rolled == 0.0 {
+                assert_eq!(image.pixel(w / 2, h - 2)[3], 255);
             }
-            if t == 0.5 {
-                assert_eq!(image.pixel(w - 2, h - 2)[3], 0, "the corner has come away");
-                assert_eq!(image.pixel(2, 2)[3], 255, "the far corner still stands");
+            if rolled == 0.5 {
+                assert_eq!(image.pixel(4, 20)[3], 0, "painted at the top");
+                assert_eq!(image.pixel(4, h - 2)[3], 255, "not yet at the bottom");
             }
-            if t == 1.0 {
-                assert_eq!(image.pixel(2, 2)[3], 0);
+            if rolled == 1.0 {
+                assert_eq!(image.pixel(w / 2, h - 2)[3], 0);
             }
         }
     }
