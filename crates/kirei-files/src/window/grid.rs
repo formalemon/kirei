@@ -134,7 +134,7 @@ impl Files {
         // Tiles are spread across the width, the gaps shared out evenly.
         let spare = (list.w - 2.0 * space::LG - columns as f32 * cell_w) / columns as f32;
         let x0 = list.x + space::LG + spare / 2.0;
-        let cursor = self.pane.cursor();
+        let cursor = self.pane.cursor().filter(|_| self.cursor_shown);
         let zoom = ZOOMS[self.zoom];
         let mut wanted = Vec::new();
         let mut hits = Vec::new();

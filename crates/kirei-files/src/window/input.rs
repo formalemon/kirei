@@ -1486,7 +1486,7 @@ impl Files {
                 if let Some(picker) = &mut self.picker {
                     picker.typing_name = false;
                 }
-                if self.pane.set_cursor(row) {
+                if self.pane.set_cursor(row) || !self.cursor_shown {
                     self.follow_cursor(now);
                 }
                 // Held and moved, this row (or what's chosen) is dragged.

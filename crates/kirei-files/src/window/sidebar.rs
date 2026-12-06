@@ -16,7 +16,7 @@ use std::{
     thread,
 };
 
-use kirei_core::style::{icon, opacity, radius, space, stroke, type_scale};
+use kirei_core::style::{icon, opacity, radius, space, type_scale};
 use kirei_fs::{
     bookmarks::{self, Bookmarks},
     format, places, trash,
@@ -221,10 +221,11 @@ impl Files {
         let edge_color = if self.sidebar.is_dragging() || self.hover == Some(Hit::SidebarEdge) {
             accent.alpha(0.5)
         } else {
-            colors.highlight_low
+            kirei_core::look::ink()
         };
+        // Inked off from the files, like every kirei edge.
         canvas.fill(
-            Rect::new(area.right() - 1.0, area.y, stroke::HAIRLINE, area.h),
+            Rect::new(area.right() - 2.0, area.y, 2.0, area.h),
             0.0,
             edge_color,
         );
@@ -305,7 +306,8 @@ impl Files {
             &mut y,
             "Computer",
             icon::DRIVE,
-            location == root,
+            // Recent is listed under "/" too: only the folder itself.
+            in_folder && location == root,
             Hit::Place(root.clone()),
             false,
         );
@@ -461,7 +463,7 @@ impl Files {
         if here {
             kirei_ui::sticker::chosen(canvas, rect.inset(2.0), accent.alpha(opacity::TINT), accent);
         } else if self.hover.as_ref() == Some(&hit) {
-            canvas.fill(rect, radius::CONTROL, colors.highlight_low);
+            canvas.fill(rect.inset(2.0), 0.0, colors.highlight_low);
         }
         let inner = rect.inset_xy(space::MD, 0.0);
         let color = if here { accent } else { colors.subtle };

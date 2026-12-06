@@ -260,6 +260,9 @@ pub struct Files {
     scroll: Scroll,
     /// Where the cursor's highlight is drawn, gliding between rows.
     highlight: Tween<f32>,
+    /// Whether the cursor is shown: not until a key or a click puts it
+    /// somewhere. A folder opens with nothing picked out.
+    cursor_shown: bool,
     hover: Option<Hit>,
     hits: Vec<(Rect, Hit)>,
     clicks: Clicks,
@@ -390,6 +393,7 @@ impl Files {
             size: (960.0, 640.0),
             scroll: Scroll::default(),
             highlight: Tween::new(0.0),
+            cursor_shown: false,
             hover: None,
             hits: Vec::new(),
             clicks: Clicks::default(),
@@ -526,6 +530,7 @@ impl Files {
         // from where the last one's was.
         self.scroll.to(0.0, None, Instant::now());
         self.highlight.jump(0.0);
+        self.cursor_shown = false;
         self.hover = None;
         self.anchor = None;
         // The pane starts the new folder unfiltered; so does the field.
@@ -607,6 +612,10 @@ impl Files {
     /// Enter, or a double-click: go into a folder; open a file, or, in a
     /// picker, choose it.
     fn open(&mut self, cx: &mut Cx<'_>) {
+        // Nothing picked out yet: Enter has nothing to open.
+        if !self.cursor_shown {
+            return;
+        }
         match (self.pane.open(), self.picker.is_some()) {
             (Some(Open::Dir(path)), _) => self.navigate(path),
             // A file inside an archive: a copy, taken out.
@@ -727,6 +736,7 @@ impl Files {
     /// After the cursor moved: glide the highlight there, and scroll just
     /// enough to keep it in view.
     fn follow_cursor(&mut self, now: Instant) {
+        self.cursor_shown = true;
         let Some(row) = self.pane.cursor() else {
             return;
         };

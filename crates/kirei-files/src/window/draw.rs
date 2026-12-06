@@ -518,7 +518,7 @@ impl Files {
         let first = (scroll / row_height).floor().max(0.0) as usize;
         let last = (((scroll + list.h) / row_height).ceil() as usize).min(self.pane.len());
         let zone = (self.machine.now)();
-        let cursor = self.pane.cursor();
+        let cursor = self.pane.cursor().filter(|_| self.cursor_shown);
         let highlight = self.highlight.get(now);
         let chosen = colors.iris;
 
@@ -568,9 +568,10 @@ impl Files {
                 let path = self.pane.path(row);
                 let selected = self.selection.contains(&path);
                 if selected {
-                    canvas.fill(band, radius::CONTROL, chosen.alpha(opacity::TINT));
+                    // Chosen: inked, on iris's shadow.
+                    kirei_ui::sticker::chosen(canvas, band.inset(2.0), chosen.alpha(opacity::TINT), chosen);
                 } else if self.hover == Some(Hit::Row(row)) && cursor != Some(row) {
-                    canvas.fill(band, radius::CONTROL, colors.highlight_low);
+                    canvas.fill(band.inset(2.0), 0.0, colors.highlight_low);
                 }
                 let entry = *self.pane.entry(row);
                 let dir = entry.kind.is_dir();
@@ -597,7 +598,15 @@ impl Files {
                 } else {
                     (icon::FILE, kind.color(&colors, accent))
                 };
-                canvas.icon(icon, 18.0, faded(icon_color), columns.icon, Align::Center);
+                // A little inked chip in the kind's colour, the glyph in ink.
+                let chip = Rect::new(
+                    columns.icon.x + (columns.icon.w - 24.0) / 2.0,
+                    columns.icon.y + (columns.icon.h - 24.0) / 2.0,
+                    24.0,
+                    24.0,
+                );
+                kirei_ui::sticker::chip(canvas, chip, faded(icon_color));
+                canvas.icon(icon, 15.0, kirei_ui::sticker::on_chip(), chip, Align::Center);
                 if renaming.as_ref() == Some(&path) {
                     rename_at = Some(columns.name);
                 } else {
