@@ -85,6 +85,8 @@ const PAD: f32 = space::LG;
 /// highlights — and between the tiles and the rows: one line all round.
 const EDGE: f32 = space::SM;
 const TILE_HEIGHT: f32 = 60.0;
+/// The first page's header: kirei's stamp and the theme's name.
+const HEADER: f32 = 34.0;
 const ROW_HEIGHT: f32 = 44.0;
 const NOTICE_HEIGHT: f32 = 28.0;
 /// The dots at the foot of the pages a swipe moves between.
@@ -752,7 +754,7 @@ impl Panel {
             Page::Main => {
                 let tile_rows = draw::tiles(&self.hardware, self.switches()).len();
                 let tiles = tile_rows as f32 * (TILE_HEIGHT + EDGE);
-                EDGE + tiles + rows(self.visible_rows()) + notice + DOTS_HEIGHT + space::SM
+                EDGE + HEADER + tiles + rows(self.visible_rows()) + notice + DOTS_HEIGHT + space::SM
             }
             Page::Settings => EDGE + rows(self.visible_rows()) + notice + DOTS_HEIGHT + space::SM,
             _ => {
@@ -768,7 +770,7 @@ impl Panel {
         let longest = MAX_SOUND_ROWS.max(MAX_ROWS + 1);
         let list = space::SM + ROW_HEIGHT + space::XS + longest as f32 * ROW_HEIGHT;
         // Tiles, two sliders, three rows.
-        let main = EDGE + TILE_HEIGHT + EDGE + 5.0 * ROW_HEIGHT + DOTS_HEIGHT;
+        let main = EDGE + HEADER + TILE_HEIGHT + EDGE + 5.0 * ROW_HEIGHT + DOTS_HEIGHT;
         list.max(main) + NOTICE_HEIGHT + space::SM
     }
 

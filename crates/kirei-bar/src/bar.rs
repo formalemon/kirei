@@ -1248,6 +1248,8 @@ impl Bar {
         let widths: Vec<f32> = items
             .iter()
             .map(|item| match (item, self.figure(*item)) {
+                // kirei's signal is wider than the arcs it replaces.
+                (Item::Network(Link::Wifi { .. }), Some(_)) => (scale.icon() * 1.3).round(),
                 (_, Some(figure)) => scale.width(figure),
                 (Item::Battery(charge), None) => label.as_ref().map_or(0.0, |label| {
                     battery.width(canvas.measure(label).w + sign, charge.plugged)
@@ -1363,15 +1365,7 @@ impl Bar {
                         }
                     }
                 }
-                // A ticket's tear line between one reading and the next.
-                if n + 1 < count {
-                    let line = x + width + scale.gap() / 2.0 - 0.5;
-                    let mut y = island.y + 5.0;
-                    while y < island.bottom() - 5.0 {
-                        canvas.fill(Rect::new(line, y, 1.5, 3.0), 0.0, colors.subtle.alpha(0.7));
-                        y += 6.0;
-                    }
-                }
+                let _ = (n, count);
                 x += width + scale.gap();
             }
         });

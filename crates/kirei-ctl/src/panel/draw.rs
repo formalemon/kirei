@@ -21,7 +21,7 @@ use kirei_ui::{
 
 use super::{
     DOTS_HEIGHT, Dial, EDGE, Hit, Item, NOTICE_HEIGHT, PAD, Page, Panel, ROW_HEIGHT, SIDE_BY_SIDE,
-    Section, TILE_HEIGHT, Timer, bluetooth_summary, duration, wifi_summary,
+    HEADER, Section, TILE_HEIGHT, Timer, bluetooth_summary, duration, wifi_summary,
 };
 use crate::{
     cli::{Edge, PanelMode},
@@ -311,6 +311,24 @@ impl Panel {
         let mut y = card.y + EDGE;
         self.steaming = false;
 
+        // The header: kirei's stamp, tilted a little, and the theme's name.
+        {
+            let ink = kirei_core::look::ink();
+            let word = Text::new("kirei", look.small, colors.base).bold();
+            let w = canvas.measure(&word).w + 2.0 * space::SM;
+            let tag = Rect::new(inner.x, y + 2.0, w, HEADER - 10.0);
+            canvas.with_tilt(-3.0, tag.x + tag.w / 2.0, tag.y + tag.h / 2.0, |canvas| {
+                canvas.fill(tag.translate(3.0, 3.0), 0.0, ink);
+                canvas.fill(tag, 0.0, look.accent);
+                canvas.ink(tag, 0.0);
+                canvas.text_in(&word, tag, Align::Center);
+            });
+            let lower = self.ctx.theme.name.to_lowercase();
+            let name = Text::new(&lower, look.small, colors.subtle).medium();
+            canvas.text_in(&name, Rect::new(tag.right(), tag.y, inner.right() - tag.right(), tag.h), Align::End);
+            y += HEADER;
+        }
+
         for tiles in tiles(&self.hardware, self.switches()) {
             let gap = space::SM;
             let width = (inner.w - gap) / 2.0;
@@ -588,12 +606,27 @@ impl Panel {
         };
         let dim = if available { 1.0 } else { opacity::DISABLED };
 
+        // A sticker row: a strip on a hard shadow, the icon on a chip of
+        // the row's own colour.
+        let own = match page {
+            Page::Wifi => colors.foam,
+            Page::Bluetooth => colors.iris,
+            Page::Displays => colors.gold,
+            _ => colors.rose,
+        };
+        let strip = row.inset_xy(0.0, 6.0);
+        canvas.fill(strip.translate(3.0, 3.0), 0.0, kirei_core::look::cast());
+        canvas.fill(strip, 0.0, colors.overlay);
+        canvas.ink(strip, 0.0);
+        let chip = Rect::new(strip.x, strip.y, look.icon_width + space::SM, strip.h);
+        canvas.fill(chip, 0.0, own.alpha(dim));
+        canvas.ink(chip, 0.0);
         canvas.icon(
             glyph,
             look.icon,
-            colors.subtle.alpha(dim),
-            content,
-            Align::Start,
+            colors.base,
+            chip,
+            Align::Center,
         );
         let mut right = content.right();
         if available {

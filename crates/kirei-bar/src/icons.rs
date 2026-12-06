@@ -139,21 +139,22 @@ pub fn draw_live(
 /// up one after another. `lit` is the bars' fill.
 pub fn signal(canvas: &mut Canvas<'_>, rect: Rect, bars: u8, since: f32, lit: Rgba, quiet: Rgba) {
     let ink = kirei_core::look::ink();
-    let gap = (rect.w * 0.08).max(1.0).round();
-    let w = ((rect.w - 3.0 * gap) / 4.0).floor().max(2.0);
+    // Four steps, each outlined in ink: those the signal reaches filled,
+    // the rest hollow. Whole pixels, so the edges stay crisp.
+    let gap = 1.0;
+    let w = ((rect.w - 3.0 * gap) / 4.0).floor().max(3.0);
     let left = rect.x + ((rect.w - (4.0 * w + 3.0 * gap)) / 2.0).round();
     for i in 0..4u8 {
         let delay = f32::from(i) * 0.06;
         let p = ((since - delay) / 0.22).clamp(0.0, 1.0);
         let rise = kirei_core::Easing::OutBack.apply(p);
-        let full = rect.h * (0.4 + 0.2 * f32::from(i));
-        let h = (full * rise).max(2.0);
+        let full = (rect.h * (0.35 + 0.65 * f32::from(i) / 3.0)).round();
+        let h = (full * rise).max(3.0).round();
         let bar = Rect::new(left + f32::from(i) * (w + gap), rect.bottom() - h, w, h);
         let on = i < bars;
-        canvas.fill(bar, 0.0, if on { lit } else { quiet.alpha(0.35) });
-        if on {
-            outline(canvas, bar, ink);
-        }
+        canvas.fill(bar, 0.0, ink);
+        let inner = bar.inset(1.0);
+        canvas.fill(inner, 0.0, if on { lit } else { quiet.alpha(0.25) });
     }
 }
 
