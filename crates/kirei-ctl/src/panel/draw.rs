@@ -319,20 +319,33 @@ impl Panel {
                 // A switch that's on is lit in the accent.
                 // A switch that's on is a block of the accent on a short
                 // shadow; the rest are plain, inked.
+                // Each tile has its own colour: a sticker of it when on, a
+                // band of it down the edge of a reading, nothing when off.
+                let own = match tile.icon.figure {
+                    kirei_core::Figure::Bell => colors.iris,
+                    kirei_core::Figure::Cup => colors.rose,
+                    kirei_core::Figure::Bolt => colors.gold,
+                    _ => colors.foam,
+                };
                 let lit = tile.on == Some(true);
-                let fill = if lit { look.accent } else { colors.overlay };
-                if lit {
-                    canvas.fill(rect.translate(3.0, 3.0), 0.0, kirei_core::look::ink());
+                let fill = if lit { own } else { colors.overlay };
+                let ink = kirei_core::look::ink();
+                // Every tile sits on a hard shadow: ink under a lit one, the
+                // theme's cast under the rest.
+                let cast = if lit { ink } else { kirei_core::look::cast() };
+                canvas.fill(rect.translate(4.0, 4.0), 0.0, cast);
+                canvas.fill(rect, 0.0, fill);
+                if tile.on.is_none() {
+                    canvas.fill(Rect::new(rect.x, rect.y, 6.0, rect.h), 0.0, own);
                 }
-                canvas.fill(rect, radius::CONTROL, fill);
                 canvas.ink(rect, 0.0);
                 let (words, quiet) = if lit {
-                    (colors.base, colors.base.mix(look.accent, 0.25))
+                    (colors.base, colors.base.mix(own, 0.3))
                 } else {
                     (colors.text, colors.subtle)
                 };
                 // Words in line with the rows' icons below.
-                let content = rect.inset_xy(space::SM, space::SM);
+                let content = rect.inset_xy(space::SM + 4.0, space::SM);
                 let top = Rect::new(content.x, content.y, content.w, content.h / 2.0);
                 let bottom = top.translate(0.0, content.h / 2.0);
                 // The reading comes first: its glyph is drawn only if there
@@ -349,7 +362,7 @@ impl Panel {
                 let tint = match tile.on {
                     Some(false) => colors.subtle,
                     Some(true) => colors.base,
-                    None => look.accent,
+                    None => own,
                 };
                 if canvas.glyphs() && width + space::SM + tile_icon <= content.w {
                     // Kept awake: the steam over the cup drifts.
@@ -364,8 +377,14 @@ impl Panel {
                     canvas.icon_live(tile.icon, tile_icon, tint, top, Align::End, live);
                 }
                 canvas.text_in(&value, top, Align::Start);
+                // A short label (on, off) is a small stamp, in capitals.
+                let label = if tile.label.chars().count() <= 4 {
+                    tile.label.to_uppercase()
+                } else {
+                    tile.label.clone()
+                };
                 canvas.text_in(
-                    &Text::new(&tile.label, look.small, quiet),
+                    &Text::new(&label, look.small * 0.9, quiet).medium(),
                     bottom,
                     Align::Start,
                 );
@@ -457,15 +476,29 @@ impl Panel {
         // fill ending in a line of ink. A muted level keeps its place but
         // goes quiet.
         const KNOB: f32 = 0.0;
-        const BAR: f32 = 16.0;
+        const BAR: f32 = 22.0;
         let track = Rect::new(left, content.y + (content.h - BAR) / 2.0, right - left, BAR);
         let knob = track.x + track.w * f32::from(percent.min(100)) / 100.0;
+        canvas.fill(track.translate(3.0, 3.0), 0.0, kirei_core::look::cast());
         canvas.fill(track, 0.0, colors.base);
-        let fill = if muted { colors.muted } else { look.accent };
+        let fill = if muted {
+            colors.muted
+        } else if dial == Dial::Brightness {
+            colors.gold
+        } else {
+            look.accent
+        };
         let level = Rect::new(track.x, track.y, knob - track.x, track.h);
         canvas.fill(level, 0.0, fill);
         if level.w > 1.0 {
             canvas.fill(Rect::new(knob - 2.0, track.y, 2.0, track.h), 0.0, kirei_core::look::ink());
+        }
+        // Ticks every quarter, printed on the empty part.
+        for q in 1..4 {
+            let x = (track.x + track.w * q as f32 / 4.0).round();
+            if x > knob + 2.0 {
+                canvas.fill(Rect::new(x, track.bottom() - 6.0, 1.5, 6.0), 0.0, colors.muted);
+            }
         }
         canvas.ink(track, 0.0);
         let travel = track;
@@ -1392,7 +1425,8 @@ fn paint_label(
 /// An on/off switch; `on` runs from `0` to `1` as it slides.
 fn paint_switch(canvas: &mut Canvas<'_>, rect: Rect, on: f32, look: &Look) {
     let colors = &look.colors;
-    canvas.fill(rect, 0.0, colors.highlight_med.mix(look.accent, on));
+    canvas.fill(rect.translate(2.0, 2.0), 0.0, kirei_core::look::ink().alpha(on));
+    canvas.fill(rect, 0.0, colors.highlight_med.mix(colors.foam, on));
     canvas.ink(rect, 0.0);
     let knob = rect.h - 8.0;
     let travel = rect.w - knob - 8.0;

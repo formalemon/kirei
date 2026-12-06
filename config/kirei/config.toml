@@ -18,8 +18,8 @@ cursor_size = 24
 terminal_opacity = 0.95
 
 [bar]
-# Tall enough for the big clock and the day ribbon's ruler.
-height = 44
+# Compact: the islands and the clock sit snugly in it.
+height = 36
 
 [wall]
 # Shown for every theme that has no picture of its own.

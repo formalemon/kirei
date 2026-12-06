@@ -1409,7 +1409,7 @@ fn piece(canvas: &mut Canvas<'_>, rect: Rect, fill: Rgba, solid: f32) {
 const TILT: [f32; 5] = [-2.0, 0.25, 2.0, -7.0, -2.5];
 
 /// How much larger than the bar's words the clock's time is.
-const CLOCK_SCALE: f32 = 1.45;
+const CLOCK_SCALE: f32 = 1.3;
 
 /// The day ribbon's widest: past this it is a ruler with nothing on it.
 const RIBBON_MAX: f32 = 720.0;
