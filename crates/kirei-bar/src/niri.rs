@@ -82,6 +82,32 @@ pub fn watch(mut on_change: impl FnMut(Seen) -> bool + Send + 'static) {
     }
 }
 
+/// Firefox opens Google's sign-in window untitled and names it a moment
+/// later, too late for a window rule; float it once its name shows, once.
+fn float_sign_in(window: &niri_ipc::Window, floated: &mut std::collections::HashSet<u64>) {
+    if window.is_floating || floated.contains(&window.id) || !is_sign_in(window) {
+        return;
+    }
+    floated.insert(window.id);
+    let id = Some(window.id);
+    use niri_ipc::SizeChange::SetFixed;
+    for action in [
+        Action::MoveWindowToFloating { id },
+        Action::SetWindowWidth { id, change: SetFixed(520) },
+        Action::SetWindowHeight { id, change: SetFixed(680) },
+        Action::CenterWindow { id },
+    ] {
+        let _ = act(action);
+    }
+}
+
+fn is_sign_in(window: &niri_ipc::Window) -> bool {
+    let app = window.app_id.as_deref().unwrap_or("");
+    let title = window.title.as_deref().unwrap_or("").to_lowercase();
+    app.ends_with("firefox")
+        && (title.contains("google accounts") || title.contains("accounts.google.com") || title.starts_with("sign in – google"))
+}
+
 /// Stream events until the listener goes away (`Ok`) or the socket fails.
 fn follow(on_change: &mut impl FnMut(Seen) -> bool) -> io::Result<()> {
     let mut socket = Socket::connect()?;
@@ -95,9 +121,13 @@ fn follow(on_change: &mut impl FnMut(Seen) -> bool) -> io::Result<()> {
     let mut have_windows = false;
     let mut last = None;
     let mut last_around = None;
+    let mut floated = std::collections::HashSet::new();
     loop {
         let event = read_event()?;
         have_windows |= matches!(event, Event::WindowsChanged { .. });
+        if let Event::WindowOpenedOrChanged { window } = &event {
+            float_sign_in(window, &mut floated);
+        }
         state.apply(event);
         // Niri opens the stream with the workspaces and only then the
         // windows; reporting in between would show every workspace as empty
