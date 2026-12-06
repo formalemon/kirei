@@ -293,6 +293,10 @@ pub struct Files {
     watch: Option<kirei_fs::watch::Watch>,
     running: Option<ops::Running>,
     renaming: Option<ops::Renaming>,
+    /// The folder whose ticket shows, and when it was first shown.
+    ticket: Option<(PathBuf, Instant)>,
+    /// The ticket is still arriving.
+    ticket_moving: bool,
     /// A new folder to name as soon as it's listed.
     rename_after: Option<PathBuf>,
     undo: Vec<kirei_fs::ops::Done>,
@@ -415,6 +419,8 @@ impl Files {
             watch: None,
             running: None,
             renaming: None,
+            ticket: None,
+            ticket_moving: false,
             rename_after: None,
             undo: Vec::new(),
             redo: Vec::new(),

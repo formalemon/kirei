@@ -166,6 +166,11 @@ impl<'a> Canvas<'a> {
     }
 
     /// Run `draw` with a temporary opacity.
+    /// The opacity everything is drawn at now.
+    pub fn opacity(&self) -> f32 {
+        self.opacity
+    }
+
     pub fn with_opacity(&mut self, opacity: f32, draw: impl FnOnce(&mut Self)) {
         let previous = self.opacity;
         self.set_opacity(previous * opacity);

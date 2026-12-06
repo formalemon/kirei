@@ -441,7 +441,7 @@ impl Files {
         // The columns' middle is too narrow for it.
         let columns_view = self.config.view == crate::config::View::Columns;
         let area = if self.pane.source().is_folder() && !columns_view && area.h - BANNER > needed {
-            self.draw_banner(canvas, Rect::new(area.x, area.y, area.w, BANNER));
+            self.ticket_moving = self.draw_banner(canvas, Rect::new(area.x, area.y, area.w, BANNER), now);
             Rect::new(area.x, area.y + BANNER, area.w, area.h - BANNER)
         } else {
             area
@@ -534,7 +534,7 @@ impl Files {
             _ => {}
         }
         if grid {
-            return self.draw_grid(canvas, list, now);
+            return self.draw_grid(canvas, list, now) || self.ticket_moving;
         }
 
         let scroll = self.scroll.get(now);
@@ -722,7 +722,7 @@ impl Files {
             let strip = Rect::new(list.right() - 14.0, list.y, 14.0, list.h);
             self.hits.push((strip, Hit::ScrollBar));
         }
-        self.scroll.is_animating(now) || self.highlight.is_animating(now)
+        self.scroll.is_animating(now) || self.highlight.is_animating(now) || self.ticket_moving
     }
 
     /// The picker's bar: what's chosen (or the name to save as) on the
@@ -1216,15 +1216,27 @@ impl Files {
     /// The folder's ticket: an accent chip, its name large, what's in it,
     /// and on the right its fingerprint — a bar of what kinds of file make
     /// it up, each in its colour.
-    fn draw_banner(&mut self, canvas: &mut Canvas<'_>, area: Rect) {
+    fn draw_banner(&mut self, canvas: &mut Canvas<'_>, area: Rect, now: Instant) -> bool {
+        // A new folder: its ticket is stamped in afresh.
+        let here = self.pane.location().to_owned();
+        // (The first folder needs none: the window stamps in with it.)
+        if self.ticket.as_ref().is_none_or(|(path, _)| *path != here) {
+            let fresh = self.ticket.is_some() && self.ctx.motion.is_enabled();
+            let at = if fresh { now } else { now.checked_sub(std::time::Duration::from_secs(1)).unwrap_or(now) };
+            self.ticket = Some((here, at));
+        }
+        let since = self.ticket.as_ref().map_or(1.0, |(_, at)| now.saturating_duration_since(*at).as_secs_f32());
+        let ease = |delay: f32, length: f32| kirei_core::Easing::OutCubic.apply(((since - delay) / length).clamp(0.0, 1.0));
+        let (stamp, words, fill) = (ease(0.0, 0.18), ease(0.05, 0.2), ease(0.1, 0.32));
         let colors = self.ctx.theme.colors.clone();
         let accent = self.ctx.accent();
         let ink = kirei_core::look::ink();
         let body = self.font(type_scale::BODY);
         let small = self.font(type_scale::SMALL);
         let inner = area.inset_xy(space::LG, space::MD);
-        let chip = Rect::new(inner.x, inner.y + (inner.h - 40.0) / 2.0, 40.0, 40.0);
-        canvas.fill(chip.translate(3.0, 3.0), 0.0, kirei_core::look::cast());
+        let rest = Rect::new(inner.x, inner.y + (inner.h - 40.0) / 2.0, 40.0, 40.0);
+        canvas.fill(rest.translate(3.0, 3.0), 0.0, kirei_core::look::cast());
+        let chip = rest.translate(-(1.0 - stamp) * 10.0, -(1.0 - stamp) * 10.0);
         canvas.fill(chip, 0.0, accent);
         canvas.ink(chip, 0.0);
         canvas.icon(icon::FOLDER, 20.0, ink, chip, Align::Center);
@@ -1260,9 +1272,11 @@ impl Files {
         if said.is_empty() {
             said.push("empty".to_owned());
         }
-        let text_x = chip.right() + space::MD;
+        let text_x = rest.right() + space::MD - (1.0 - words) * 12.0;
         let bar_w = (inner.w * 0.28).clamp(0.0, 260.0);
         let room = (inner.right() - bar_w - space::XL - text_x).max(40.0);
+        let shown = canvas.opacity();
+        canvas.set_opacity(shown * words);
         canvas.text_in(
             &Text::new(&name, body * 1.45, colors.text).bold().max_width(room),
             Rect::new(text_x, inner.y - 2.0, room, inner.h * 0.6),
@@ -1273,6 +1287,7 @@ impl Files {
             Rect::new(text_x, inner.y + inner.h * 0.58, room, inner.h * 0.42),
             Align::Start,
         );
+        canvas.set_opacity(shown);
         // The fingerprint.
         let total: usize = counts.iter().sum();
         if bar_w >= 80.0 && total > 0 {
@@ -1295,11 +1310,16 @@ impl Files {
                 if n == 0 {
                     continue;
                 }
+                // Filling in from the left as the ticket arrives.
                 let w = bar.w * n as f32 / total as f32;
-                canvas.fill(Rect::new(x, bar.y, w + 0.5, bar.h), 0.0, kind.color(&colors, accent));
+                let end = (bar.x + bar.w * fill).min(x + w + 0.5);
+                if end > x {
+                    canvas.fill(Rect::new(x, bar.y, end - x, bar.h), 0.0, kind.color(&colors, accent));
+                }
                 x += w;
             }
             canvas.ink(bar, 0.0);
         }
+        since < 0.45
     }
 }

@@ -58,6 +58,9 @@ pub struct List {
     /// The rows drawn last frame.
     drawn: Vec<Rect>,
     motion: Motion,
+    /// When rows last came into an empty list: they arrive one after
+    /// another from then.
+    arrived: Option<Instant>,
 }
 
 /// One row as drawn: the result it shows, the room for its insides, and
@@ -67,7 +70,13 @@ pub struct Row {
     pub index: usize,
     pub content: Rect,
     pub chosen: bool,
+    /// How far it has arrived: `0` not yet, `1` in place.
+    pub arrive: f32,
 }
+
+/// Between one row arriving and the next, and how long each takes.
+const STAGGER: f32 = 0.028;
+const ARRIVE: f32 = 0.14;
 
 impl List {
     /// An empty list, showing at most `most` rows at once.
@@ -81,11 +90,15 @@ impl List {
             height: Tween::new(0.0),
             drawn: Vec::new(),
             motion: *motion,
+            arrived: None,
         }
     }
 
     /// The results are new: `count` of them, the first one chosen.
     pub fn reset(&mut self, count: usize) {
+        if self.count == 0 && count > 0 && self.motion.is_enabled() {
+            self.arrived = Some(Instant::now());
+        }
         self.count = count;
         self.selected = 0;
         self.offset = 0;
@@ -183,7 +196,11 @@ impl List {
 
     /// Whether the highlight or the height is still moving.
     pub fn is_animating(&self, now: Instant) -> bool {
-        self.highlight.is_animating(now) || self.height.is_animating(now)
+        self.highlight.is_animating(now)
+            || self.height.is_animating(now)
+            || self.arrived.is_some_and(|at| {
+                now.saturating_duration_since(at).as_secs_f32() < ARRIVE + STAGGER * self.most as f32
+            })
     }
 
     /// Draw the highlight under the field of `card`, and lay out the rows
@@ -216,10 +233,15 @@ impl List {
             }
             self.drawn.push(row);
             let index = self.offset + slot;
+            let arrive = self.arrived.map_or(1.0, |at| {
+                let t = (now.saturating_duration_since(at).as_secs_f32() - slot as f32 * STAGGER) / ARRIVE;
+                kirei_core::Easing::OutCubic.apply(t.clamp(0.0, 1.0))
+            });
             rows.push(Row {
                 index,
-                content: row.inset_xy(space::SM, 0.0),
+                content: row.inset_xy(space::SM, 0.0).translate(-(1.0 - arrive) * 14.0, 0.0),
                 chosen: index == self.selected,
+                arrive,
             });
         }
         rows

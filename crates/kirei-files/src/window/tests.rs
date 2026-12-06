@@ -110,8 +110,12 @@ fn files() -> Files {
 fn render(files: &mut Files, size: (u32, u32)) -> Offscreen {
     let later = Instant::now() + Duration::from_secs(2);
     let mut text = TextEngine::new(&files.ctx.config.appearance);
+    // A folder's ticket stamps in when first drawn: let it settle.
     Offscreen::render(&mut text, size, 2, |canvas| {
-        assert_eq!(files.draw_window(canvas, later), Paint::Idle);
+        files.draw_window(canvas, later);
+    });
+    Offscreen::render(&mut text, size, 2, |canvas| {
+        assert_eq!(files.draw_window(canvas, later + Duration::from_secs(1)), Paint::Idle);
     })
 }
 

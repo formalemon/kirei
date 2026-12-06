@@ -904,7 +904,10 @@ impl UiApp for Launcher {
             search::note(canvas, card, "No matches", &look);
         }
         let pattern = fuzzy::Pattern::new(self.query());
+        let shown = canvas.opacity();
         for row in rows {
+            // Arriving one after another: each row's words come in with it.
+            canvas.set_opacity(shown * row.arrive);
             let entry = &self.results[row.index];
             let chip = search::chip(row.content);
             let location;
