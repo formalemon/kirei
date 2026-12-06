@@ -35,6 +35,7 @@ const PARTS: &[(&str, &str)] = &[
     ("notify", "notifications"),
     ("play", "what's playing"),
     ("power", "power menu"),
+    ("settings", "every setting, in one window"),
     ("view", "photos and videos"),
     ("wall", "wallpaper"),
 ];
@@ -65,6 +66,7 @@ fn run(part: &str) -> Option<ExitCode> {
         "notify" => kirei_notify::main(),
         "play" => kirei_play::main(),
         "power" => kirei_power::main(),
+        "settings" => kirei_settings::main(),
         "view" => kirei_view::main(),
         "wall" => kirei_wall::main(),
         _ => return None,

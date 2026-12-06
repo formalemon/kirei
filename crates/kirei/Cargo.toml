@@ -28,6 +28,7 @@ kirei-lock = { path = "../kirei-lock" }
 kirei-notify = { path = "../kirei-notify" }
 kirei-play = { path = "../kirei-play" }
 kirei-power = { path = "../kirei-power" }
+kirei-settings = { path = "../kirei-settings" }
 kirei-view = { path = "../kirei-view" }
 kirei-wall = { path = "../kirei-wall" }
 

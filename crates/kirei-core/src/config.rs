@@ -159,7 +159,17 @@ impl Config {
     /// Lay the settings chosen in the interface ([`crate::chosen`]) over
     /// the tools' tables.
     pub(crate) fn overlay_chosen(&mut self, paths: &Paths) -> Result<(), String> {
-        crate::chosen::overlay(paths, &mut self.sections)
+        crate::chosen::overlay(paths, &mut self.sections)?;
+        // [motion] is kirei's own, not a tool's: what was chosen for it
+        // goes over the typed table.
+        if let Some(toml::Value::Table(chosen)) = self.sections.remove("motion") {
+            let mut table = toml::Table::try_from(self.motion).map_err(|err| err.to_string())?;
+            table.extend(chosen);
+            self.motion = toml::Value::Table(table)
+                .try_into()
+                .map_err(|err: toml::de::Error| format!("[motion] as chosen: {err}"))?;
+        }
+        Ok(())
     }
 
     /// A tool's own table, or its defaults when the table is absent.

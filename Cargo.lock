@@ -982,6 +982,7 @@ dependencies = [
  "kirei-notify",
  "kirei-play",
  "kirei-power",
+ "kirei-settings",
  "kirei-view",
  "kirei-wall",
 ]
@@ -1234,6 +1235,15 @@ version = "0.7.3"
 dependencies = [
  "libm",
  "png",
+]
+
+[[package]]
+name = "kirei-settings"
+version = "0.7.3"
+dependencies = [
+ "kirei-core",
+ "kirei-ui",
+ "toml",
 ]
 
 [[package]]

@@ -1,0 +1,10 @@
+// kirei-settings: every setting, in one window.
+
+binds {
+    Mod+Comma hotkey-overlay-title="Settings: kirei-settings" { spawn "kirei-settings"; }
+}
+
+window-rule {
+    match app-id="^kirei-settings$"
+    open-floating true
+}
