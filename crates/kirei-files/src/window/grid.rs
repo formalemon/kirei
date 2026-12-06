@@ -150,12 +150,11 @@ impl Files {
                 let path = self.pane.path(index);
                 let entry = *self.pane.entry(index);
                 let selected = self.selection.contains(&path);
-                // Each tile a polaroid stuck down; the one
-                // under the cursor or the pointer straightens and lifts, on
-                // the accent's shadow (a chosen one's on iris).
+                // Each tile a polaroid lying flat; only the one clicked (the
+                // cursor's) or chosen lifts, on the accent's shadow (a chosen
+                // one's on iris).
                 let here = cursor == Some(index) && !self.behind;
-                let hovered = self.hover == Some(Hit::Row(index));
-                let lift = if here { 4.0 } else if hovered { 2.0 } else { 0.0 };
+                let lift = if here || selected { 4.0 } else { 0.0 };
                 let card = tile.inset(4.0).translate(-lift, -lift);
                 let shadow = if selected {
                     colors.iris
@@ -164,7 +163,9 @@ impl Files {
                 } else {
                     kirei_core::look::cast()
                 };
-                canvas.fill(card.translate(4.0 + lift, 4.0 + lift), 0.0, shadow);
+                if lift > 0.0 {
+                    canvas.fill(card.translate(4.0 + lift, 4.0 + lift), 0.0, shadow);
+                }
                 canvas.fill(card, 0.0, if selected { colors.iris.mix(colors.surface, 0.8) } else { colors.surface });
                 canvas.ink(card, 0.0);
                 // What's on the card lifts with it.
