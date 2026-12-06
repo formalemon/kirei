@@ -1805,7 +1805,8 @@ impl App for Bar {
                     let _ = inner_full;
                     let sea = if awake { 0.2 } else { 0.5 };
                     let dry = inner.x + inner.w * crate::stage::dry_from(sea, playing);
-                    let boards = playing.then_some(dry);
+                    // Always wholly on the sand in view.
+                    let boards = playing.then_some(dry.min(inner.right() - inner.h * 1.35));
                     let beach_s = if playing { play_s } else { 99.0 };
                     crate::stage::beach(canvas, inner, t, beach_s, &colors, sea, playing, boards);
                     if awake {

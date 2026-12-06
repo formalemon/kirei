@@ -466,14 +466,12 @@ impl Files {
             canvas.fill(rect.inset(2.0), 0.0, colors.highlight_low);
         }
         let inner = rect.inset_xy(space::MD, 0.0);
-        let color = if here { accent } else { colors.subtle };
-        canvas.icon(
-            icon,
-            16.0,
-            color,
-            Rect::new(inner.x, inner.y, 18.0, inner.h),
-            Align::Start,
-        );
+        // The place's glyph on a small inked chip, as in the list: the
+        // accent where we are.
+        let chip = Rect::new(inner.x - 2.0, inner.y + (inner.h - 22.0) / 2.0, 22.0, 22.0);
+        kirei_ui::sticker::chip(canvas, chip, if here { accent } else { colors.overlay });
+        let color = if here { kirei_ui::sticker::on_chip() } else { colors.text };
+        canvas.icon(icon, 14.0, color, chip, Align::Center);
         let ink = if busy {
             colors.muted
         } else if here {
@@ -511,15 +509,12 @@ impl Files {
             row.w - 2.0 * space::MD - 18.0 - space::MD - 30.0,
             2.0,
         );
-        canvas.pill(bar, colors.highlight_med);
+        canvas.fill(bar, 0.0, colors.highlight_med);
         let fill = if used > 0.9 {
             colors.love
         } else {
             colors.subtle
         };
-        canvas.pill(
-            Rect::new(bar.x, bar.y, (bar.w * used).max(2.0), bar.h),
-            fill,
-        );
+        canvas.fill(Rect::new(bar.x, bar.y, (bar.w * used).max(2.0), bar.h), 0.0, fill);
     }
 }

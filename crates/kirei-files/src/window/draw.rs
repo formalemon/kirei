@@ -161,8 +161,17 @@ impl Files {
             ),
         ] {
             let rect = Rect::new(x, area.y + (area.h - button) / 2.0, button, button);
-            if enabled && self.hover.as_ref() == Some(&hit) {
-                canvas.fill(rect, radius::CONTROL, colors.highlight_low);
+            // A small sticker while it can be pressed; under the pointer it
+            // lifts toward the accent.
+            let rect = rect.inset(2.0);
+            if enabled {
+                let hovered = self.hover.as_ref() == Some(&hit);
+                kirei_ui::sticker::sticker_on(
+                    canvas,
+                    rect,
+                    colors.overlay,
+                    if hovered { accent } else { kirei_core::look::cast() },
+                );
             }
             let color = if enabled {
                 colors.text
@@ -173,7 +182,7 @@ impl Files {
             if enabled {
                 self.hits.push((rect, hit));
             }
-            x += button + space::XS;
+            x += button + space::SM;
         }
         x += space::SM;
 
@@ -251,9 +260,10 @@ impl Files {
             if last {
                 kirei_ui::sticker::chosen(canvas, rect.inset(2.0), accent.alpha(opacity::TINT), accent);
             } else if self.hover.as_ref() == Some(&hit) {
-                canvas.fill(rect, radius::pill(pill), colors.highlight_low);
+                canvas.fill(rect.inset(2.0), 0.0, colors.highlight_low);
+                canvas.ink(rect.inset(2.0), 0.0);
             }
-            let text = Text::new(label, size, if last { colors.text } else { colors.subtle });
+            let text = Text::new(label, size, colors.text);
             let text = if last { text.medium() } else { text };
             canvas.text_in(&text, rect.inset_xy(space::SM, 0.0), Align::Center);
             if !last {
@@ -269,13 +279,12 @@ impl Files {
         let accent = self.ctx.accent();
         let height = 32.0;
         let rect = Rect::new(area.x, area.y + (area.h - height) / 2.0, area.w, height);
-        canvas.fill(rect, radius::pill(height), colors.surface);
         let ring = if self.location_missing {
             colors.love
         } else {
             accent
         };
-        canvas.stroke(rect, radius::pill(height), stroke::HAIRLINE, ring);
+        kirei_ui::sticker::sticker_on(canvas, rect, colors.surface, ring);
         let text_rect = rect.inset_xy(space::LG, 0.0);
         let style = field::Style {
             size: self.font(type_scale::BODY),
@@ -369,22 +378,18 @@ impl Files {
             height,
         );
         let hovered = matches!(self.hover, Some(Hit::Filter(_)));
-        if open {
-            canvas.fill(rect, radius::pill(height), colors.surface);
-            let ring = if self.filter.is_some() {
-                accent
-            } else {
-                colors.highlight_med
-            };
-            canvas.stroke(rect, radius::pill(height), stroke::HAIRLINE, ring);
-        } else if hovered {
-            canvas.fill(rect, radius::pill(height), colors.highlight_low);
-        }
+        // A sticker, open or not: the accent's shadow while typing in it.
+        let shadow = if self.filter.is_some() || hovered {
+            accent
+        } else {
+            kirei_core::look::cast()
+        };
+        kirei_ui::sticker::sticker_on(canvas, rect.inset(2.0), if open { colors.surface } else { colors.overlay }, shadow);
         let icon_box = Rect::new(rect.x + space::SM, rect.y, 18.0, rect.h);
         if open {
             canvas.icon(icon::SEARCH, 16.0, colors.subtle, icon_box, Align::Start);
         } else {
-            canvas.icon(icon::SEARCH, 16.0, colors.subtle, rect, Align::Center);
+            canvas.icon(icon::SEARCH, 16.0, colors.text, rect, Align::Center);
         }
         let text_rect = Rect::new(
             icon_box.right() + space::SM,
@@ -944,11 +949,8 @@ impl Files {
     fn draw_status(&mut self, canvas: &mut Canvas<'_>, area: Rect) {
         let colors = self.ctx.theme.colors.clone();
         let small = self.font(type_scale::SMALL);
-        canvas.fill(
-            Rect::new(area.x, area.y, area.w, stroke::HAIRLINE),
-            0.0,
-            colors.highlight_low,
-        );
+        // Inked off from the list above, like the sidebar's edge.
+        canvas.fill(Rect::new(area.x, area.y, area.w, 2.0), 0.0, kirei_core::look::ink());
         let inner = area.inset_xy(space::LG, 0.0);
         let mut left = match self.pane.load() {
             Load::Loading => "Loading…".to_owned(),
