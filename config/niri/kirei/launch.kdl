@@ -1,0 +1,7 @@
+// kirei-launch: applications and files, by typing.
+
+binds {
+    Mod+Space hotkey-overlay-title="App and File Launcher: kirei-launch" { spawn "kirei-launch"; }
+    // The calculator key: the launcher, ready for a sum.
+    XF86Calculator { spawn "kirei-launch" "--query" "="; }
+}

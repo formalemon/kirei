@@ -433,304 +433,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
-name = "enso-auth"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "enso-sys",
- "enso-ui",
- "lexopt",
- "rustix",
- "serde",
- "toml",
- "zbus",
- "zeroize",
-]
-
-[[package]]
-name = "enso-bar"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "enso-sys",
- "enso-ui",
- "jiff",
- "lexopt",
- "niri-ipc",
- "rustix",
- "serde",
-]
-
-[[package]]
-name = "enso-boot"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "enso-scene",
- "enso-ui",
- "miniz_oxide 0.8.9",
- "uefi",
-]
-
-[[package]]
-name = "enso-clip"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "enso-fs",
- "enso-ui",
- "rustix",
- "smithay-client-toolkit",
-]
-
-[[package]]
-name = "enso-core"
-version = "0.7.3"
-dependencies = [
- "serde",
- "toml",
-]
-
-[[package]]
-name = "enso-ctl"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "enso-sys",
- "enso-ui",
- "jiff",
- "lexopt",
- "niri-ipc",
- "rustix",
- "serde",
- "zeroize",
-]
-
-[[package]]
-name = "enso-dusk"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "jiff",
- "rustix",
- "serde",
- "smithay-client-toolkit",
-]
-
-[[package]]
-name = "enso-files"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "enso-fs",
- "enso-sys",
- "enso-ui",
- "jiff",
- "lexopt",
- "regex",
- "rustix",
- "serde",
- "serde_json",
- "toml",
- "ureq",
- "zbus",
- "zeroize",
-]
-
-[[package]]
-name = "enso-fs"
-version = "0.7.3"
-dependencies = [
- "bzip2-rs",
- "enso-core",
- "flate2",
- "gif",
- "image-webp",
- "jiff",
- "lzma-rs",
- "png",
- "regex",
- "rustix",
- "ruzstd",
- "tar",
- "zip",
- "zune-jpeg",
-]
-
-[[package]]
-name = "enso-greet"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "enso-scene",
- "enso-sys",
- "enso-ui",
- "lexopt",
- "niri-ipc",
- "serde",
- "serde_json",
- "toml",
- "zeroize",
-]
-
-[[package]]
-name = "enso-keyring"
-version = "0.7.3"
-dependencies = [
- "chacha20poly1305",
- "enso-core",
- "enso-sys",
- "enso-ui",
- "rustix",
- "serde",
- "sha2",
- "toml",
- "zbus",
- "zeroize",
-]
-
-[[package]]
-name = "enso-launch"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "enso-fs",
- "enso-ui",
- "lexopt",
- "niri-ipc",
- "serde",
-]
-
-[[package]]
-name = "enso-listen"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "enso-fs",
- "enso-media",
- "enso-ui",
- "lexopt",
-]
-
-[[package]]
-name = "enso-lock"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "enso-sys",
- "enso-ui",
- "jiff",
- "lexopt",
- "niri-ipc",
- "serde",
- "zeroize",
-]
-
-[[package]]
-name = "enso-media"
-version = "0.7.3"
-dependencies = [
- "pulseaudio",
- "serde_json",
- "zbus",
-]
-
-[[package]]
-name = "enso-notify"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "enso-fs",
- "enso-sys",
- "enso-ui",
- "lexopt",
- "serde",
- "toml",
- "zbus",
-]
-
-[[package]]
-name = "enso-play"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "enso-fs",
- "enso-sys",
- "enso-ui",
- "lexopt",
- "sha2",
- "ureq",
-]
-
-[[package]]
-name = "enso-power"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "enso-sys",
- "enso-ui",
- "lexopt",
- "niri-ipc",
- "serde",
-]
-
-[[package]]
-name = "enso-scene"
-version = "0.7.3"
-dependencies = [
- "libm",
- "png",
-]
-
-[[package]]
-name = "enso-sys"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "pulseaudio",
- "zbus",
- "zeroize",
-]
-
-[[package]]
-name = "enso-ui"
-version = "0.7.3"
-dependencies = [
- "calloop",
- "cosmic-text",
- "enso-core",
- "enso-fs",
- "enso-scene",
- "kbvm",
- "niri-ipc",
- "rustix",
- "smithay-client-toolkit",
- "tiny-skia",
- "zeroize",
-]
-
-[[package]]
-name = "enso-view"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "enso-fs",
- "enso-media",
- "enso-ui",
- "jiff",
- "lexopt",
-]
-
-[[package]]
-name = "enso-wall"
-version = "0.7.3"
-dependencies = [
- "enso-core",
- "enso-ui",
- "lexopt",
-]
-
-[[package]]
 name = "enum-primitive-derive"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1259,6 +961,304 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "kirei-auth"
+version = "0.7.3"
+dependencies = [
+ "kirei-core",
+ "kirei-sys",
+ "kirei-ui",
+ "lexopt",
+ "rustix",
+ "serde",
+ "toml",
+ "zbus",
+ "zeroize",
+]
+
+[[package]]
+name = "kirei-bar"
+version = "0.7.3"
+dependencies = [
+ "jiff",
+ "kirei-core",
+ "kirei-sys",
+ "kirei-ui",
+ "lexopt",
+ "niri-ipc",
+ "rustix",
+ "serde",
+]
+
+[[package]]
+name = "kirei-boot"
+version = "0.7.3"
+dependencies = [
+ "kirei-core",
+ "kirei-scene",
+ "kirei-ui",
+ "miniz_oxide 0.8.9",
+ "uefi",
+]
+
+[[package]]
+name = "kirei-clip"
+version = "0.7.3"
+dependencies = [
+ "kirei-core",
+ "kirei-fs",
+ "kirei-ui",
+ "rustix",
+ "smithay-client-toolkit",
+]
+
+[[package]]
+name = "kirei-core"
+version = "0.7.3"
+dependencies = [
+ "serde",
+ "toml",
+]
+
+[[package]]
+name = "kirei-ctl"
+version = "0.7.3"
+dependencies = [
+ "jiff",
+ "kirei-core",
+ "kirei-sys",
+ "kirei-ui",
+ "lexopt",
+ "niri-ipc",
+ "rustix",
+ "serde",
+ "zeroize",
+]
+
+[[package]]
+name = "kirei-dusk"
+version = "0.7.3"
+dependencies = [
+ "jiff",
+ "kirei-core",
+ "rustix",
+ "serde",
+ "smithay-client-toolkit",
+]
+
+[[package]]
+name = "kirei-files"
+version = "0.7.3"
+dependencies = [
+ "jiff",
+ "kirei-core",
+ "kirei-fs",
+ "kirei-sys",
+ "kirei-ui",
+ "lexopt",
+ "regex",
+ "rustix",
+ "serde",
+ "serde_json",
+ "toml",
+ "ureq",
+ "zbus",
+ "zeroize",
+]
+
+[[package]]
+name = "kirei-fs"
+version = "0.7.3"
+dependencies = [
+ "bzip2-rs",
+ "flate2",
+ "gif",
+ "image-webp",
+ "jiff",
+ "kirei-core",
+ "lzma-rs",
+ "png",
+ "regex",
+ "rustix",
+ "ruzstd",
+ "tar",
+ "zip",
+ "zune-jpeg",
+]
+
+[[package]]
+name = "kirei-greet"
+version = "0.7.3"
+dependencies = [
+ "kirei-core",
+ "kirei-scene",
+ "kirei-sys",
+ "kirei-ui",
+ "lexopt",
+ "niri-ipc",
+ "serde",
+ "serde_json",
+ "toml",
+ "zeroize",
+]
+
+[[package]]
+name = "kirei-keyring"
+version = "0.7.3"
+dependencies = [
+ "chacha20poly1305",
+ "kirei-core",
+ "kirei-sys",
+ "kirei-ui",
+ "rustix",
+ "serde",
+ "sha2",
+ "toml",
+ "zbus",
+ "zeroize",
+]
+
+[[package]]
+name = "kirei-launch"
+version = "0.7.3"
+dependencies = [
+ "kirei-core",
+ "kirei-fs",
+ "kirei-ui",
+ "lexopt",
+ "niri-ipc",
+ "serde",
+]
+
+[[package]]
+name = "kirei-listen"
+version = "0.7.3"
+dependencies = [
+ "kirei-core",
+ "kirei-fs",
+ "kirei-media",
+ "kirei-ui",
+ "lexopt",
+]
+
+[[package]]
+name = "kirei-lock"
+version = "0.7.3"
+dependencies = [
+ "jiff",
+ "kirei-core",
+ "kirei-sys",
+ "kirei-ui",
+ "lexopt",
+ "niri-ipc",
+ "serde",
+ "zeroize",
+]
+
+[[package]]
+name = "kirei-media"
+version = "0.7.3"
+dependencies = [
+ "pulseaudio",
+ "serde_json",
+ "zbus",
+]
+
+[[package]]
+name = "kirei-notify"
+version = "0.7.3"
+dependencies = [
+ "kirei-core",
+ "kirei-fs",
+ "kirei-sys",
+ "kirei-ui",
+ "lexopt",
+ "serde",
+ "toml",
+ "zbus",
+]
+
+[[package]]
+name = "kirei-play"
+version = "0.7.3"
+dependencies = [
+ "kirei-core",
+ "kirei-fs",
+ "kirei-sys",
+ "kirei-ui",
+ "lexopt",
+ "sha2",
+ "ureq",
+]
+
+[[package]]
+name = "kirei-power"
+version = "0.7.3"
+dependencies = [
+ "kirei-core",
+ "kirei-sys",
+ "kirei-ui",
+ "lexopt",
+ "niri-ipc",
+ "serde",
+]
+
+[[package]]
+name = "kirei-scene"
+version = "0.7.3"
+dependencies = [
+ "libm",
+ "png",
+]
+
+[[package]]
+name = "kirei-sys"
+version = "0.7.3"
+dependencies = [
+ "kirei-core",
+ "pulseaudio",
+ "zbus",
+ "zeroize",
+]
+
+[[package]]
+name = "kirei-ui"
+version = "0.7.3"
+dependencies = [
+ "calloop",
+ "cosmic-text",
+ "kbvm",
+ "kirei-core",
+ "kirei-fs",
+ "kirei-scene",
+ "niri-ipc",
+ "rustix",
+ "smithay-client-toolkit",
+ "tiny-skia",
+ "zeroize",
+]
+
+[[package]]
+name = "kirei-view"
+version = "0.7.3"
+dependencies = [
+ "jiff",
+ "kirei-core",
+ "kirei-fs",
+ "kirei-media",
+ "kirei-ui",
+ "lexopt",
+]
+
+[[package]]
+name = "kirei-wall"
+version = "0.7.3"
+dependencies = [
+ "kirei-core",
+ "kirei-ui",
+ "lexopt",
 ]
 
 [[package]]

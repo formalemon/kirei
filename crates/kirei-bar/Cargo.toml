@@ -1,0 +1,27 @@
+[package]
+name = "kirei-bar"
+description = "Minimal Wayland status bar for Niri"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+kirei-core.workspace = true
+# Audio: the status island shows the volume, and follows it live.
+kirei-sys = { workspace = true, features = ["audio"] }
+kirei-ui.workspace = true
+serde.workspace = true
+lexopt.workspace = true
+niri-ipc.workspace = true
+jiff.workspace = true
+# Waiting on the backlight's level, which the kernel announces.
+rustix.workspace = true
+
+[dev-dependencies]
+kirei-ui = { workspace = true, features = ["png"] }
+
+[lints]
+workspace = true

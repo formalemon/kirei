@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# sumi — put these dotfiles in place. Safe to run again: what is already
+# kirei — put these dotfiles in place. Safe to run again: what is already
 # right is left alone, and nothing of yours is overwritten.
 #
 #   ./install          link the configs, make the directories they expect,
 #                      fetch the cursor theme and the fonts — then ask which
-#                      enso tools you want, if any (all, by default)
-#   ./install --enso             all the enso tools, without asking
-#   ./install --enso=bar,files   just these
-#   ./install --no-enso          none: the dotfiles alone
-#   ./install --enso-dev         the enso tools built from ~/dev/enso (or
-#                                $ENSO) rather than its release, for working
-#                                on enso; --enso-release goes back
+#                      kirei tools you want, if any (all, by default)
+#   ./install --kirei             all the kirei tools, without asking
+#   ./install --kirei=bar,files   just these
+#   ./install --no-kirei          none: the dotfiles alone
+#   ./install --kirei-dev         the kirei tools built from ~/dev/kirei (or
+#                                $KIREI) rather than its release, for working
+#                                on kirei; --kirei-release goes back
 #
-# The dotfiles don't need enso. What each enso tool adds — to niri, to GTK,
+# The dotfiles don't need kirei. What each kirei tool adds — to niri, to GTK,
 # its config — is put in place only for the tools picked. The tools come from
-# enso's newest release in the series named below; --enso-dev is remembered.
+# kirei's newest release in the series named below; --kirei-dev is remembered.
 
 set -euo pipefail
 
@@ -38,11 +38,11 @@ code_sha256=eebba2a438882396e8530cad6d6cb80182b0afb6e9e0ad07b7340359a53ba2e9
 # itself, from the tagged release of its repository.
 emoji_release=v2026-09-24-unicode18_0
 emoji_sha256=15671215ab769fdc7162a045d56fd7d7e477c51b04e6b3c761d914d8fdd6cc44
-# And enso, from its own releases (x86-64 Linux; nothing to build): not
+# And kirei, from its own releases (x86-64 Linux; nothing to build): not
 # pinned like these, but the newest release of a series, so each run picks up
 # the latest v0.7.x by itself, checked against the checksum published with
 # it. Moving to the next series is a choice: change this line and run again.
-enso_series=0.7
+kirei_series=0.7
 
 say()  { printf '  %-10s %s\n' "$1" "$2"; }
 
@@ -61,7 +61,7 @@ link() {
 }
 
 # point <where it belongs> <what it points to>: a link to a file outside
-# this repo, which may not exist yet (enso's, written once enso runs).
+# this repo, which may not exist yet (kirei's, written once kirei runs).
 point() {
     local dest=$1 target=$2
     if [[ -L $dest && $(readlink "$dest") == "$target" ]]; then
@@ -90,11 +90,11 @@ palette() {
     done <"$1" | sort
 }
 
-# import <stylesheet> <generated enso file>: make the stylesheet, which is
-# yours to add to, bring in the colours enso writes.
+# import <stylesheet> <generated kirei file>: make the stylesheet, which is
+# yours to add to, bring in the colours kirei writes.
 import() {
-    local sheet=$1 line="@import url(\"file://$state/enso/$2\");"
-    if [[ -f $sheet ]] && grep -qF "enso/$2" "$sheet"; then
+    local sheet=$1 line="@import url(\"file://$state/kirei/$2\");"
+    if [[ -f $sheet ]] && grep -qF "kirei/$2" "$sheet"; then
         say ok "$sheet"
     else
         mkdir -p "$(dirname "$sheet")"
@@ -114,9 +114,9 @@ import() {
 fetched=0
 fetch() {
     local dest=$1 release=$2 url=$3 sha256=$4 top=${5:-}
-    local stamp=$dest/.sumi-release
+    local stamp=$dest/.kirei-release
     if [[ -d $dest && ! -f $stamp ]]; then
-        say ok "$dest (not sumi's; left alone)"
+        say ok "$dest (not kirei's; left alone)"
         return
     elif [[ -f $stamp && $(<"$stamp") == "$release" ]]; then
         say ok "$dest"
@@ -156,7 +156,7 @@ fetch() {
         bsdtar -xf "$archive" -C "$tmp/out" --no-same-owner --no-same-permissions
     fi
     local unpacked=$tmp/out${top:+/$top}
-    printf '%s\n' "$release" > "$unpacked/.sumi-release"
+    printf '%s\n' "$release" > "$unpacked/.kirei-release"
     mkdir -p "$(dirname "$dest")"
     rm -rf "$dest"
     mv "$unpacked" "$dest"
@@ -207,16 +207,16 @@ for profile in "$config"/mozilla/firefox/*/ "$HOME"/.mozilla/firefox/*/; do
     found=1
     link firefox/userChrome.css "${profile}chrome/userChrome.css"
     link firefox/rose-pine-moon.css "${profile}chrome/rose-pine-moon.css"
-    # Where enso writes Firefox's colours, if it ever does: userChrome.css
+    # Where kirei writes Firefox's colours, if it ever does: userChrome.css
     # imports it by this name, so no home directory is written in it.
-    point "${profile}chrome/enso.css" "$state/enso/firefox.css"
+    point "${profile}chrome/kirei.css" "$state/kirei/firefox.css"
     link firefox/user.js        "${profile}user.js"
 done
 ((found)) || say - "no Firefox profile yet; run again once Firefox has started"
 
-# ── enso ─────────────────────────────────────────────────────────────
-# Which enso tools, if any. Each picked tool gets its binary on PATH, its
-# part of the niri config (niri/enso/<tool>.kdl), and whatever else it needs;
+# ── kirei ─────────────────────────────────────────────────────────────
+# Which kirei tools, if any. Each picked tool gets its binary on PATH, its
+# part of the niri config (niri/kirei/<tool>.kdl), and whatever else it needs;
 # a tool not picked leaves no trace.
 
 tools=(bar launch ctl notify wall power lock files view listen auth keyring play clip dusk greet)
@@ -238,23 +238,23 @@ declare -A about=(
     [dusk]="night light: warm screens from sunset to sunrise"
     [greet]="login screen (greetd; root puts it in place)"
 )
-remembered=$state/sumi/enso-tools
+remembered=$state/kirei/kirei-tools
 previous=" $(tr '\n' ' ' 2>/dev/null <"$remembered" || true) "
 asking=0
 [[ -t 0 && -r /dev/tty ]] && asking=1
 
 # Where the tools come from: the release (the default), or a checkout built
 # here. The last choice holds until another is made.
-remembered_source=$state/sumi/enso-source
+remembered_source=$state/kirei/kirei-source
 source=
 choice=
 for arg in "$@"; do
     case $arg in
-        --enso) choice=all ;;
-        --no-enso) choice=none ;;
-        --enso=*) choice=${arg#--enso=} ;;
-        --enso-dev) source=dev ;;
-        --enso-release) source=release ;;
+        --kirei) choice=all ;;
+        --no-kirei) choice=none ;;
+        --kirei=*) choice=${arg#--kirei=} ;;
+        --kirei-dev) source=dev ;;
+        --kirei-release) source=release ;;
         *) echo "install: unknown option $arg" >&2; exit 2 ;;
     esac
 done
@@ -268,9 +268,9 @@ ask() {
     [[ ${answer:-$2} == y* ]]
 }
 
-echo "enso"
+echo "kirei"
 if [[ -z $choice ]] && ((asking)); then
-    echo "  The enso desktop: a bar, a launcher, a control center, notifications,"
+    echo "  The kirei desktop: a bar, a launcher, a control center, notifications,"
     echo "  a wallpaper, power menu, lock screen, a file manager, a viewer for"
     echo "  pictures and videos, a player for sound, a prompt for passwords and"
     echo "  pairing codes, a keyring, what's playing, clipboard history, a night"
@@ -291,33 +291,33 @@ case ${choice:-all} in
             # The last answer is the default; the first time, yes.
             default=y
             [[ -f $remembered && $previous != *" $tool "* ]] && default=n
-            ask "$(printf 'enso-%-7s %-46s' "$tool" "${about[$tool]}")" "$default" && picked+=("$tool")
+            ask "$(printf 'kirei-%-7s %-46s' "$tool" "${about[$tool]}")" "$default" && picked+=("$tool")
         done
         ;;
     *)
         IFS=, read -ra picked <<<"$choice"
         for tool in "${picked[@]}"; do
-            [[ -v about[$tool] ]] || { echo "install: no enso tool called $tool" >&2; exit 2; }
+            [[ -v about[$tool] ]] || { echo "install: no kirei tool called $tool" >&2; exit 2; }
         done
         ;;
 esac
 has() { [[ " ${picked[*]} " == *" $1 "* ]]; }
-mkdir -p "$state/sumi"
+mkdir -p "$state/kirei"
 printf '%s\n' "${picked[@]}" >"$remembered"
 source=${source:-$(cat "$remembered_source" 2>/dev/null || echo release)}
 printf '%s\n' "$source" >"$remembered_source"
 
-enso=${ENSO:-$HOME/dev/enso}
-released=$data/enso/release
+kirei=${KIREI:-$HOME/dev/kirei}
+released=$data/kirei/release
 bin=$HOME/.local/bin
 # ours <link>: whether a link in ~/.local/bin is one this script made.
 ours() {
-    [[ -L $1 && ( $(readlink "$1") == "$enso/target/"* || $(readlink "$1") == "$released/"* ) ]]
+    [[ -L $1 && ( $(readlink "$1") == "$kirei/target/"* || $(readlink "$1") == "$released/"* ) ]]
 }
 # Tools no longer wanted: their links go (only ours).
 for tool in "${tools[@]}"; do
     has "$tool" && continue
-    link=$bin/enso-$tool
+    link=$bin/kirei-$tool
     ours "$link" || continue
     # The file chooser goes back to what it was before taking it away.
     if [[ $tool == files ]]; then
@@ -342,31 +342,31 @@ place() {
     local tool link
     mkdir -p "$bin"
     for tool in "${picked[@]}"; do
-        link=$bin/enso-$tool
+        link=$bin/kirei-$tool
         if [[ -e $link || -L $link ]] && ! ours "$link"; then
-            say SKIPPED "$link exists and is not sumi's; move it away and run again"
-        elif [[ ! -x $1/enso-$tool && $source == release ]]; then
+            say SKIPPED "$link exists and is not kirei's; move it away and run again"
+        elif [[ ! -x $1/kirei-$tool && $source == release ]]; then
             # A tool newer than the pinned release waits for the next one.
-            say SKIPPED "enso-$tool is not in enso $enso_release yet (--enso-dev builds it)"
-        elif [[ ! -x $1/enso-$tool ]]; then
-            say FAILED "no enso-$tool in $1"
+            say SKIPPED "kirei-$tool is not in kirei $kirei_release yet (--kirei-dev builds it)"
+        elif [[ ! -x $1/kirei-$tool ]]; then
+            say FAILED "no kirei-$tool in $1"
         else
-            ln -sfn "$1/enso-$tool" "$link"
+            ln -sfn "$1/kirei-$tool" "$link"
         fi
     done
 }
 
-# enso_latest: the newest release of the series and its checksum, as
+# kirei_latest: the newest release of the series and its checksum, as
 # "vX.Y.Z <sha256>", or nothing when none can be had (offline). A tag is pushed
 # some minutes before its release is built, so a tag without its files yet is
 # passed over for the one before.
-enso_latest() {
+kirei_latest() {
     local tag sum
-    git ls-remote --tags --refs https://github.com/formalemon/enso "v$enso_series.*" 2>/dev/null |
-        sed 's|.*refs/tags/||' | grep -E "^v${enso_series//./\\.}\.[0-9]+$" | sort -rV |
+    git ls-remote --tags --refs https://github.com/formalemon/kirei "v$kirei_series.*" 2>/dev/null |
+        sed 's|.*refs/tags/||' | grep -E "^v${kirei_series//./\\.}\.[0-9]+$" | sort -rV |
         while read -r tag; do
             sum=$(curl -fsSL --proto '=https' \
-                "https://github.com/formalemon/enso/releases/download/$tag/enso-$tag-x86_64-linux.tar.gz.sha256" \
+                "https://github.com/formalemon/kirei/releases/download/$tag/kirei-$tag-x86_64-linux.tar.gz.sha256" \
                 2>/dev/null | cut -d' ' -f1) || continue
             if [[ $sum =~ ^[0-9a-f]{64}$ ]]; then
                 echo "$tag $sum"
@@ -377,59 +377,59 @@ enso_latest() {
 
 if ((${#picked[@]})); then
     if [[ $source == dev ]]; then
-        if [[ -f $enso/Cargo.toml ]]; then
+        if [[ -f $kirei/Cargo.toml ]]; then
             packages=()
-            for tool in "${picked[@]}"; do packages+=(-p "enso-$tool"); done
-            (cd "$enso" && cargo build --release "${packages[@]}")
-            place "$enso/target/release"
-            say built "${picked[*]} (from $enso)"
+            for tool in "${picked[@]}"; do packages+=(-p "kirei-$tool"); done
+            (cd "$kirei" && cargo build --release "${packages[@]}")
+            place "$kirei/target/release"
+            say built "${picked[*]} (from $kirei)"
         else
-            say SKIPPED "no enso checkout at $enso (set ENSO=…, or --enso-release)"
+            say SKIPPED "no kirei checkout at $kirei (set KIREI=…, or --kirei-release)"
         fi
     else
-        if read -r enso_release enso_sha256 < <(enso_latest); then
-            fetch "$released" "$enso_release" \
-                "https://github.com/formalemon/enso/releases/download/$enso_release/enso-$enso_release-x86_64-linux.tar.gz" \
-                "$enso_sha256" "enso-$enso_release-x86_64-linux"
-        elif [[ -f $released/.sumi-release ]]; then
-            enso_release=$(<"$released/.sumi-release")
-            say ok "$released (no enso $enso_series release to be had; kept $enso_release)"
+        if read -r kirei_release kirei_sha256 < <(kirei_latest); then
+            fetch "$released" "$kirei_release" \
+                "https://github.com/formalemon/kirei/releases/download/$kirei_release/kirei-$kirei_release-x86_64-linux.tar.gz" \
+                "$kirei_sha256" "kirei-$kirei_release-x86_64-linux"
+        elif [[ -f $released/.kirei-release ]]; then
+            kirei_release=$(<"$released/.kirei-release")
+            say ok "$released (no kirei $kirei_series release to be had; kept $kirei_release)"
         else
-            enso_release=v$enso_series
-            say FAILED "no enso $enso_series release to be had (offline?)"
+            kirei_release=v$kirei_series
+            say FAILED "no kirei $kirei_series release to be had (offline?)"
         fi
         place "$released"
-        say linked "${picked[*]} (enso $enso_release)"
+        say linked "${picked[*]} (kirei $kirei_release)"
     fi
-    link enso "$config/enso"
+    link kirei "$config/kirei"
 fi
 
 # niri: the picked tools' parts, which niri/config.kdl includes if present.
 # Only for a tool that is really on PATH now: one that couldn't be had (not
 # in the release yet, a failed build) leaves core/'s keys as they are.
-niri_enso=$state/sumi/niri-enso.kdl
-niri_enso_first=$state/sumi/niri-enso-first.kdl
+niri_kirei_rest=$state/kirei/niri-kirei.kdl
+niri_kirei_first=$state/kirei/niri-kirei-first.kdl
 if ((${#picked[@]})); then
     {
-        echo "// Written by sumi's install: the enso tools picked, each adding to niri."
+        echo "// Written by kirei's install: the kirei tools picked, each adding to niri."
         for tool in "${picked[@]}"; do
-            [[ -f $here/niri/enso/$tool.kdl && -x $bin/enso-$tool ]] || continue
-            ours "$bin/enso-$tool" || continue
-            echo "include \"~/.config/niri/enso/$tool.kdl\""
+            [[ -f $here/niri/kirei/$tool.kdl && -x $bin/kirei-$tool ]] || continue
+            ours "$bin/kirei-$tool" || continue
+            echo "include \"~/.config/niri/kirei/$tool.kdl\""
         done
-    } >"$niri_enso"
-    say ok "$niri_enso"
-    # The few parts that must come before core/ (niri/enso/first/).
+    } >"$niri_kirei_rest"
+    say ok "$niri_kirei_rest"
+    # The few parts that must come before core/ (niri/kirei/first/).
     {
-        echo "// Written by sumi's install: enso parts niri must read before core/."
+        echo "// Written by kirei's install: kirei parts niri must read before core/."
         for tool in "${picked[@]}"; do
-            [[ -f $here/niri/enso/first/$tool.kdl && -x $bin/enso-$tool ]] || continue
-            ours "$bin/enso-$tool" || continue
-            echo "include \"~/.config/niri/enso/first/$tool.kdl\""
+            [[ -f $here/niri/kirei/first/$tool.kdl && -x $bin/kirei-$tool ]] || continue
+            ours "$bin/kirei-$tool" || continue
+            echo "include \"~/.config/niri/kirei/first/$tool.kdl\""
         done
-    } >"$niri_enso_first"
+    } >"$niri_kirei_first"
 else
-    rm -f "$niri_enso" "$niri_enso_first"
+    rm -f "$niri_kirei_rest" "$niri_kirei_first"
 fi
 
 # The control center's theme reaches GTK 3 (file choosers, dialogs) and
@@ -440,67 +440,67 @@ if has ctl; then
 fi
 
 # The file manager as every application's file chooser: its own set-up.
-if has keyring && [[ -x $bin/enso-keyring ]]; then
-    "$bin/enso-keyring" enable | sed 's/^/  /'
+if has keyring && [[ -x $bin/kirei-keyring ]]; then
+    "$bin/kirei-keyring" enable | sed 's/^/  /'
 fi
 
 # The login screen readies its files; putting them in place is root's, and
-# it prints the lines for that. sumi runs nothing as root.
-if has greet && [[ -x $bin/enso-greet ]]; then
-    "$bin/enso-greet" enable | sed 's/^/  /'
+# it prints the lines for that. kirei runs nothing as root.
+if has greet && [[ -x $bin/kirei-greet ]]; then
+    "$bin/kirei-greet" enable | sed 's/^/  /'
 fi
 
 # What pictures and videos open in, and sound files (those nothing else
 # was chosen for).
-if has view && [[ -x $bin/enso-view ]]; then
-    "$bin/enso-view" enable | sed 's/^/  /'
+if has view && [[ -x $bin/kirei-view ]]; then
+    "$bin/kirei-view" enable | sed 's/^/  /'
 fi
-if has listen && [[ -x $bin/enso-listen ]]; then
-    "$bin/enso-listen" enable | sed 's/^/  /'
+if has listen && [[ -x $bin/kirei-listen ]]; then
+    "$bin/kirei-listen" enable | sed 's/^/  /'
 fi
 
-if has files && [[ -x $bin/enso-files ]]; then
-    if ((!asking)) || ask "Use enso-files as every app's file chooser?" y; then
-        "$bin/enso-files" portal enable | sed 's/^/  /'
+if has files && [[ -x $bin/kirei-files ]]; then
+    if ((!asking)) || ask "Use kirei-files as every app's file chooser?" y; then
+        "$bin/kirei-files" portal enable | sed 's/^/  /'
     fi
 fi
 
-# sumi's palette, which enso shows too. The same as enso's built-in theme
+# kirei's palette, which kirei shows too. The same as kirei's built-in theme
 # of its name, there's nothing to do; different, it goes in as the theme
-# `sumi`, and is chosen — so enso never puts its own look over this one.
+# `kirei`, and is chosen — so kirei never puts its own look over this one.
 if ((${#picked[@]})); then
     echo "palette"
     ours=$here/theme/rose-pine-moon.toml
-    registered=$config/enso/themes/sumi.toml
-    # enso's own rose-pine-moon, as `palette` gives it, from the enso-ctl
+    registered=$config/kirei/themes/kirei.toml
+    # kirei's own rose-pine-moon, as `palette` gives it, from the kirei-ctl
     # just installed — or, without it, from the checkout.
     theirs=
-    if [[ -x $bin/enso-ctl ]]; then
-        theirs=$("$bin/enso-ctl" theme show rose-pine-moon 2>/dev/null | {
+    if [[ -x $bin/kirei-ctl ]]; then
+        theirs=$("$bin/kirei-ctl" theme show rose-pine-moon 2>/dev/null | {
             read -r first
             [[ $first =~ ,\ ([a-z]+)\)$ ]] && echo "variant ${BASH_REMATCH[1]}"
             while read -r role hex; do echo "$role ${hex,,}"; done
         } | sort)
-    elif [[ -f $enso/crates/enso-core/themes/rose-pine-moon.toml ]]; then
-        theirs=$(palette "$enso/crates/enso-core/themes/rose-pine-moon.toml")
+    elif [[ -f $kirei/crates/kirei-core/themes/rose-pine-moon.toml ]]; then
+        theirs=$(palette "$kirei/crates/kirei-core/themes/rose-pine-moon.toml")
     fi
     if [[ -z $theirs ]]; then
-        say SKIPPED "no enso to compare the palette with"
+        say SKIPPED "no kirei to compare the palette with"
     elif [[ $(palette "$ours") == "$theirs" ]]; then
-        say ok "enso's rose-pine-moon is sumi's palette"
-        if [[ -f $registered ]] && grep -q '^# Written by sumi' "$registered"; then
+        say ok "kirei's rose-pine-moon is kirei's palette"
+        if [[ -f $registered ]] && grep -q '^# Written by kirei' "$registered"; then
             rm "$registered"
             say removed "$registered (no longer different)"
-            if has ctl && [[ $("$bin/enso-ctl" theme current 2>/dev/null) == sumi ]]; then
-                "$bin/enso-ctl" theme set rose-pine-moon | sed 's/^/  /'
+            if has ctl && [[ $("$bin/kirei-ctl" theme current 2>/dev/null) == kirei ]]; then
+                "$bin/kirei-ctl" theme set rose-pine-moon | sed 's/^/  /'
             fi
         fi
     else
         mkdir -p "$(dirname "$registered")"
         {
-            echo "# Written by sumi's install from theme/rose-pine-moon.toml, which differs"
-            echo "# from enso's own rose-pine-moon; change that, and run install again."
-            sed -e '/^#/d' -e 's/^name = "\(.*\)"$/name = "\1 (sumi)"/' "$ours"
+            echo "# Written by kirei's install from theme/rose-pine-moon.toml, which differs"
+            echo "# from kirei's own rose-pine-moon; change that, and run install again."
+            sed -e '/^#/d' -e 's/^name = "\(.*\)"$/name = "\1 (kirei)"/' "$ours"
         } >"$registered.tmp"
         if [[ -f $registered ]] && cmp -s "$registered.tmp" "$registered"; then
             rm "$registered.tmp"
@@ -509,18 +509,18 @@ if ((${#picked[@]})); then
             mv "$registered.tmp" "$registered"
             say wrote "$registered"
         fi
-        if has ctl && [[ -x $bin/enso-ctl ]]; then
-            if [[ $("$bin/enso-ctl" theme current 2>/dev/null) != sumi ]]; then
-                "$bin/enso-ctl" theme set sumi | sed 's/^/  /'
+        if has ctl && [[ -x $bin/kirei-ctl ]]; then
+            if [[ $("$bin/kirei-ctl" theme current 2>/dev/null) != kirei ]]; then
+                "$bin/kirei-ctl" theme set kirei | sed 's/^/  /'
             fi
         else
-            say - "enso shows the theme \`sumi\` once it's chosen: theme = \"sumi\" in enso's config"
+            say - "kirei shows the theme \`kirei\` once it's chosen: theme = \"kirei\" in kirei's config"
         fi
     fi
 fi
 
 # Write the theme everywhere, now that everything includes it.
-if has ctl && [[ -x $bin/enso-ctl ]]; then
+if has ctl && [[ -x $bin/kirei-ctl ]]; then
     echo "theme"
-    "$bin/enso-ctl" theme apply | sed 's/^/  /'
+    "$bin/kirei-ctl" theme apply | sed 's/^/  /'
 fi

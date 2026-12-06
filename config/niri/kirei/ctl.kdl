@@ -1,0 +1,24 @@
+// kirei-ctl: the control center, the volume and brightness keys, and one
+// theme for the whole desktop.
+
+// kirei's colours come from theme/ through core/theme.kdl alone, so the
+// kirei theme file is not included here.
+binds {
+    Mod+C hotkey-overlay-title="Control Center: kirei-ctl" { spawn "kirei-ctl"; }
+
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "kirei-ctl" "volume" "up"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "kirei-ctl" "volume" "down"; }
+    XF86AudioMute        allow-when-locked=true { spawn "kirei-ctl" "volume" "toggle"; }
+    XF86AudioMicMute     allow-when-locked=true { spawn "kirei-ctl" "mic" "toggle"; }
+
+    XF86MonBrightnessUp   allow-when-locked=true { spawn "kirei-ctl" "brightness" "up"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "kirei-ctl" "brightness" "down"; }
+
+    // Keyboard light (where the keys reach niri; some laptops handle them
+    // themselves, and the bar shows the level either way).
+    XF86KbdBrightnessUp   allow-when-locked=true { spawn "kirei-ctl" "brightness" "keyboard" "up"; }
+    XF86KbdBrightnessDown allow-when-locked=true { spawn "kirei-ctl" "brightness" "keyboard" "down"; }
+
+    // The display key: the Displays page.
+    XF86Display { spawn "kirei-ctl" "--page" "displays"; }
+}

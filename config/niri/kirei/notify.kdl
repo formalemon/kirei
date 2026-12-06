@@ -1,0 +1,14 @@
+// kirei-notify: notifications.
+
+spawn-at-startup "kirei-notify"
+
+binds {
+    // What came in: the history, out of the bar's bell (again to close).
+    Mod+N hotkey-overlay-title="Notifications: kirei-notify" { spawn "kirei-notify" "history" "toggle"; }
+}
+
+// Notifications are for your eyes: leave them out of screen shares.
+layer-rule {
+    match namespace="^kirei-notify$"
+    block-out-from "screencast"
+}

@@ -1,0 +1,26 @@
+[package]
+name = "kirei-view"
+description = "A viewer for the pictures and videos in a folder, one at a time: step through, swipe, zoom, turn, play, copy, make the wallpaper, or throw away"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+kirei-core.workspace = true
+kirei-ui.workspace = true
+kirei-fs.workspace = true
+# Videos: played in time through ffmpeg and PipeWire, and told to the
+# desktop as a player (the now-playing card, the media keys).
+kirei-media = { workspace = true, features = ["mpris"] }
+lexopt.workspace = true
+# Dates in the details: when a photo was taken, and changed.
+jiff.workspace = true
+
+[dev-dependencies]
+kirei-ui = { workspace = true, features = ["png"] }
+
+[lints]
+workspace = true

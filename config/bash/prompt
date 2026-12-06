@@ -1,7 +1,7 @@
 # The prompt: a line saying where you are and how the last command went,
 # then the mark you type after.
 #
-#   ~/dev/enso   main ⇡1 +2 !1 ?3   12s
+#   ~/dev/kirei   main ⇡1 +2 !1 ?3   12s
 #   ❯
 #
 #   path       foam, bold; trimmed to its last three directories
@@ -16,9 +16,9 @@
 # (gold), and background jobs (subtle).
 #
 # The colours are the terminal's sixteen, so the prompt follows
-# `enso-ctl theme set` with everything else (blue is foam, cyan rose,
+# `kirei-ctl theme set` with everything else (blue is foam, cyan rose,
 # magenta iris, green pine, yellow gold, red love, bright black muted).
-# Glyphs come from Symbols Nerd Font, as enso's own do. Pure bash: outside a
+# Glyphs come from Symbols Nerd Font, as kirei's own do. Pure bash: outside a
 # repository nothing is run at all, inside one a single `git status`.
 
 # Escapes wrapped so readline knows they take no room. They go in through

@@ -1,0 +1,5 @@
+// kirei-power: lock, log out, restart, shut down.
+
+binds {
+    Mod+Shift+E repeat=false hotkey-overlay-title="Power Menu: kirei-power" { spawn "kirei-power"; }
+}

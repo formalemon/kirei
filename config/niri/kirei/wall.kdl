@@ -1,0 +1,3 @@
+// kirei-wall: the wallpaper, one per theme.
+
+spawn-at-startup "kirei-wall"

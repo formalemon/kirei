@@ -1,9 +1,9 @@
-# sumi's colours: Rosé Pine Moon, in enso's own theme format, so the two
+# kirei's colours: Rosé Pine Moon, in kirei's own theme format, so the two
 # agree without either needing the other. theme/render writes the static
 # colour files from it (alacritty, Firefox, niri), which every program uses
-# when enso isn't installed. With enso, install compares it with enso's
-# built-in theme of the same name, and registers it as the theme `sumi` if
-# they differ — so enso never quietly puts its own look over this one.
+# when kirei isn't installed. With kirei, install compares it with kirei's
+# built-in theme of the same name, and registers it as the theme `kirei` if
+# they differ — so kirei never quietly puts its own look over this one.
 
 name = "Rosé Pine Moon"
 variant = "dark"

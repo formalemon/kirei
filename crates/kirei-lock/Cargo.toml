@@ -1,0 +1,28 @@
+[package]
+name = "kirei-lock"
+description = "Screen lock for Niri: a quiet clock, a password, and nothing running that need not be"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+kirei-core.workspace = true
+# logind: suspending after a long while locked.
+kirei-sys = { workspace = true, features = ["logind"] }
+# Picture: the wallpaper, blurred, behind the clock.
+kirei-ui = { workspace = true, features = ["picture"] }
+serde.workspace = true
+lexopt.workspace = true
+# Powering the screens off while nobody is looking.
+niri-ipc.workspace = true
+jiff.workspace = true
+zeroize.workspace = true
+
+[dev-dependencies]
+kirei-ui = { workspace = true, features = ["picture", "png"] }
+
+[lints]
+workspace = true

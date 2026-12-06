@@ -1,6 +1,6 @@
 # kirei — design language
 
-kirei is enso and sumi built as one system for Arch and niri. Every surface
+kirei is one system for Arch and niri: the shell and its configuration. Every surface
 follows the rules below, and both palettes use the same rules.
 
 ## Palettes

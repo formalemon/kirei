@@ -1,10 +1,10 @@
 # Alacritty. Colours: Rosé Pine Moon from rose-pine-moon.toml here, then
-# enso's, if enso is installed (`enso-ctl theme set` rewrites it and running
-# terminals follow; without enso it's simply missing). Later imports win, and
+# kirei's, if kirei is installed (`kirei-ctl theme set` rewrites it and running
+# terminals follow; without kirei it's simply missing). Later imports win, and
 # anything set here wins over both.
 
 [general]
-import = ["~/.config/alacritty/rose-pine-moon.toml", "~/.local/state/enso/alacritty.toml"]
+import = ["~/.config/alacritty/rose-pine-moon.toml", "~/.local/state/kirei/alacritty.toml"]
 
 [window]
 # Breathing room between the text and the window's edge.
@@ -12,12 +12,12 @@ padding = { x = 14, y = 12 }
 # Spread what the cell grid leaves over evenly around it.
 dynamic_padding = true
 # A hint of the wallpaper shows through: 0.95, from rose-pine-moon.toml, or
-# from enso, made right for the theme (terminal_opacity in enso/config.toml),
+# from kirei, made right for the theme (terminal_opacity in kirei/config.toml),
 # which is why it isn't set here, where it would win over both. Neovim draws
 # no background of its own (see nvim/init.lua), so it is translucent too.
 
 # The cursor as a text field has it: a thin blinking bar between characters,
-# in the accent colour enso gives it (as enso's own carets are). It stays a
+# in the accent colour kirei gives it (as kirei's own carets are). It stays a
 # bar when the window loses focus, and rests after 5 seconds of quiet.
 # Neovim still shows a block in normal mode, and puts the bar back on exit.
 [cursor]

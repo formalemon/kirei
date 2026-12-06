@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# theme/render — write sumi's static colour files from its palette.
+# theme/render — write kirei's static colour files from its palette.
 #
 #   theme/render           write the ones the palette changes
 #   theme/render --check   only say whether they are as it makes them
 #
-# The palette is theme/rose-pine-moon.toml, in enso's own theme format.
+# The palette is theme/rose-pine-moon.toml, in kirei's own theme format.
 # Each template in theme/templates names colours by their role — {{base}},
 # {{rose}}, and {{iris}}66 for one with alpha — and becomes the file it
 # makes with the palette's colours in their place. Needs nothing but bash.

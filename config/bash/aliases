@@ -43,8 +43,8 @@ alias gco='git checkout'
 alias update='sudo pacman -Syu'
 alias orphans='pacman -Qdtq'
 
-# ── enso ────────────────────────────────────────────────────────────
-alias theme='enso-ctl theme'
+# ── kirei ────────────────────────────────────────────────────────────
+alias theme='kirei-ctl theme'
 
 # ── Small tools ─────────────────────────────────────────────────────
 alias path='echo "$PATH" | tr ":" "\n"'

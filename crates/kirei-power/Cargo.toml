@@ -1,0 +1,25 @@
+[package]
+name = "kirei-power"
+description = "Power menu for Niri: lock, log out, restart, shut down"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+kirei-core.workspace = true
+# logind: shutting down, restarting, and suspending without root.
+kirei-sys = { workspace = true, features = ["logind"] }
+kirei-ui.workspace = true
+serde.workspace = true
+lexopt.workspace = true
+# Logging out is asking Niri to quit.
+niri-ipc.workspace = true
+
+[dev-dependencies]
+kirei-ui = { workspace = true, features = ["png"] }
+
+[lints]
+workspace = true

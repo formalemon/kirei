@@ -17,15 +17,15 @@ with their own details.
 What it comes to, in order:
 
 1. The firmware's logo, shorter (Fast Boot).
-2. A boot menu with a picture (enso-boot), Arch or Windows.
+2. A boot menu with a picture (kirei-boot), Arch or Windows.
 3. A small initramfs: Intel's driver only.
 4. A quiet boot: no text, and the first console kept graphical.
 5. A boot splash (Plymouth): the login screen's terraces while Linux starts.
-6. A login screen (greetd and enso-greet), straight into niri.
+6. A login screen (greetd and kirei-greet), straight into niri.
 7. Optional: the console in Rosé Pine Moon, and the ensō above a console
    login.
 
-Steps 2, 5 and 6 are enso's. Without enso, skip them; the rest still
+Steps 2, 5 and 6 are kirei's. Without kirei, skip them; the rest still
 stands.
 
 ## 1. Firmware: a shorter logo
@@ -39,33 +39,33 @@ boot, turn it off again.
 
 `check` can't see this one.
 
-## 2. A boot menu: enso-boot
+## 2. A boot menu: kirei-boot
 
-enso-boot is a boot menu for the firmware: Arch or Windows under a voxel
+kirei-boot is a boot menu for the firmware: Arch or Windows under a voxel
 pagoda on an island in the sky at dusk, the camera circling it. It never
 picks for you. It starts Arch as
 systemd-boot's entry says, so the kernel options (step 4) apply to both
 menus. systemd-boot stays underneath it.
 
 ```sh
-cd ~/dev/enso
-cargo build --release -p enso-boot --target x86_64-unknown-uefi
-cargo run --release -p enso-boot -- install     # prints the steps
+cd ~/dev/kirei
+cargo build --release -p kirei-boot --target x86_64-unknown-uefi
+cargo run --release -p kirei-boot -- install     # prints the steps
 ```
 
-In short, it copies the menu to `/boot/EFI/enso/enso-boot.efi`, adds a
+In short, it copies the menu to `/boot/EFI/kirei/kirei-boot.efi`, adds a
 systemd-boot entry for it, and makes that entry the default, with
 systemd-boot's own menu hidden:
 
 ```sh
-printf 'title enso\nefi /EFI/enso/enso-boot.efi\n' | sudo tee /boot/loader/entries/enso.conf
+printf 'title kirei\nefi /EFI/kirei/kirei-boot.efi\n' | sudo tee /boot/loader/entries/kirei.conf
 sudo sed -i -e '/^default/d' -e '/^timeout/d' /boot/loader/loader.conf
-printf 'default enso.conf\ntimeout 0\n' | sudo tee -a /boot/loader/loader.conf
+printf 'default kirei.conf\ntimeout 0\n' | sudo tee -a /boot/loader/loader.conf
 ```
 
-Holding Space at power-on shows systemd-boot's menu, and Esc in enso's
+Holding Space at power-on shows systemd-boot's menu, and Esc in kirei's
 goes back to it. To undo: put `default` and `timeout` in `loader.conf`
-back as they were, and `sudo rm /boot/loader/entries/enso.conf`.
+back as they were, and `sudo rm /boot/loader/entries/kirei.conf`.
 
 ## 3. A small initramfs: Intel only
 
@@ -126,20 +126,20 @@ words out again.
 ## 5. A boot splash: Plymouth
 
 Plymouth (`pacman -S plymouth`) keeps a picture on the screen while Linux
-starts. With enso, the theme is the login screen's: the terraces,
+starts. With kirei, the theme is the login screen's: the terraces,
 quietened, still, from the boot menu's last frame until the login screen
 draws the same picture.
 
-`enso-greet enable` (step 6) writes the theme to
-`~/.local/share/enso/greet/plymouth` and prints the lines that put it in
+`kirei-greet enable` (step 6) writes the theme to
+`~/.local/share/kirei/greet/plymouth` and prints the lines that put it in
 place, in short:
 
 ```sh
-sudo rm -rf /usr/share/plymouth/themes/enso
-sudo cp -r ~/.local/share/enso/greet/plymouth /usr/share/plymouth/themes/enso
-sudo install -Dm644 ~/.local/share/enso/greet/plymouth-quit.conf \
-    /etc/systemd/system/plymouth-quit.service.d/enso.conf
-sudo plymouth-set-default-theme enso
+sudo rm -rf /usr/share/plymouth/themes/kirei
+sudo cp -r ~/.local/share/kirei/greet/plymouth /usr/share/plymouth/themes/kirei
+sudo install -Dm644 ~/.local/share/kirei/greet/plymouth-quit.conf \
+    /etc/systemd/system/plymouth-quit.service.d/kirei.conf
+sudo plymouth-set-default-theme kirei
 sudo mkinitcpio -P      # the theme lives in the initramfs
 ```
 
@@ -148,7 +148,7 @@ login screen to draw over. Plymouth's first frame switches the panel out
 of the firmware's mode, which blanks it for about a second; something has
 to, once each boot.
 
-Without enso, `sudo plymouth-set-default-theme bgrt` shows the maker's
+Without kirei, `sudo plymouth-set-default-theme bgrt` shows the maker's
 logo instead. To undo: take `plymouth` out of HOOKS and `splash` out of
 the options, `sudo mkinitcpio -P`, and `sudo pacman -Rns plymouth`.
 
@@ -158,12 +158,12 @@ the options, `sudo mkinitcpio -P`, and `sudo pacman -Rns plymouth`.
 replaces the console login on the first console. It runs a *greeter*,
 which asks who you are and starts your session.
 
-- **With enso**, the greeter is enso-greet: the terraces, your name and a
-  password field, then niri. `enso-greet enable` (which
-  `install` runs when `greet` is one of the enso tools picked) writes its
+- **With kirei**, the greeter is kirei-greet: the terraces, your name and a
+  password field, then niri. `kirei-greet enable` (which
+  `install` runs when `greet` is one of the kirei tools picked) writes its
   files and prints the lines to run as root. Run it again after
-  rebuilding enso.
-- **Without enso**, greetd's own `agreety` asks at the console, with the
+  rebuilding kirei.
+- **Without kirei**, greetd's own `agreety` asks at the console, with the
   ensō above it (step 7). `/etc/greetd/config.toml`:
 
   ```toml
@@ -185,7 +185,7 @@ sudo systemctl enable greetd && systemctl reboot
 
 If the login screen doesn't come up: Ctrl+Alt+F2, log in there, and
 `sudo systemctl disable greetd && systemctl reboot` brings the console
-login back. `journalctl -b -1 -t enso-greet` says what went wrong.
+login back. `journalctl -b -1 -t kirei-greet` says what went wrong.
 
 ## 7. Optional: the consoles in Rosé Pine Moon
 

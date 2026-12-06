@@ -1,29 +1,29 @@
-# sumi
+# kirei
 
 Dotfiles for `ren@kiri`: Niri on Arch, dressed in Rosé Pine Moon — and,
-if you want it, the [enso](https://github.com/formalemon/enso) desktop (bar,
+if you want it, the [kirei](https://github.com/formalemon/kirei) desktop (bar,
 launcher, control center, notifications, wallpaper, power menu, lock, file
 manager, image viewer, password prompt, keyring, what's playing, clipboard
-history, night light, login screen). The dotfiles stand on their own: each enso tool
+history, night light, login screen). The dotfiles stand on their own: each kirei tool
 adds its part only when it's picked at install.
 
 Each directory here is one directory of `~/.config`, linked into place.
 
 ```
 niri/                 the compositor
-  config.kdl            entry point: only a list of includes (the few enso
-                        parts that must come first, then core/, then enso/)
+  config.kdl            entry point: only a list of includes (the few kirei
+                        parts that must come first, then core/, then kirei/)
   core/                 niri on its own, needing nothing else
     outputs.kdl           monitors
     input.kdl             keyboard, touchpad, mouse
     layout.kdl            gaps, column widths, ring and shadow geometry
-    theme.kdl             colours, from theme/ (enso-ctl, if picked, writes
+    theme.kdl             colours, from theme/ (kirei-ctl, if picked, writes
                           the live ones)
     rules.kdl             window and layer rules
     session.kdl           cursor behaviour, screenshots, overlays
     binds.kdl             keys (volume through wpctl, media keys through
                           busctl to the first MPRIS player)
-  enso/                 what each enso tool adds: what it starts, its keys,
+  kirei/                 what each kirei tool adds: what it starts, its keys,
                         its rules — bar, launch, ctl, notify, wall, power,
                         lock, files, auth, play (Mod+P and the media
                         keys), clip (Mod+Ctrl+V), dusk; included only for
@@ -37,15 +37,15 @@ bash/                 the shell, pure bash: nothing to install
   inputrc               editing: Tab cycles completions, Ctrl+arrows by word
   prompt                path, git state, time taken, exit status — see below
   aliases               shorthands
-fontconfig/           sans-serif and monospace: the fonts enso is set to
-                      (enso writes them), then Adwaita for what they lack,
+fontconfig/           sans-serif and monospace: the fonts kirei is set to
+                      (kirei writes them), then Adwaita for what they lack,
                       then Noto Color Emoji
 alacritty/            the terminal: padding, translucency, a blinking bar
-                      cursor; colours from theme/, then enso's over them
+                      cursor; colours from theme/, then kirei's over them
 nvim/                 Neovim, one module per concern; plugins through vim.pack,
                       pinned in nvim-pack-lock.json
-  lua/sumi/             options, keys, autocmds, the theme (rose-pine, from
-                        enso), a statusline of its own, tree-sitter
+  lua/kirei/             options, keys, autocmds, the theme (rose-pine, from
+                        kirei), a statusline of its own, tree-sitter
                         (nvim-treesitter), the working directory following
                         the project, mini.pick, mini.diff, nvim-tree, LSP
                         with built-in completion, key hints when you pause
@@ -54,18 +54,18 @@ nvim/                 Neovim, one module per concern; plugins through vim.pack,
   lsp/                  a file per language server; each starts only when
                         its program is installed
 firefox/              Firefox's interface, linked into each profile
-  userChrome.css        imports the colours (theme/'s, then enso's from
-                        enso.css, which install links to where enso writes
+  userChrome.css        imports the colours (theme/'s, then kirei's from
+                        kirei.css, which install links to where kirei writes
                         them); rules of your own below
   user.js               the preference that lets it be styled
-theme/                the colours, without enso
-  rose-pine-moon.toml   the palette, in enso's own theme format
+theme/                the colours, without kirei
+  rose-pine-moon.toml   the palette, in kirei's own theme format
   templates/            alacritty, Firefox, and niri, colours by role
   render                writes their colour files from the palette (install
                         runs it; --check only looks)
-enso/                 enso's settings (linked only if a tool is picked)
+kirei/                 kirei's settings (linked only if a tool is picked)
   config.toml           the fonts, the cursor, the wallpaper
-  wallpapers/           pictures enso-wall shows
+  wallpapers/           pictures kirei-wall shows
 system/               how the machine starts, for root to set up by hand:
                       the boot menu, a small initramfs, a quiet boot, the
                       splash, the login screen (install never runs these);
@@ -75,39 +75,39 @@ system/               how the machine starts, for root to set up by hand:
 ## Install
 
 ```sh
-git clone https://github.com/formalemon/sumi ~/dev/sumi
-~/dev/sumi/install                     # link everything, then ask about enso
-~/dev/sumi/install --enso              # …all the enso tools, without asking
-~/dev/sumi/install --enso=bar,files    # …just these
-~/dev/sumi/install --no-enso           # …none: the dotfiles alone
-~/dev/sumi/install --enso-dev          # enso built from ~/dev/enso, for working on it
+git clone https://github.com/formalemon/kirei ~/dev/kirei
+~/dev/kirei/install                     # link everything, then ask about kirei
+~/dev/kirei/install --kirei              # …all the kirei tools, without asking
+~/dev/kirei/install --kirei=bar,files    # …just these
+~/dev/kirei/install --no-kirei           # …none: the dotfiles alone
+~/dev/kirei/install --kirei-dev          # kirei built from ~/dev/kirei, for working on it
 ```
 
 `install` links each directory into `~/.config` (and the two bash files into
 `~`, the only names bash reads), makes the directories the configs expect
 (`~/Pictures/Screenshots`), and fetches the cursor and the fonts. Then it
-asks about enso: **Y**es, all of it (the default), **n**o, or **s**ome — one
+asks about kirei: **Y**es, all of it (the default), **n**o, or **s**ome — one
 question per tool, your last answers the defaults. For the tools picked it
-puts enso's release on `PATH` — the newest of the series `install` names
-(0.7: whichever v0.7.x is newest), fetched into `~/.local/share/enso/release`
+puts kirei's release on `PATH` — the newest of the series `install` names
+(0.7: whichever v0.7.x is newest), fetched into `~/.local/share/kirei/release`
 and checked against the checksum published with it — links
-`enso/`, writes
-`~/.local/state/sumi/niri-enso.kdl` (the list of `niri/enso/` parts niri
-includes), has GTK import the control center's colours, and lets enso-files
+`kirei/`, writes
+`~/.local/state/kirei/niri-kirei.kdl` (the list of `niri/kirei/` parts niri
+includes), has GTK import the control center's colours, and lets kirei-files
 set itself up as every app's file chooser and what folders open in
-(`enso-files portal enable`), enso-view as what pictures and videos open
-in (`enso-view enable`), enso-listen as what sound files open in
-(`enso-listen enable`), and enso-keyring as the session's keyring
-(`enso-keyring enable`). With
-enso-greet it runs `enso-greet enable`, which readies the login screen and
-prints the few lines root has to run; sumi runs nothing as root. Tools
+(`kirei-files portal enable`), kirei-view as what pictures and videos open
+in (`kirei-view enable`), kirei-listen as what sound files open in
+(`kirei-listen enable`), and kirei-keyring as the session's keyring
+(`kirei-keyring enable`). With
+kirei-greet it runs `kirei-greet enable`, which readies the login screen and
+prints the few lines root has to run; kirei runs nothing as root. Tools
 dropped on a later run are taken away again. It can be run again at any
 time; it never overwrites a file that is not its own.
 
-Working on enso itself, `--enso-dev` builds the picked tools from
-`~/dev/enso` (or `$ENSO`) and puts those on `PATH` instead, ahead of the
-release; the choice is remembered, and `--enso-release` goes back. A new
-enso release reaches a machine when the pin in `install` (two lines) moves
+Working on kirei itself, `--kirei-dev` builds the picked tools from
+`~/dev/kirei` (or `$KIREI`) and puts those on `PATH` instead, ahead of the
+release; the choice is remembered, and `--kirei-release` goes back. A new
+kirei release reaches a machine when the pin in `install` (two lines) moves
 to it and `install` runs again.
 
 The cursor and the fonts come from their authors' own GitHub releases, not
@@ -120,21 +120,21 @@ for the terminal, both under the SIL Open Font License — into
 Emoji](https://github.com/googlefonts/noto-emoji) (the font file of a tagged
 release, same licence) behind them for emoji. `install` downloads the pinned versions, checks each
 against the SHA-256 written in the script, and unpacks it with `bsdtar`
-(pacman's own libarchive). enso then tells every program to use them
-(`font`, `mono_font`, and `cursor` in `enso/config.toml`).
+(pacman's own libarchive). kirei then tells every program to use them
+(`font`, `mono_font`, and `cursor` in `kirei/config.toml`).
 
 ## Keys worth knowing
 
-With the enso tools (each key comes with its tool):
+With the kirei tools (each key comes with its tool):
 
 | Key | Does |
 | --- | --- |
-| `Mod+Space` | launcher (`enso-launch`) |
-| `Mod+C` | control center (`enso-ctl`) |
-| `Mod+Shift+E` | power menu (`enso-power`): lock, sleep, log out, restart, shut down |
-| `Mod+Ctrl+V` | clipboard history (`enso-clip`): Enter copies the one chosen |
-| `Super+Alt+L` | lock (`enso-lock`) — also by itself after 5 minutes alone, and before sleep |
-| `Mod+E` | files (`enso-files`) |
+| `Mod+Space` | launcher (`kirei-launch`) |
+| `Mod+C` | control center (`kirei-ctl`) |
+| `Mod+Shift+E` | power menu (`kirei-power`): lock, sleep, log out, restart, shut down |
+| `Mod+Ctrl+V` | clipboard history (`kirei-clip`): Enter copies the one chosen |
+| `Super+Alt+L` | lock (`kirei-lock`) — also by itself after 5 minutes alone, and before sleep |
+| `Mod+E` | files (`kirei-files`) |
 | `Mod+T` / `Mod+B` | terminal / browser |
 | `Print` / `Mod+Shift+S` | screenshot: drag a box, Space for the whole screen |
 | Display key | the control center's Displays page (kept for next time) |
@@ -144,24 +144,24 @@ With the enso tools (each key comes with its tool):
 
 ## Changing the look
 
-- **Wallpaper:** drop a picture in `enso/wallpapers/` and name it in
-  `enso/config.toml`, per theme if you like. `enso-wall list` shows which
+- **Wallpaper:** drop a picture in `kirei/wallpapers/` and name it in
+  `kirei/config.toml`, per theme if you like. `kirei-wall list` shows which
   theme gets which.
-- **Colours:** `enso-ctl theme set <id>` recolours enso, niri, Alacritty,
+- **Colours:** `kirei-ctl theme set <id>` recolours kirei, niri, Alacritty,
   Neovim, GTK dialogs, Firefox, and the shell prompt together. Without
-  enso they are `theme/rose-pine-moon.toml`'s: change it and run
-  `theme/render` (or install). If it no longer matches enso's own
-  rose-pine-moon, install adds it to enso as the theme `sumi` and picks it.
-- **Cursor:** `cursor` and `cursor_size` in `enso/config.toml`, or
-  `enso-ctl cursor set <name> [size]` to try one; `enso-ctl cursor` lists
+  kirei they are `theme/rose-pine-moon.toml`'s: change it and run
+  `theme/render` (or install). If it no longer matches kirei's own
+  rose-pine-moon, install adds it to kirei as the theme `kirei` and picks it.
+- **Cursor:** `cursor` and `cursor_size` in `kirei/config.toml`, or
+  `kirei-ctl cursor set <name> [size]` to try one; `kirei-ctl cursor` lists
   what is installed. niri, GTK, and everything else follow at once.
-  niri picks the palette up from `~/.local/state/enso/niri.kdl`, which
-  enso-ctl writes; `niri/theme.kdl` is the fallback until it exists.
+  niri picks the palette up from `~/.local/state/kirei/niri.kdl`, which
+  kirei-ctl writes; `niri/theme.kdl` is the fallback until it exists.
 
 ## The prompt
 
 ```
-~/dev/enso   main ⇡1 +2 !1 ?3   12s
+~/dev/kirei   main ⇡1 +2 !1 ?3   12s
 ❯
 ```
 
@@ -174,5 +174,5 @@ user@host; in a Python virtualenv, or with jobs in the background, it says
 so.
 
 Every colour is one of the terminal's sixteen, so it follows
-`enso-ctl theme set`. It is pure bash: outside a repository it runs nothing,
+`kirei-ctl theme set`. It is pure bash: outside a repository it runs nothing,
 inside one a single `git status` (a few milliseconds).

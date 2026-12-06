@@ -1,7 +1,7 @@
 # Pushing a tag vX.Y.Z builds every tool and publishes a release with them:
-#   enso-vX.Y.Z-x86_64-linux.tar.gz          the binaries, in one folder, and
-#                                            the boot menu (enso-boot.efi)
-#   enso-vX.Y.Z-x86_64-linux.tar.gz.sha256   its checksum, for `sha256sum -c`
+#   kirei-vX.Y.Z-x86_64-linux.tar.gz          the binaries, in one folder, and
+#                                            the boot menu (kirei-boot.efi)
+#   kirei-vX.Y.Z-x86_64-linux.tar.gz.sha256   its checksum, for `sha256sum -c`
 # The notes list the commits since the tag before; edit them on GitHub after.
 #
 # Built on the oldest Ubuntu runner on offer: a binary linked against an
@@ -47,15 +47,15 @@ jobs:
       - name: Build the boot menu
         run: |
           rustup target add x86_64-unknown-uefi
-          cargo build --release --locked -p enso-boot --target x86_64-unknown-uefi
+          cargo build --release --locked -p kirei-boot --target x86_64-unknown-uefi
 
       - name: Pack
         run: |
-          name="enso-$GITHUB_REF_NAME-x86_64-linux"
+          name="kirei-$GITHUB_REF_NAME-x86_64-linux"
           mkdir "$name"
-          find target/release -maxdepth 1 -type f -executable -name 'enso-*' \
+          find target/release -maxdepth 1 -type f -executable -name 'kirei-*' \
             -exec cp {} "$name/" \;
-          cp target/x86_64-unknown-uefi/release/enso-boot.efi "$name/"
+          cp target/x86_64-unknown-uefi/release/kirei-boot.efi "$name/"
           cp README.md LICENSE config.example.toml "$name/"
           ls -l "$name"
           tar czf "$name.tar.gz" "$name"
@@ -81,5 +81,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             "$NAME.tar.gz" "$NAME.tar.gz.sha256" \
-            --title "enso $GITHUB_REF_NAME" \
+            --title "kirei $GITHUB_REF_NAME" \
             --notes-file notes.md

@@ -1,0 +1,3 @@
+// kirei-ctl, before core/: the screens as the Displays page left them
+// (written whole by kirei-ctl), which niri reads ahead of core/outputs.kdl.
+include optional=true "~/.local/state/kirei/outputs.kdl"

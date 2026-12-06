@@ -1,6 +1,6 @@
-# Rosé Pine Moon: the colours without enso. Written by theme/render from
+# Rosé Pine Moon: the colours without kirei. Written by theme/render from
 # theme/rose-pine-moon.toml and theme/templates/alacritty.toml; change
-# those, not this. With enso, its own file is imported after this and wins.
+# those, not this. With kirei, its own file is imported after this and wins.
 
 [colors.primary]
 foreground = "{{text}}"
@@ -74,7 +74,7 @@ magenta = "{{iris}}"
 cyan = "{{rose}}"
 white = "{{text}}"
 
-# A hint of the wallpaper through the terminal. With enso, its own file is
+# A hint of the wallpaper through the terminal. With kirei, its own file is
 # imported after this and sets it for the theme (terminal_opacity).
 [window]
 opacity = 0.95

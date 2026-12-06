@@ -1,0 +1,39 @@
+# kirei — settings for the whole suite. Anything left out keeps its default;
+# kirei's config.example.toml lists every option.
+
+[appearance]
+# Google Sans: Flex for the interface, Code for the terminal. `install`
+# fetches both into ~/.local/share/fonts; kirei draws with them, and
+# `kirei-ctl theme apply` gives them to fontconfig and GTK as well.
+font = "Google Sans Flex"
+mono_font = "Google Sans Code"
+# The pointer, everywhere: Niri, GTK, and whatever asks for no theme.
+# `install` fetches Bibata Modern Ice into ~/.local/share/icons;
+# `kirei-ctl cursor list` shows what else there is.
+cursor = "Bibata-Modern-Ice"
+cursor_size = 24
+# A hint of the wallpaper through the terminal, the same in every theme:
+# kirei gives Alacritty 0.95 in a dark one and a touch less in a light one,
+# where the same few percent would all but vanish.
+terminal_opacity = 0.95
+
+[wall]
+# Shown for every theme that has no picture of its own.
+default = "~/.config/kirei/wallpapers/samurai_bebop.png"
+# "cover" fills the screen and crops; "contain" shows the whole picture.
+fit = "cover"
+
+# One picture per theme, when a theme should look different:
+# [wall.themes]
+# rose-pine-dawn = "~/.config/kirei/wallpapers/morning.png"
+
+[files]
+# The OAuth app kirei-files signs in to GitHub through (device flow; the
+# token goes to kirei-keyring). A public identifier, not a secret.
+github_client_id = "Ov23liGDLQBJDrJjj1hb"
+
+[dusk]
+# The night light (kirei-dusk): the screens warm from sunset to sunrise,
+# worked out from the timezone. A theme for each, switched with the sun:
+# day_theme = "rose-pine-dawn"
+# night_theme = "rose-pine-moon"
