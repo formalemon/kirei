@@ -1720,9 +1720,13 @@ impl App for Bar {
         let awake = self.kept_awake();
         let playing = self.is_playing && self.config.now_playing;
         let u = strip.h;
-        let want = if playing { u * 3.6 } else { 0.0 }
-            + if awake { u * 4.6 } else { 0.0 }
-            + if playing && awake { 10.0 } else { 0.0 };
+        // One shore: the sea, and the sand the cat runs on.
+        let want = match (playing, awake) {
+            (true, true) => u * 7.0,
+            (true, false) => u * 3.6,
+            (false, true) => u * 5.4,
+            (false, false) => 0.0,
+        };
         self.ribbon = None;
         if want > 0.0 && room >= want {
             let colors = self.ctx.theme.colors.clone();
@@ -1737,16 +1741,21 @@ impl App for Bar {
                 let fill = if lit { colors.overlay.mix(self.ctx.accent(), 0.25) } else { colors.surface };
                 piece(canvas, stage, fill, glass());
                 let inner = stage.inset_xy(5.0, 4.0);
-                let mut x = inner.x;
-                if playing {
-                    // The beach: waves rolling in while the music plays.
-                    let sea = Rect::new(x, inner.y, u * 3.6 - 10.0, inner.h);
-                    crate::stage::beach(canvas, sea, t, &colors);
-                    x = sea.right() + 6.0;
-                }
+                // The sea takes the left of it, more of it with no cat; the
+                // cat runs its loop on the dry sand past the waves.
+                let sea = if awake { 0.2 } else { 0.5 };
+                crate::stage::beach(canvas, inner, t, &colors, sea, playing);
                 if awake {
-                    let room = Rect::new(x, inner.y, inner.right() - x, inner.h);
-                    crate::stage::chase(canvas, room, t, colors.gold, colors.iris);
+                    let dry = inner.x + inner.w * crate::stage::dry_from(sea, playing);
+                    let sand = Rect::new(dry, inner.y, inner.right() - dry - 2.0, inner.h);
+                    // A ginger cat on a dark theme's sand; a white one on a
+                    // light theme's, where ginger would vanish.
+                    let fur = if colors.base.luminance() < colors.text.luminance() {
+                        colors.gold
+                    } else {
+                        kirei_core::Rgba::rgb(255, 255, 255)
+                    };
+                    crate::stage::chase(canvas, sand, t, fur, colors.iris);
                 }
             });
         }

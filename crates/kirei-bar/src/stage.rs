@@ -8,12 +8,19 @@ use kirei_ui::{Canvas, Rect};
 /// A beach in `rect`, `t` seconds in: the sea on the left, its waves
 /// rolling in onto the sand and drawing back, a line of foam along their
 /// edge and wet sand where they have been.
-pub fn beach(canvas: &mut Canvas<'_>, rect: Rect, t: f32, c: &kirei_core::Palette) {
+pub fn beach(canvas: &mut Canvas<'_>, rect: Rect, t: f32, c: &kirei_core::Palette, sea: f32, rolling: bool) {
+    canvas.with_clip(rect, |canvas| shore(canvas, rect, t, c, sea, rolling));
+}
+
+fn shore(canvas: &mut Canvas<'_>, rect: Rect, t: f32, c: &kirei_core::Palette, sea: f32, rolling: bool) {
     let ink = kirei_core::look::ink();
     // Dry sand everywhere first.
     canvas.fill(rect, 0.0, c.gold.mix(c.base, 0.25));
     // Where the water reaches: in and out, a slow breath with a ripple.
-    let reach = |t: f32| 0.42 + 0.16 * (t * 1.1).sin() + 0.03 * (t * 2.7).sin();
+    // Rolling (music playing): waves in and out. Otherwise the sea only
+    // laps at the sand.
+    let swell = if rolling { sea * 0.38 } else { sea * 0.05 };
+    let reach = |t: f32| sea + swell * (t * 1.1).sin() + sea * 0.07 * (t * 2.7).sin();
     let shore = |y: f32, at: f32| {
         let f = (y - rect.y) / rect.h;
         rect.x + rect.w * at + (f * 6.0 + t * 3.0).sin() * rect.h * 0.08 - f * rect.h * 0.25
@@ -35,7 +42,7 @@ pub fn beach(canvas: &mut Canvas<'_>, rect: Rect, t: f32, c: &kirei_core::Palett
         canvas.fill(Rect::new(edge - 2.5, y, 3.0, 2.0), 0.0, c.text.alpha(0.9));
     }
     // Crests rolling in toward the shore.
-    for k in 0..3 {
+    for k in 0..if rolling { 3 } else { 0 } {
         let k = k as f32;
         let p = ((t * 0.35 + k / 3.0) % 1.0).powf(0.8);
         let x = rect.x + (shore(rect.y, now) - rect.x) * p;
@@ -54,6 +61,12 @@ pub fn beach(canvas: &mut Canvas<'_>, rect: Rect, t: f32, c: &kirei_core::Palett
     canvas.fill(Rect::new(rect.x, rect.bottom() - e, rect.w, e), 0.0, ink);
     canvas.fill(Rect::new(rect.x, rect.y, e, rect.h), 0.0, ink);
     canvas.fill(Rect::new(rect.right() - e, rect.y, e, rect.h), 0.0, ink);
+}
+
+/// Where the wet sand ends at its furthest: the sea's reach plus its
+/// swell, as a share of the width. The cat keeps to the dry sand past it.
+pub fn dry_from(sea: f32, rolling: bool) -> f32 {
+    sea + if rolling { sea * 0.38 } else { sea * 0.05 } + sea * 0.07 + 0.04
 }
 
 /// A cat running a loop in `rect` after a butterfly, `t` seconds in. The
@@ -166,8 +179,10 @@ mod tests {
         for (n, t) in [0.0f32, 0.5, 1.2, 2.1, 3.0].into_iter().enumerate() {
             let image = Offscreen::render(&mut text, (300, 36), 4, |canvas| {
                 canvas.fill(Rect::new(0.0, 0.0, 300.0, 36.0), 0.0, c.surface);
-                beach(canvas, Rect::new(4.0, 4.0, 120.0, 28.0), t, &c);
-                chase(canvas, Rect::new(130.0, 4.0, 166.0, 28.0), t, c.gold, c.iris);
+                let scene = Rect::new(4.0, 4.0, 292.0, 28.0);
+                beach(canvas, scene, t, &c, 0.22, true);
+                let dry = scene.x + scene.w * dry_from(0.22, true);
+                chase(canvas, Rect::new(dry, scene.y, scene.right() - dry, scene.h), t, c.gold, c.iris);
             });
             if let Some(dir) = &dir {
                 image.save_png(dir.join(format!("stage-{n}.png"))).unwrap();
