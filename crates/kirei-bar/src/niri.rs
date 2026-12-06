@@ -95,9 +95,26 @@ fn float_sign_in(window: &niri_ipc::Window, floated: &mut std::collections::Hash
         Action::MoveWindowToFloating { id },
         Action::SetWindowWidth { id, change: SetFixed(520) },
         Action::SetWindowHeight { id, change: SetFixed(680) },
-        Action::CenterWindow { id },
     ] {
         let _ = act(action);
+    }
+    // In the middle of the screen it's on: a floating window's place is
+    // its top-left corner, in the working area.
+    let (w, h) = screen_size().unwrap_or((1920.0, 1080.0));
+    use niri_ipc::PositionChange::SetFixed as At;
+    let _ = act(Action::MoveFloatingWindow {
+        id,
+        x: At(((w - 520.0) / 2.0).max(0.0)),
+        y: At(((h - 680.0) / 2.0).max(0.0)),
+    });
+}
+
+/// The focused screen's size, in logical pixels.
+fn screen_size() -> Option<(f64, f64)> {
+    let mut socket = Socket::connect().ok()?;
+    match socket.send(Request::FocusedOutput).ok()? {
+        Ok(Response::FocusedOutput(Some(output))) => output.logical.map(|l| (l.width as f64, l.height as f64)),
+        _ => None,
     }
 }
 
