@@ -277,14 +277,28 @@ pub struct Bar {
     /// scenes play their arrival from these.
     play_since: Option<Instant>,
     awake_since: Option<Instant>,
-    /// When keep-awake was turned off: the cat runs off before the stage goes.
+    /// When keep-awake was turned off: the cat curls up asleep before the
+    /// stage goes.
     awake_left: Option<Instant>,
+    /// The cat's life on the stage, begun afresh each time the machine is
+    /// kept awake; and how long it had been kept awake when that went off,
+    /// so the cat curls up where it really was.
+    cat: crate::stage::Life,
+    awake_lasted: f32,
+    /// When the pointer came to rest on the stage, and when the stage was
+    /// last clicked: the cat looks out at you, slow-blinks, is pleased.
+    stage_held: Option<Instant>,
+    petted: Option<Instant>,
+    /// How far the cat has noticed the pointer on the bar.
+    cat_eyes: Tween<f32>,
+    /// How soon the cat wants drawing again, while it is on the stage.
+    stage_pace: Option<Duration>,
     /// Clicks still moving: kirei's stamp around what was clicked.
     presses: kirei_ui::press::Presses,
     /// Where the workspace tiles end, from the last frame.
     workspaces_end: f32,
-    /// The day ribbon, from the last frame.
-    ribbon: Option<Rect>,
+    /// The cat's stage, from the last frame, while it is there.
+    stage: Option<Rect>,
     /// The piece under the pointer, which tilts: [`Piece`] as an index.
     tilted: Option<usize>,
     /// How far each piece is tilted, `0..=1` of its own angle.
@@ -300,7 +314,7 @@ pub struct Bar {
     notes: bool,
     /// The note last kept, and for which screen.
     noted: Option<(String, island::Island)>,
-    /// When the small motions — steam, the battery's light — next move on.
+    /// When the small motions — the sea, the battery's light — next move on.
     ambient_due: Option<Instant>,
 }
 
@@ -376,6 +390,12 @@ impl Bar {
             play_since: None,
             awake_since: None,
             awake_left: None,
+            cat: crate::stage::Life::new(0),
+            awake_lasted: 0.0,
+            stage_held: None,
+            petted: None,
+            cat_eyes: Tween::new(0.0),
+            stage_pace: None,
             presses: kirei_ui::press::Presses::new(true),
             clock_flip: Tween::new(0.0),
             signal_at: (None, Instant::now() - std::time::Duration::from_secs(5), false),
@@ -383,7 +403,7 @@ impl Bar {
             night,
             shown_workspace: None,
             switched: None,
-            ribbon: None,
+            stage: None,
             tilted: None,
             tilt: std::array::from_fn(|_| Tween::new(0.0)),
             share: None,
@@ -611,12 +631,19 @@ impl Bar {
     }
 
     /// Track the pointer against the stage: resting on it while music
-    /// plays opens what's playing.
+    /// plays opens what's playing; the cat notices it anywhere on the bar,
+    /// and looks out at you when it rests on the stage.
     fn stage_hover(&mut self, pointer: Option<(f32, f32)>) {
-        let on = pointer.is_some_and(|(x, _)| self.ribbon.is_some_and(|r| x >= r.x && x < r.right()));
+        let on = pointer.is_some_and(|(x, _)| self.stage.is_some_and(|r| x >= r.x && x < r.right()));
         if on != self.stage_hovered {
             self.stage_hovered = on;
             self.playing.tell(on);
+            self.stage_held = on.then(Instant::now);
+        }
+        let near = if pointer.is_some() { 1.0 } else { 0.0 };
+        if self.cat_eyes.target() != near {
+            let turn = Transition::new(400, kirei_core::Easing::InOutSine);
+            self.cat_eyes.set(near, self.ctx.motion.apply(turn), Instant::now());
         }
         if !on {
             self.playing_due = None;
@@ -629,13 +656,13 @@ impl Bar {
         }
     }
 
-    /// When the small motions next move on: the steam over the cup while
-    /// the machine is kept awake. Nothing, when nothing moves.
+    /// When the small motions next move on: the stripes on a charging
+    /// battery, and the sea while music plays. Nothing, when nothing
+    /// moves. The cat on the stage keeps its own pace ([`Self::stage_pace`]).
     fn ambient_next(&self, now: Instant) -> Option<Instant> {
         let charging = self.battery.as_ref().is_some_and(|b| b.is_plugged_in() && b.percent < 100);
         let playing = self.is_playing && self.config.now_playing;
-        (self.ctx.motion.is_enabled() && (charging || playing || self.kept_awake()))
-            .then(|| now + kirei_ui::figure::TICK)
+        (self.ctx.motion.is_enabled() && (charging || playing)).then(|| now + kirei_ui::figure::TICK)
     }
 
 
@@ -1008,7 +1035,7 @@ impl Bar {
         let workspaces = (self.workspaces_end > 0.0).then(|| {
             Rect::new(self.strip.x, self.strip.y, self.workspaces_end - self.strip.x, self.strip.h)
         });
-        [workspaces, self.ribbon, self.status, self.bell, self.clock_island]
+        [workspaces, self.stage, self.status, self.bell, self.clock_island]
     }
 
     /// Tilt the piece under `pointer`, and let the last one settle back.
@@ -1186,6 +1213,13 @@ impl Bar {
     /// Whether the machine is being kept awake.
     fn kept_awake(&self) -> bool {
         self.awake.is_on(awake::unix_now())
+    }
+
+    /// How near a keep-awake with an end is to it: from nothing a minute
+    /// before, to 1 at the end. The cat's eyes grow heavy.
+    fn drowsy(&self) -> f32 {
+        let now = awake::unix_now();
+        self.awake.ends(now).map_or(0.0, |end| 1.0 - (end - now) as f32 / 60.0).clamp(0.0, 1.0)
     }
 
     /// An item's colour: quiet, and the bell bright when something went by
@@ -1390,7 +1424,13 @@ impl Bar {
         let glow = self.status_glow.get(now);
         let ground = colors.base.mix(colors.overlay, glow);
         sticker(canvas, island, ground);
-        let t = now.saturating_duration_since(self.epoch).as_secs_f32();
+        // The stripes on a charging battery run with the clock, unless
+        // motion is off.
+        let t = if self.ctx.motion.is_enabled() {
+            now.saturating_duration_since(self.epoch).as_secs_f32()
+        } else {
+            0.0
+        };
 
         // The icons go in the first half of the change and the level comes
         // in the second, so the two are never seen over each other. The
@@ -1517,14 +1557,12 @@ fn piece(canvas: &mut Canvas<'_>, rect: Rect, fill: Rgba, solid: f32) {
 }
 
 /// How far each piece tilts under the pointer, in degrees: the workspace
-/// tiles, the day ribbon, the readings, the bell, the clock.
+/// tiles, the stage, the readings, the bell, the clock.
 const TILT: [f32; 5] = [-2.0, 0.25, 2.0, -7.0, -2.5];
 
 /// How much larger than the bar's words the clock's time is.
 const CLOCK_SCALE: f32 = 1.3;
 
-/// The day ribbon's widest: past this it is a ruler with nothing on it.
-const RIBBON_MAX: f32 = 720.0;
 
 
 /// Room under the pieces for their shadows.
@@ -1668,8 +1706,8 @@ impl App for Bar {
                     cx.redraw();
                 }
                 if now >= self.poll_due {
-                    // Kept awake, or quiet, for a while: the cup goes, and
-                    // the bell rings again, once that's up.
+                    // Kept awake, or quiet, for a while: the cat curls up
+                    // asleep, and the bell rings again, once that's up.
                     let awake = self.awake.is_on(awake::unix_now());
                     let read = self.read_settings();
                     if self.poll() || read || awake != self.kept_awake() {
@@ -1780,6 +1818,10 @@ impl App for Bar {
                 if self.stage_hovered && self.is_playing && self.config.now_playing {
                     self.playing.open(self.config.position);
                     cx.redraw();
+                } else if self.stage_hovered && self.kept_awake() {
+                    // Only the cat there: a pat.
+                    self.petted = Some(Instant::now());
+                    cx.redraw();
                 }
                 let target = self.hits.iter().find(|(rect, _)| rect.contains(x, y));
                 let focused = match target {
@@ -1831,19 +1873,17 @@ impl App for Bar {
             .map(|r| r.x)
             .fold(right, f32::min)
             - APART;
-        let mut ticking = false;
         let (d, x, y) = self.tilt_of(1, now);
         let room = end - left;
-        let wide = room.min(RIBBON_MAX);
-        let ribbon = Rect::new(left + (room - wide) / 2.0, strip.y, wide, strip.h);
-        // The day ribbon is set aside for now: a ruler of hours read as
-        // clutter. It comes back when it has the day's events to show.
-        let _ = (ribbon, &mut ticking);
         // The stage, in the middle: there while music plays or the machine
         // is kept awake.
         let awake_now = self.kept_awake();
-        if !awake_now && self.awake_since.is_some() && self.ctx.motion.is_enabled() {
+        if !awake_now
+            && let Some(since) = self.awake_since
+            && self.ctx.motion.is_enabled()
+        {
             self.awake_left = Some(now);
+            self.awake_lasted = now.saturating_duration_since(since).as_secs_f32();
         }
         if awake_now {
             self.awake_left = None;
@@ -1863,13 +1903,15 @@ impl App for Bar {
             (false, true) => u * 5.4,
             (false, false) => 0.0,
         };
-        self.ribbon = None;
+        self.stage = None;
         // Arrivals: each scene plays its entrance from when it began.
         if playing != self.play_since.is_some() {
             self.play_since = playing.then_some(now);
         }
         if awake_now && self.awake_since.is_none() {
             self.awake_since = Some(now);
+            // A new life each time: the cat never does the same twice.
+            self.cat = crate::stage::Life::new(awake::unix_now());
         } else if !awake_now {
             self.awake_since = None;
         }
@@ -1885,6 +1927,7 @@ impl App for Bar {
         }
         let shown = self.stage_width.get(now);
         let stage_moving = self.stage_width.is_animating(now);
+        let mut pace = None;
         if shown > 6.0 {
             let (playing, awake) = self.stage_shows;
             let full = self.stage_width.target().max(shown);
@@ -1892,15 +1935,25 @@ impl App for Bar {
             let centre = (strip.x + strip.right()) / 2.0;
             let at = (centre - shown / 2.0).clamp(left, (end - shown).max(left));
             let stage = Rect::new(at.round(), strip.y, shown.round(), strip.h);
-            self.ribbon = Some(stage);
+            self.stage = Some(stage);
             let motion = self.ctx.motion.is_enabled();
             let t = now.saturating_duration_since(self.epoch).as_secs_f32();
             let t = if motion { t } else { 0.0 };
             // Without motion every scene is already settled.
             let since = |at: Option<Instant>| if motion { at.map_or(99.0, |at| now.saturating_duration_since(at).as_secs_f32()) } else { 99.0 };
             let (play_s, awake_s) = (since(self.play_since), since(self.awake_since));
-            // Leaving, it was there long since.
-            let awake_s = if leaving.is_some() { 99.0 } else { awake_s };
+            let ago = |at: Option<Instant>| at.map(|at| now.saturating_duration_since(at).as_secs_f32());
+            let watch = crate::stage::Watch {
+                t,
+                since: awake_s,
+                leaving: leaving.map(|l| (l, self.awake_lasted)),
+                motion,
+                pointer: self.pointer.map(|(x, _)| x),
+                attention: self.cat_eyes.get(now),
+                held: ago(self.stage_held),
+                petted: ago(self.petted),
+                drowsy: self.drowsy(),
+            };
             let lit = self.stage_hovered;
             canvas.with_tilt(d, x, y, |canvas| {
                 let fill = if lit { colors.overlay.mix(self.ctx.accent(), 0.25) } else { colors.surface };
@@ -1920,14 +1973,7 @@ impl App for Bar {
                     if awake {
                         let after = if playing { dry + inner.h * 1.3 } else { dry };
                         let sand = Rect::new(after, inner.y, inner.right() - after - 2.0, inner.h);
-                        // A ginger cat on a dark theme's sand; a white one on
-                        // a light theme's, where ginger would vanish.
-                        let fur = if colors.base.luminance() < colors.text.luminance() {
-                            colors.gold
-                        } else {
-                            kirei_core::Rgba::rgb(255, 255, 255)
-                        };
-                        crate::stage::play(canvas, sand, window, t, awake_s, leaving, fur, colors.rose);
+                        pace = Some(crate::stage::play(canvas, sand, window, &mut self.cat, &watch, &colors));
                     }
                 });
             });
@@ -1936,13 +1982,17 @@ impl App for Bar {
         let pressing = self.presses.draw(canvas, now, self.ctx.accent());
         // A scene arriving plays every frame; settled, the ambient tick will do.
         let arriving = self.ctx.motion.is_enabled()
-            && self.ribbon.is_some()
+            && self.stage.is_some()
             && [self.play_since, self.awake_since, self.awake_left]
                 .into_iter()
                 .flatten()
                 .any(|at| now.saturating_duration_since(at) < std::time::Duration::from_millis(3600));
         let switching = self.draw_switched(canvas, strip, now);
-        Paint::when(animating || reflowing || glowing || ticking || tilting || self.stamping || pressing || stage_moving || arriving || switching)
+        // The cat keeps its own pace: every frame on the move, now and then
+        // sitting, seldom dozing.
+        self.stage_pace = pace;
+        Paint::when(animating || reflowing || glowing || tilting || self.stamping || pressing || stage_moving || arriving || switching)
+            .or_after(pace.is_some(), pace.unwrap_or(crate::stage::CALM))
     }
 }
 
@@ -2130,7 +2180,7 @@ mod tests {
     /// The dark pieces let a little of the wallpaper through.
     #[test]
     fn islands_are_solid() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         let colors = bar.ctx.theme.colors.clone();
         assert_eq!(BarConfig::default().opacity, 0.9);
         let (drawn, _) = frame(&mut bar, later());
@@ -2159,7 +2209,7 @@ mod tests {
 
     /// The pictures held to a reference in `snapshots/`; the rest are
     /// only written, to look at.
-    const CHECKED: &[&str] = &["bar-rose-pine-moon"];
+    const CHECKED: &[&str] = &["bar-vapor-sunset"];
 
     fn snapshot(frame: &Offscreen, name: &str) {
         if CHECKED.contains(&name) {
@@ -2171,13 +2221,13 @@ mod tests {
 
     #[test]
     fn renders_islands_for_each_builtin_theme() {
-        for theme in ["rose-pine-moon", "rose-pine-main", "rose-pine-dawn"] {
+        for theme in ["vapor-sunset", "strawberry-milk"] {
             let mut bar = sample(theme);
             let (frame, paint) = frame(&mut bar, Instant::now());
             assert_eq!(paint, Paint::Idle);
 
-            // The day ribbon lets the wallpaper through, a little.
-            assert!(frame.pixel(400, 36)[3] < 255, "the ribbon is see-through");
+            // Between the pieces the bar lets the wallpaper through.
+            assert!(frame.pixel(400, 36)[3] < 255, "the bar is see-through");
             let clock = bar.clock_island.expect("a clock");
             assert_eq!(
                 frame.pixel(((clock.x + 4.0) * 2.0) as u32, ((clock.y + 4.0) * 2.0) as u32),
@@ -2190,7 +2240,7 @@ mod tests {
 
     #[test]
     fn at_rest_the_island_shows_the_current_workspace_windows() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         frame(&mut bar, Instant::now());
 
         // One target per window of workspace 2, left to right, and the
@@ -2219,7 +2269,7 @@ mod tests {
 
     #[test]
     fn an_empty_workspace_still_has_a_dot() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         bar.set_workspaces(desktop(4, 0));
         let (frame, _) = frame(&mut bar, later());
         assert!(windows(&bar).is_empty());
@@ -2238,7 +2288,7 @@ mod tests {
 
     #[test]
     fn hovering_opens_out_every_workspace() {
-        for theme in ["rose-pine-moon", "rose-pine-main", "rose-pine-dawn"] {
+        for theme in ["vapor-sunset", "strawberry-milk"] {
             let mut bar = sample(theme);
             frame(&mut bar, Instant::now());
             let collapsed = resting(&bar, false).rect;
@@ -2277,7 +2327,7 @@ mod tests {
 
     #[test]
     fn the_island_stays_open_until_the_pointer_leaves_it() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         frame(&mut bar, Instant::now());
         let collapsed = resting(&bar, false).rect;
         let expanded = resting(&bar, true).rect;
@@ -2300,7 +2350,7 @@ mod tests {
 
     #[test]
     fn focus_changes_animate_then_settle() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         // Another window of the same workspace takes focus.
         bar.set_workspaces(desktop(2, 23));
         assert_eq!(frame(&mut bar, Instant::now()).1, Paint::Animating);
@@ -2318,7 +2368,7 @@ mod tests {
 
     #[test]
     fn closed_windows_and_workspaces_are_forgotten() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         assert_eq!((bar.current.len(), bar.activity.len()), (4, 6));
         bar.set_workspaces(vec![workspace(2, true, &[22], 22)]);
         assert_eq!((bar.current.len(), bar.activity.len()), (1, 1));
@@ -2326,7 +2376,7 @@ mod tests {
 
     #[test]
     fn the_status_island_and_the_bell_share_the_end_of_the_bar() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         // Nothing to hover before the islands have been drawn.
         assert_eq!(bar.status_hover(Some((890.0, 18.0))), None);
         assert!(!bar.bell_hover(Some((899.0, 18.0))));
@@ -2370,7 +2420,7 @@ mod tests {
 
     #[test]
     fn the_status_island_opens_the_controls_and_the_bell_the_history() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         bar.dropdown = Dropdown::with_program("kirei-ctl", "the island", "/nonexistent/kirei-ctl");
         bar.history = History::listening_as("kirei-test-nobody");
         assert!(bar.may_open_on_hover());
@@ -2402,7 +2452,7 @@ mod tests {
     /// island with the clock, and which one the pointer lights.
     #[test]
     fn the_note_says_where_each_island_is_and_which_is_lit() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         bar.output = Some("TEST-1".to_owned());
         bar.notes = true;
         // A note can't be kept here; what would have been is.
@@ -2421,7 +2471,7 @@ mod tests {
     #[test]
     fn resting_on_the_clock_shows_whats_playing() {
         // Resting on the clock turns it over to the date; nothing opens.
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         bar.playing = Dropdown::with_program("kirei-play", "the clock", "/nonexistent/kirei-play");
         frame(&mut bar, later());
         let clock = bar.clock_island.expect("the clock is drawn");
@@ -2439,9 +2489,9 @@ mod tests {
     /// the middle; with neither it is gone.
     #[test]
     fn the_stage_shows_whats_going_on() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         frame(&mut bar, later());
-        assert_eq!(bar.ribbon, None);
+        assert_eq!(bar.stage, None);
         bar.is_playing = true;
         bar.awake = kirei_core::awake::Awake::On;
         let mut text = TextEngine::new(&bar.ctx.config.appearance);
@@ -2454,13 +2504,13 @@ mod tests {
         let wide = Offscreen::render(&mut text, (1400, 36), 2, |canvas| {
             bar.draw(canvas, start + Duration::from_secs(6));
         });
-        assert!(bar.ribbon.is_some());
+        assert!(bar.stage.is_some());
         snapshot(&wide, "bar-stage");
     }
 
     #[test]
     fn the_bell_says_when_something_is_waiting() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         let colors = bar.ctx.theme.colors.clone();
         assert_eq!(bar.tint(Item::Bell), colors.subtle);
         let (quiet, _) = frame(&mut bar, later());
@@ -2487,7 +2537,7 @@ mod tests {
     /// then the island is still again.
     #[test]
     fn the_bell_rings_when_something_new_arrives() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         assert_eq!(bar.swing(Instant::now()), (0.0, false));
         let start = Instant::now();
         bar.ringing = Some(start);
@@ -2507,7 +2557,7 @@ mod tests {
     /// What's out of the ordinary shows while it is, ahead of the rest.
     #[test]
     fn unusual_states_show_while_they_last() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         let before = bar.status_items().len();
         bar.around.casts = vec![7];
         bar.mic = Mic {
@@ -2543,7 +2593,7 @@ mod tests {
     /// the first word from the sound server is only how things are.
     #[test]
     fn the_island_shows_a_level_as_it_changes() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         bar.heard = false;
         bar.sound = None;
         let heard = |volume, muted| Heard {
@@ -2574,7 +2624,7 @@ mod tests {
     /// Resting on a window's dot, the clock says what the window is.
     #[test]
     fn the_clock_names_the_window_under_the_pointer() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         frame(&mut bar, later());
         bar.around.titles.insert(22, "Quiet Hours — Firefox".into());
         let dot = bar
@@ -2596,7 +2646,7 @@ mod tests {
 
     #[test]
     fn the_status_island_shows_network_and_battery() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         let colors = bar.ctx.theme.colors.clone();
         let kinds = |bar: &Bar| -> Vec<&'static str> {
             bar.status_items()
@@ -2660,7 +2710,7 @@ mod tests {
     fn strength_lights_arcs_and_leaves_the_rest_faint() {
         // kirei's signal: the bars the signal reaches are filled in foam,
         // the rest only a whisper.
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         let count = |frame: &Offscreen, bar: &Bar, color: Rgba| {
             let island = bar.status.unwrap();
             let xs = (island.x * 2.0) as u32..(island.right() * 2.0) as u32;
@@ -2683,7 +2733,7 @@ mod tests {
     /// icon, and the battery, scale with it.
     #[test]
     fn the_status_island_grows_with_the_bar() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         frame(&mut bar, later());
         let normal = bar.status.unwrap();
 
@@ -2708,7 +2758,7 @@ mod tests {
     /// power a bolt in foam comes before them; low, they turn love.
     #[test]
     fn the_battery_says_its_charge_in_figures() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         let colors = bar.ctx.theme.colors.clone();
         let count = |frame: &Offscreen, bar: &Bar, color: Rgba| {
             let island = bar.status.unwrap();
@@ -2751,7 +2801,7 @@ mod tests {
 
     #[test]
     fn a_new_rate_alone_is_nothing_to_redraw_for() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         let shown = bar.shown();
         let battery = bar.battery.as_mut().unwrap();
         battery.power_mw = Some(9_800);
@@ -2767,7 +2817,7 @@ mod tests {
 
     #[test]
     fn only_shows_workspaces_of_its_own_output() {
-        let mut bar = sample("rose-pine-moon");
+        let mut bar = sample("vapor-sunset");
         bar.output = Some("HDMI-A-1".into());
         assert_eq!(bar.visible_workspaces().count(), 0);
         assert!(bar.island(bar.strip, 1.0, Tween::target).is_none());

@@ -1,14 +1,13 @@
-//! Software canvas: rounded shapes, soft shadows, text, and icons drawn in
+//! Software canvas: shapes, flat shadows, text, and icons drawn in
 //! logical pixels onto a premultiplied pixel buffer (tiny-skia).
 
 use kirei_core::{
     Icon, Rgba,
-    style::{Shadow, radius},
+    style::radius,
 };
 use tiny_skia::{
-    BlendMode, Color, FillRule, FilterQuality, GradientStop, LineCap, LineJoin, LinearGradient,
-    Mask, Paint, Path, PathBuilder, Pattern, Pixmap, PixmapMut, PixmapRef, Point, RadialGradient,
-    SpreadMode, Stroke, Transform,
+    BlendMode, Color, FillRule, FilterQuality, LineCap, LineJoin, Mask, Paint, Path, PathBuilder,
+    Pattern, Pixmap, PixmapMut, PixmapRef, SpreadMode, Stroke, Transform,
 };
 
 use crate::{
@@ -317,6 +316,12 @@ impl<'a> Canvas<'a> {
         self.fill(Rect::new(cx - r, cy - r, r * 2.0, r * 2.0), r, color);
     }
 
+    /// A dot, square as kirei is: centred on (`cx`, `cy`), `r` from the
+    /// centre to each side.
+    pub fn dot(&mut self, cx: f32, cy: f32, r: f32, color: Rgba) {
+        self.fill(Rect::new(cx - r, cy - r, r * 2.0, r * 2.0), 0.0, color);
+    }
+
     /// A floating card — the launcher, the panels, toasts, menus, and
     /// dialogs: lifted off what is behind it, filled, grained, and edged.
     pub fn card(&mut self, rect: Rect, fill: Rgba, _edge: Rgba) {
@@ -436,46 +441,6 @@ impl<'a> Canvas<'a> {
         self.lift(rect, radius, amount);
     }
 
-    /// A card's edge: a hairline of `edge` that catches the light along
-    /// the top and fades into the shadow at the bottom.
-    pub fn rim(&mut self, rect: Rect, radius: f32, edge: Rgba) {
-        use kirei_core::style::stroke;
-        let width = stroke::HAIRLINE;
-        let Some(path) = rounded_rect(rect.inset(width / 2.0), (radius - width / 2.0).max(0.0))
-        else {
-            return;
-        };
-        let lit = edge.mix(Rgba::rgb(255, 255, 255), 0.14);
-        let stops = vec![
-            GradientStop::new(0.0, self.color(lit)),
-            GradientStop::new(0.35, self.color(edge)),
-            GradientStop::new(1.0, self.color(edge.alpha(0.45))),
-        ];
-        let Some(shader) = LinearGradient::new(
-            Point::from_xy(0.0, rect.y),
-            Point::from_xy(0.0, rect.bottom()),
-            stops,
-            SpreadMode::Pad,
-            Transform::identity(),
-        ) else {
-            return self.stroke(rect, radius, width, edge);
-        };
-        let paint = Paint {
-            shader,
-            anti_alias: true,
-            ..Paint::default()
-        };
-        let stroke = Stroke {
-            width,
-            ..Stroke::default()
-        };
-        let transform = self.transform();
-        let (pixmap, mask) = self.target();
-        if let Some(mut pixmap) = pixmap {
-            pixmap.stroke_path(&path, &paint, &stroke, transform, mask);
-        }
-    }
-
     /// A fine grain over a surface, a pixel of the screen to a speck: the
     /// tooth of paper rather than the flat of a screen. It also breaks up
     /// the steps a dark gradient falls into.
@@ -499,55 +464,6 @@ impl<'a> Canvas<'a> {
         let (pixmap, mask) = self.target();
         if let Some(mut pixmap) = pixmap {
             pixmap.fill_path(&path, &paint, FillRule::Winding, transform, mask);
-        }
-    }
-
-    /// Soft drop shadow for a rounded rectangle. Draw it before the shape.
-    pub fn shadow(&mut self, rect: Rect, radius: f32, shadow: Shadow) {
-        self.shadow_over(rect, radius, shadow, None);
-    }
-
-    /// [`Canvas::shadow`], left out of `covered` where every layer of it
-    /// reaches.
-    fn shadow_over(&mut self, rect: Rect, radius: f32, shadow: Shadow, covered: Option<Rect>) {
-        let color = shadow.color;
-        // Stacked, progressively larger translucent shapes approximate a blur
-        // closely enough at these sizes and cost far less than a real one.
-        const LAYERS: usize = 8;
-        let rect = rect.translate(0.0, shadow.offset_y);
-        let layer = color.alpha(shadow.opacity / LAYERS as f32 * 1.6);
-        // Every layer is the shape grown, so all of them reach over its
-        // straight middle (the shape inset by its radius).
-        let hole = covered.and_then(|covered| overlap(covered, rect.inset(radius)));
-        for i in 0..LAYERS {
-            let grow = shadow.blur * (i as f32 + 1.0) / LAYERS as f32;
-            let (rect, radius) = (rect.inset(-grow * 0.6), radius + grow * 0.6);
-            let color = layer.alpha(1.0 - i as f32 / LAYERS as f32);
-            match hole {
-                Some(hole) => self.fill_around(rect, radius, hole, color),
-                None => self.fill(rect, radius, color),
-            }
-        }
-    }
-
-    /// [`Canvas::fill`], all but `hole` (which lies inside it).
-    fn fill_around(&mut self, rect: Rect, radius: f32, hole: Rect, color: Rgba) {
-        let Some(outer) = rounded_rect(rect, radius) else {
-            return;
-        };
-        let mut builder = PathBuilder::new();
-        builder.push_path(&outer);
-        if let Some(hole) = tiny_skia::Rect::from_xywh(hole.x, hole.y, hole.w, hole.h) {
-            builder.push_rect(hole);
-        }
-        let Some(path) = builder.finish() else {
-            return;
-        };
-        let paint = self.paint(color);
-        let transform = self.transform();
-        let (pixmap, mask) = self.target();
-        if let Some(mut pixmap) = pixmap {
-            pixmap.fill_path(&path, &paint, FillRule::EvenOdd, transform, mask);
         }
     }
 
@@ -951,56 +867,6 @@ impl<'a> Canvas<'a> {
         }
     }
 
-    /// A soft round light centred on (`cx`, `cy`): `color` at `alpha` out to
-    /// `inner`, fading to nothing at `outer`. Logical pixels.
-    pub fn glow(&mut self, (cx, cy): (f32, f32), inner: f32, outer: f32, color: Rgba, alpha: f32) {
-        let alpha = (alpha * self.opacity * f32::from(color.a) / 255.0).clamp(0.0, 1.0);
-        if alpha <= 0.0 || outer <= inner {
-            return;
-        }
-        let (r, b) = if self.bgra {
-            (color.b, color.r)
-        } else {
-            (color.r, color.b)
-        };
-        let channel = |c: u8| f32::from(c) / 255.0;
-        let stop = |at: f32, alpha: f32| {
-            Color::from_rgba(channel(r), channel(color.g), channel(b), alpha)
-                .map(|color| GradientStop::new(at, color))
-        };
-        let (Some(bright), Some(gone)) = (stop(0.0, alpha), stop(1.0, 0.0)) else {
-            return;
-        };
-        let centre = Point::from_xy(cx, cy);
-        let Some(shader) = RadialGradient::new(
-            centre,
-            inner.max(0.0),
-            centre,
-            outer,
-            vec![bright, gone],
-            SpreadMode::Pad,
-            Transform::identity(),
-        ) else {
-            return;
-        };
-        let Some(path) = rounded_rect(
-            Rect::new(cx - outer, cy - outer, outer * 2.0, outer * 2.0),
-            0.0,
-        ) else {
-            return;
-        };
-        let paint = Paint {
-            shader,
-            anti_alias: true,
-            ..Paint::default()
-        };
-        let transform = self.transform();
-        let (pixmap, mask) = self.target();
-        if let Some(mut pixmap) = pixmap {
-            pixmap.fill_path(&path, &paint, FillRule::Winding, transform, mask);
-        }
-    }
-
     /// Draw premultiplied pixels — `rgba`, or `bgra` when the canvas is in
     /// that order — of `size` (the output's own pixels) with their centre at
     /// the logical point `centre`, `zoom` times their size. At `zoom` 1 they
@@ -1108,18 +974,6 @@ impl<'a> Canvas<'a> {
 
     fn transform(&self) -> Transform {
         Transform::from_scale(self.scale, self.scale)
-    }
-
-    /// `color` as tiny-skia takes it: in the canvas's channel order, and
-    /// as see-through as the canvas is drawing.
-    fn color(&self, color: Rgba) -> Color {
-        let color = color.alpha(self.opacity);
-        let (r, b) = if self.bgra {
-            (color.b, color.r)
-        } else {
-            (color.r, color.b)
-        };
-        Color::from_rgba8(r, color.g, b, color.a)
     }
 
     fn paint(&self, color: Rgba) -> Paint<'static> {
@@ -1281,13 +1135,6 @@ impl Shape {
     fn path(&self) -> Option<Path> {
         self.builder.clone().finish()
     }
-}
-
-/// Where `a` and `b` overlap, if they do.
-fn overlap(a: Rect, b: Rect) -> Option<Rect> {
-    let (x, y) = (a.x.max(b.x), a.y.max(b.y));
-    let (right, bottom) = ((a.x + a.w).min(b.x + b.w), (a.y + a.h).min(b.y + b.h));
-    (right > x && bottom > y).then(|| Rect::new(x, y, right - x, bottom - y))
 }
 
 fn rounded_rect(rect: Rect, radius: f32) -> Option<Path> {

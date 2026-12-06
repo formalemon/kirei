@@ -265,7 +265,7 @@ impl Calendar {
             let (cx, cy) = cell.center();
             let label = date.day().to_string();
             let color = if date == self.today {
-                canvas.circle(cx, cy + small * 0.95, 2.0, accent);
+                canvas.dot(cx, cy + small * 0.95, 2.0, accent);
                 accent
             } else if date.month() != self.month.month() {
                 colors.muted.alpha(0.6)

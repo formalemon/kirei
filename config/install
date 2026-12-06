@@ -6,7 +6,8 @@
 #                checked), build kirei from this checkout, link its parts,
 #                wire them into niri, and set the theme
 #
-# Arch and niri only. Needs: niri, rust, curl, libarchive.
+# Arch and niri only. Needs: niri, rust, curl, libarchive, and the glyph
+# font, ttf-nerd-fonts-symbols.
 
 set -euo pipefail
 
@@ -16,24 +17,19 @@ state=${XDG_STATE_HOME:-$HOME/.local/state}
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 
 # What comes from its authors' own releases rather than a package: the
-# cursor, Bibata Modern Ice, and the fonts, Google Sans Flex (the interface)
-# and Google Sans Code (the terminal). Each is pinned and checked, so a run
-# today and a run in a year fetch the same thing. To move to a newer
+# cursor, Bibata Modern Ice, and the fonts. Each is pinned and checked, so a
+# run today and a run in a year fetch the same thing. To move to a newer
 # release, change its two lines and run again.
 bibata_release=v2.0.7
 bibata_sha256=a68cae60c4dc706350e194ebc91c5fe48bc7bc9d59e119555834a2a7ee5078ef
-flex_release=v5.000
-flex_sha256=c20b00878dd801d1bfc06d771732447940c7255bf94cf538ce0102c7fb06fa85
-code_release=v7.001
-code_sha256=eebba2a438882396e8530cad6d6cb80182b0afb6e9e0ad07b7340359a53ba2e9
-# Noto Color Emoji, for the emoji Google Sans doesn't draw: the font file
-# itself, from the tagged release of its repository.
 # Archivo (the interface) and JetBrains Mono (the terminal): the variable
 # font files themselves, from a pinned commit and tag of their repositories.
 archivo_release=211127690e8ff106c36c935f7e5e697114cff103
 archivo_sha256=664bbeb10522dac35c174a3860aaecad7b1ad3a0fc8b0d26888e26c824ec556d
 jetbrains_release=v2.304
 jetbrains_sha256=662a196d58f1183bf2d77428b6d5283fe3f45161ab021bea4036bc98e5cac016
+# Noto Color Emoji, for the emoji neither draws: the font file itself, from
+# the tagged release of its repository.
 emoji_release=v2026-09-24-unicode18_0
 emoji_sha256=15671215ab769fdc7162a045d56fd7d7e477c51b04e6b3c761d914d8fdd6cc44
 
@@ -66,21 +62,6 @@ point() {
         ln -s "$target" "$dest"
         say linked "$dest"
     fi
-}
-
-# palette <theme toml>: its variant and colours, one `role #rrggbb` a line,
-# in order — enough to tell two themes apart, whatever else differs.
-palette() {
-    local line table=
-    while IFS= read -r line; do
-        if [[ $line =~ ^[[:space:]]*\[([^]]*)\] ]]; then
-            table=${BASH_REMATCH[1]}
-        elif [[ -z $table && $line =~ ^variant[[:space:]]*=[[:space:]]*\"([a-z]+)\" ]]; then
-            echo "variant ${BASH_REMATCH[1]}"
-        elif [[ $table == colors && $line =~ ^[[:space:]]*([a-z-]+)[[:space:]]*=[[:space:]]*\"(#[0-9a-fA-F]{6})\" ]]; then
-            echo "${BASH_REMATCH[1]} ${BASH_REMATCH[2],,}"
-        fi
-    done <"$1" | sort
 }
 
 # import <stylesheet> <generated kirei file>: make the stylesheet, which is
@@ -167,7 +148,8 @@ link bash/profile "$HOME/.bash_profile"
 link bash/rc      "$HOME/.bashrc"
 
 echo "colours"
-# The static colour files, from theme/rose-pine-moon.toml.
+# The colours until kirei has written its own: Vapor Sunset's, from the
+# theme file kirei is built with.
 "$here/theme/render"
 
 echo "directories"
@@ -180,12 +162,6 @@ echo "cursor and fonts"
 fetch "$data/icons/Bibata-Modern-Ice" "$bibata_release" \
     "https://github.com/ful1e5/Bibata_Cursor/releases/download/$bibata_release/Bibata-Modern-Ice.tar.xz" \
     "$bibata_sha256" Bibata-Modern-Ice
-fetch "$data/fonts/GoogleSansFlex" "$flex_release" \
-    "https://github.com/googlefonts/googlesans-flex/releases/download/$flex_release/GoogleSansFlex-$flex_release.zip" \
-    "$flex_sha256"
-fetch "$data/fonts/GoogleSansCode" "$code_release" \
-    "https://github.com/googlefonts/googlesans-code/releases/download/$code_release/GoogleSansCode-$code_release.zip" \
-    "$code_sha256"
 fetch "$data/fonts/Archivo" "$archivo_release" \
     "https://raw.githubusercontent.com/Omnibus-Type/Archivo/$archivo_release/fonts/variable/Archivo%5Bwdth%2Cwght%5D.ttf" \
     "$archivo_sha256"
@@ -195,8 +171,23 @@ fetch "$data/fonts/JetBrainsMono" "$jetbrains_release" \
 fetch "$data/fonts/NotoColorEmoji" "$emoji_release" \
     "https://github.com/googlefonts/noto-emoji/raw/$emoji_release/2D/fonts/NotoColorEmoji.ttf" \
     "$emoji_sha256"
+# Fonts kirei fetched once and uses no more: Google Sans, before Archivo
+# and JetBrains Mono. Only what this install (or sumi's, before it) put
+# there goes.
+for old in "$data/fonts/GoogleSansFlex" "$data/fonts/GoogleSansCode"; do
+    if [[ -f $old/.kirei-release || -f $old/.sumi-release ]]; then
+        rm -rf "$old"
+        fetched=1
+        say removed "$old"
+    fi
+done
 # New fonts are only seen once fontconfig's cache knows them.
 ((fetched)) && fc-cache "$data/fonts" && say cached "$data/fonts"
+# The glyphs (the prompt's, and behind every font kirei sets) come from
+# Symbols Nerd Font, which pacman has.
+if command -v fc-list >/dev/null && ! fc-list -q "Symbols Nerd Font"; then
+    say MISSING "Symbols Nerd Font, for glyphs: pacman -S ttf-nerd-fonts-symbols"
+fi
 
 echo "firefox"
 # Every profile's interface, and the setting that lets it be styled.
@@ -205,7 +196,15 @@ for profile in "$config"/mozilla/firefox/*/ "$HOME"/.mozilla/firefox/*/; do
     [[ -f ${profile}prefs.js || -f ${profile}times.json ]] || continue
     found=1
     link firefox/userChrome.css "${profile}chrome/userChrome.css"
-    link firefox/rose-pine-moon.css "${profile}chrome/rose-pine-moon.css"
+    link firefox/vapor-sunset.css "${profile}chrome/vapor-sunset.css"
+    # Links this script made to files here that are gone (a palette
+    # renamed, say): nothing reads them any more.
+    for old in "${profile}chrome/"*; do
+        if [[ -L $old && ! -e $old && $(readlink "$old") == "$here/"* ]]; then
+            rm "$old"
+            say removed "$old"
+        fi
+    done
     # Where kirei writes Firefox's colours, if it ever does: userChrome.css
     # imports it by this name, so no home directory is written in it.
     point "${profile}chrome/kirei.css" "$state/kirei/firefox.css"
@@ -252,7 +251,9 @@ for name in kirei "${parts[@]/#/kirei-}"; do
 done
 link kirei "$config/kirei"
 
-# niri: every part's piece, which niri/config.kdl includes.
+# niri: every part's piece, which niri/config.kdl includes. kirei makes
+# its state directory itself, but it may not have run yet.
+mkdir -p "$state/kirei"
 {
     echo "// Written by kirei's install."
     for part in "${parts[@]}"; do
@@ -280,6 +281,8 @@ done
 "$bin/kirei-files" portal enable 2>&1 | sed 's/^/  /' || true
 
 echo "theme"
+# kirei has two themes; nothing chosen yet (or an old choice it no longer
+# has) becomes the default, Vapor Sunset.
 current=$("$bin/kirei-ctl" theme current 2>/dev/null || true)
 case $current in
     vapor-sunset | strawberry-milk) ;;

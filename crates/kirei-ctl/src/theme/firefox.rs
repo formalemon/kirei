@@ -559,16 +559,16 @@ mod tests {
     #[test]
     fn colours_the_interface_from_the_palette() {
         let sandbox = Sandbox::new("firefox-render");
-        let moon = render(&sandbox.job("rose-pine-moon"));
-        assert!(moon.starts_with("/* Written by `kirei-ctl theme set` — Rosé Pine Moon"));
+        let moon = render(&sandbox.job("vapor-sunset"));
+        assert!(moon.starts_with("/* Written by `kirei-ctl theme set` — Vapor Sunset"));
         assert!(
-            moon.contains("  --lwt-accent-color: #232136 !important;\n"),
+            moon.contains("  --lwt-accent-color: #1b1530 !important;\n"),
             "{moon}"
         );
-        assert!(moon.contains("  --toolbar-bgcolor: #2a273f !important;\n"));
-        assert!(moon.contains("  --toolbar-field-focus-border-color: #ea9a97 !important;\n"));
-        let dawn = render(&sandbox.job("rose-pine-dawn"));
-        assert!(dawn.contains("  --toolbar-color: #464261 !important;\n"));
+        assert!(moon.contains("  --toolbar-bgcolor: #261d40 !important;\n"));
+        assert!(moon.contains("  --toolbar-field-focus-border-color: #ffb3d9 !important;\n"));
+        let dawn = render(&sandbox.job("strawberry-milk"));
+        assert!(dawn.contains("  --toolbar-color: #4a3239 !important;\n"));
         for text in [&moon, &dawn] {
             assert_eq!(text.matches('{').count(), text.matches('}').count());
             // Every declaration got its colour.
@@ -579,16 +579,16 @@ mod tests {
     #[test]
     fn says_what_to_add_until_a_profile_imports_it() {
         let mut sandbox = Sandbox::new("firefox-apply");
-        assert!(apply(&sandbox.job("rose-pine-moon")).unwrap().absent);
+        assert!(apply(&sandbox.job("vapor-sunset")).unwrap().absent);
         assert!(
             sandbox
                 .read(".local/state/kirei/firefox.css")
-                .contains("#232136")
+                .contains("#1b1530")
         );
 
         // Installed, never started.
         sandbox.install("firefox");
-        let outcome = apply(&sandbox.job("rose-pine-moon")).unwrap();
+        let outcome = apply(&sandbox.job("vapor-sunset")).unwrap();
         assert!(outcome.note.contains("no profile yet"), "{outcome:?}");
         assert_eq!(outcome.step, None);
 
@@ -596,7 +596,7 @@ mod tests {
         sandbox.write(".config/mozilla/firefox/abc.default/prefs.js", "");
         let css = sandbox.root.join(".local/state/kirei/firefox.css");
         let import = format!("@import url(\"file://{}\");", css.display());
-        let step = apply(&sandbox.job("rose-pine-moon")).unwrap().step.unwrap();
+        let step = apply(&sandbox.job("vapor-sunset")).unwrap().step.unwrap();
         assert!(step.what.contains("about:config"), "{step:?}");
         assert!(step.what.contains("~/.config/mozilla/firefox"), "{step:?}");
         assert_eq!(step.lines, std::slice::from_ref(&import));
@@ -604,7 +604,7 @@ mod tests {
         // Imported by a profile's userChrome.css — and only that counts.
         sandbox.write(".config/mozilla/firefox/abc.default/notes.css", &import);
         assert!(
-            apply(&sandbox.job("rose-pine-moon"))
+            apply(&sandbox.job("vapor-sunset"))
                 .unwrap()
                 .step
                 .is_some()
@@ -613,7 +613,7 @@ mod tests {
             ".config/mozilla/firefox/abc.default/chrome/userChrome.css",
             &format!("{import}\n"),
         );
-        let outcome = apply(&sandbox.job("rose-pine-dawn")).unwrap();
+        let outcome = apply(&sandbox.job("strawberry-milk")).unwrap();
         assert_eq!(outcome.step, None);
         assert!(outcome.note.starts_with("colours updated"), "{outcome:?}");
     }

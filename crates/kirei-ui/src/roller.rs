@@ -5,11 +5,11 @@
 
 use std::f32::consts::PI;
 
-use kirei_core::{Easing, Rgba, Theme};
+use kirei_core::{Easing, Theme};
 
 use crate::{
     Canvas, Rect,
-    cat::{Pose, cat},
+    cat::{Coat, Pose, butterfly, cat},
 };
 
 /// Seconds from the start until the cat has yawned and can go.
@@ -60,25 +60,37 @@ pub fn scene(canvas: &mut Canvas<'_>, theme: &Theme, still: &crate::still::Still
     let mut cut = 0.0f32;
     let mut fly = None;
     if a < 0.0 {
+        // Peeking up out at you, then a yawn.
+        pose.turn = 1.0;
         let yawn = since - 0.6;
         if (0.0..1.0).contains(&yawn) {
             pose.yawn = (yawn / 1.0 * PI).sin().min(0.85) / 0.85;
+            pose.nod = -0.2 * pose.yawn;
         }
     } else if a < 0.25 {
-        // A hop up out of the sand, growing as it comes.
+        // A hop up out of the sand, growing as it comes: down on its
+        // haunches, then stretched tall as it goes.
         let up = ease(a / 0.25);
         y = ground - up * 5.0 * small;
         u = small + (big - small) * up * 0.5;
         clipped = up < 0.3;
         pose.crouch = (1.0 - up) * 0.6;
+        pose.squash = 0.5 * (1.0 - up / 0.3).max(0.0) - 0.45 * (up * PI).sin();
+        pose.turn = 1.0 - up;
+        pose.tail = up;
     } else if a < 0.85 {
-        // Falling down the screen; the old screen goes with it.
+        // Falling down the screen, splayed, ears blown back; the old
+        // screen goes with it.
         let f = (a - 0.25) / 0.6;
         let apex = ground - 5.0 * small;
         y = apex + (h + 14.0 * big - apex) * f * f;
         u = small + (big - small) * (0.5 + 0.5 * ease(f / 0.4));
         clipped = false;
-        pose.paw = ease(f / 0.25);
+        pose.leap = ease(f / 0.25) * 0.85;
+        pose.ears = -0.7 * ease(f / 0.3);
+        pose.tail = 1.0;
+        pose.lash = 1.2;
+        pose.nod = -0.2;
         cut = y - 2.0 * u;
     } else if a < 1.35 {
         // Out of the bottom, back in at the top, as though the screen were
@@ -90,8 +102,9 @@ pub fn scene(canvas: &mut Canvas<'_>, theme: &Theme, still: &crate::still::Still
         y = from + (ground - from) * f * (1.6 - 0.6 * f);
         u = big + (small - big) * ease(f);
         clipped = f > 0.97;
-        pose.lift = 0.0;
-        pose.paw = 1.0 - f;
+        pose.leap = 0.85 * (1.0 - f);
+        pose.ears = -0.7 * (1.0 - f);
+        pose.tail = 1.0 - f;
         cut = h;
     } else {
         cut = h;
@@ -99,6 +112,9 @@ pub fn scene(canvas: &mut Canvas<'_>, theme: &Theme, still: &crate::still::Still
         // Landed, a little squash; then a butterfly along the bar.
         let b = a - 1.35;
         pose.crouch = (1.0 - b / 0.15).clamp(0.0, 1.0) * 0.7;
+        pose.squash = 0.45 * (1.0 - b / 0.12).clamp(0.0, 1.0);
+        pose.ears = (b / 0.2).clamp(0.0, 1.0);
+        pose.nod = -0.3 * (b / 0.2).clamp(0.0, 1.0);
         let bx = home.x - 20.0 + (cx - home.x + 20.0 + home.w * 0.3) * ease(b / 0.7) + (b - 0.7).max(0.0) * 500.0;
         let by = home.y + home.h * 0.35 + (b * 9.0).sin() * home.h * 0.18;
         fly = Some((bx, by));
@@ -112,8 +128,12 @@ pub fn scene(canvas: &mut Canvas<'_>, theme: &Theme, still: &crate::still::Still
             let run = b - 0.7;
             dir = 1.0;
             pose.crouch = 1.0 - ease(run / 0.08);
-            pose.step = a * 26.0;
+            pose.nod = 0.0;
+            pose.stride = 1.0;
+            pose.gallop = 1.0;
+            pose.tail = -0.2;
             x = cx + run * run * 900.0;
+            pose.step = (x - cx) / (5.0 * u) * std::f32::consts::TAU;
         }
     }
 
@@ -154,28 +174,15 @@ pub fn scene(canvas: &mut Canvas<'_>, theme: &Theme, still: &crate::still::Still
     if let Some((bx, by)) = fly {
         butterfly(canvas, bx, by, small, a, c.rose, c.iris, ink);
     }
-    let fur = if c.base.luminance() < c.text.luminance() { c.gold } else { Rgba::rgb(255, 255, 255) };
+    let coat = Coat::of(c);
     // The sand hides the cat below its floor and past its sides, never
     // above: so its head stays whole as it rises, and nothing pops when
     // it leaves the clip or drops back into it.
     if clipped {
-        canvas.with_clip(Rect::new(sand.x, 0.0, sand.w, sand.bottom()), |canvas| cat(canvas, x, y, u, dir, since, fur, ink, pose));
+        canvas.with_clip(Rect::new(sand.x, 0.0, sand.w, sand.bottom()), |canvas| cat(canvas, x, y, u, dir, since, coat, pose));
     } else {
-        cat(canvas, x, y, u, dir, since, fur, ink, pose);
+        cat(canvas, x, y, u, dir, since, coat, pose);
     }
-}
-
-/// A butterfly at (`x`, `y`), its wings beating.
-#[allow(clippy::too_many_arguments)]
-fn butterfly(canvas: &mut Canvas<'_>, x: f32, y: f32, u: f32, t: f32, a: Rgba, b: Rgba, ink: Rgba) {
-    let u = u * 1.7;
-    let beat = (t * 22.0).sin().abs().max(0.2);
-    for (side, color) in [(-1.0f32, a), (1.0, b)] {
-        let wing = [(x, y), (x + side * 1.8 * u * beat, y - 1.6 * u), (x + side * 1.6 * u * beat, y + 0.9 * u)];
-        canvas.polygon(&wing.map(|(p, q)| (p + 0.25 * u, q + 0.25 * u)), ink);
-        canvas.polygon(&wing, color);
-    }
-    canvas.fill(Rect::new(x - 0.2 * u, y - 0.9 * u, 0.4 * u, 1.8 * u), 0.2 * u, ink);
 }
 
 /// Leaving the lock: what was under it shown again from the bottom up,
@@ -193,6 +200,46 @@ pub fn lift(canvas: &mut Canvas<'_>, theme: &Theme, still: &crate::still::Still,
     if t > 0.0 && t < 1.0 {
         for (k, color) in [kirei_core::look::ink(), c.rose, c.gold, c.iris].iter().enumerate() {
             canvas.fill(Rect::new(0.0, line - (k + 1) as f32 * 3.0, w, 3.0), 0.0, *color);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use kirei_core::{Context, Paths};
+
+    use super::*;
+    use crate::{Offscreen, TextEngine, still::Still};
+
+    /// The cat's roll at moments along it, when KIREI_PREVIEW names a
+    /// folder: peeking, yawning, hopping out, falling, back in, landed, off
+    /// after the butterfly.
+    #[test]
+    fn roll_frames() {
+        let Some(dir) = std::env::var_os("KIREI_PREVIEW").map(std::path::PathBuf::from) else {
+            return;
+        };
+        let ctx = Context::load_from(Paths::rooted("/nonexistent/kirei-roller"));
+        let mut text = TextEngine::new(&ctx.config.appearance);
+        let (w, h) = (960u32, 540u32);
+        for theme in ["vapor-sunset", "strawberry-milk"] {
+            let theme = ctx.themes.get(theme).expect("a built-in theme").clone();
+            let c = theme.colors.clone();
+            let mut rgba = Vec::with_capacity((w * h * 4) as usize);
+            for y in 0..h {
+                for _ in 0..w {
+                    let k = c.overlay.mix(c.iris, y as f32 / h as f32 * 0.5);
+                    rgba.extend_from_slice(&[k.r, k.g, k.b, 255]);
+                }
+            }
+            let still = Still { name: None, width: w, height: h, rgba };
+            for (n, (since, after)) in [(0.5, None), (1.2, None), (1.8, Some(0.12)), (2.3, Some(0.5)), (2.85, Some(1.05)), (3.1, Some(1.4)), (3.6, Some(1.95))].into_iter().enumerate() {
+                let image = Offscreen::render(&mut text, (w, h), 1, |canvas| {
+                    canvas.fill(Rect::new(0.0, 0.0, w as f32, h as f32), 0.0, c.base);
+                    scene(canvas, &theme, &still, home(w as f32, 36.0), since, after);
+                });
+                image.save_png(dir.join(format!("roll-{}-{n}.png", theme.name.to_lowercase().replace(' ', "-")))).expect("the preview is written");
+            }
         }
     }
 }

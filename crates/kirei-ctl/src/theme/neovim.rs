@@ -157,20 +157,20 @@ mod tests {
     #[test]
     fn hands_the_plugin_the_palette() {
         let sandbox = Sandbox::new("nvim-render");
-        let moon = render(&sandbox.job("rose-pine-moon"));
-        assert!(moon.starts_with("-- Written by `kirei-ctl theme set` — Rosé Pine Moon"));
+        let moon = render(&sandbox.job("vapor-sunset"));
+        assert!(moon.starts_with("-- Written by `kirei-ctl theme set` — Vapor Sunset"));
         assert!(moon.contains(r#"dofile(vim.fn.expand("~/.local/state/kirei/nvim.lua"))"#));
-        assert!(moon.contains(r##"  base = "#232136","##), "{moon}");
-        assert!(moon.contains(r##"  highlight_high = "#56526e","##));
-        // The plugin's own value for Moon is #1f1d30: within a shade.
-        assert!(moon.contains(r##"  _nc = "#1f1d30","##), "{moon}");
+        assert!(moon.contains(r##"  base = "#1b1530","##), "{moon}");
+        assert!(moon.contains(r##"  highlight_high = "#564786","##));
+        // Unfocused windows: the base, a shade darker.
+        assert!(moon.contains(r##"  _nc = "#18122a","##), "{moon}");
         assert!(
             moon.contains(r#"rose_pine.setup({ variant = "main", palette = { main = palette } })"#)
         );
         assert!(moon.contains(r#"vim.o.background = "dark""#));
 
-        let dawn = render(&sandbox.job("rose-pine-dawn"));
-        assert!(dawn.contains(r##"  base = "#faf4ed","##));
+        let dawn = render(&sandbox.job("strawberry-milk"));
+        assert!(dawn.contains(r##"  base = "#fff4f5","##));
         assert!(
             dawn.contains(r#"rose_pine.setup({ variant = "dawn", palette = { dawn = palette } })"#)
         );
@@ -185,15 +185,15 @@ mod tests {
     #[test]
     fn says_which_line_to_add_until_it_is_loaded() {
         let mut sandbox = Sandbox::new("nvim-apply");
-        assert!(apply(&sandbox.job("rose-pine-moon")).unwrap().absent);
+        assert!(apply(&sandbox.job("vapor-sunset")).unwrap().absent);
         assert!(
             sandbox
                 .read(".local/state/kirei/nvim.lua")
-                .contains("#232136")
+                .contains("#1b1530")
         );
 
         sandbox.install("nvim");
-        let step = apply(&sandbox.job("rose-pine-moon")).unwrap().step.unwrap();
+        let step = apply(&sandbox.job("vapor-sunset")).unwrap().step.unwrap();
         assert_eq!(
             step.what,
             "to use them, add to ~/.config/nvim/init.lua, after rose-pine/neovim is loaded:"
@@ -205,7 +205,7 @@ mod tests {
 
         // A Vimscript config is told how to say it in Vimscript.
         sandbox.write(".config/nvim/init.vim", "set number\n");
-        let step = apply(&sandbox.job("rose-pine-moon")).unwrap().step.unwrap();
+        let step = apply(&sandbox.job("vapor-sunset")).unwrap().step.unwrap();
         assert!(step.what.contains("~/.config/nvim/init.vim"), "{step:?}");
         assert!(step.lines[0].starts_with("lua dofile("), "{step:?}");
 
@@ -213,7 +213,7 @@ mod tests {
         let module = ".config/nvim/lua/me/look.lua";
         sandbox.write(module, "-- dofile(\"~/.local/state/kirei/nvim.lua\")\n");
         assert!(
-            apply(&sandbox.job("rose-pine-moon"))
+            apply(&sandbox.job("vapor-sunset"))
                 .unwrap()
                 .step
                 .is_some()
@@ -223,7 +223,7 @@ mod tests {
             "dofile(vim.fn.expand(\"~/.local/state/kirei/nvim.lua\"))\n",
         );
         assert_eq!(
-            apply(&sandbox.job("rose-pine-moon")).unwrap(),
+            apply(&sandbox.job("vapor-sunset")).unwrap(),
             Outcome::done("colours updated")
         );
     }

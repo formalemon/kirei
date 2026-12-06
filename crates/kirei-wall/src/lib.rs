@@ -59,7 +59,7 @@ chosen with `set` wins over the one declared for the same slot.
   fit     = \"cover\"            \"cover\" fills the screen and crops;
                                \"contain\" shows the whole picture
   [wall.themes]
-  rose-pine-dawn = \"~/Pictures/walls/morning.png\"
+  strawberry-milk = \"~/Pictures/walls/morning.png\"
 
 A theme with no picture and no default shows its base colour.
 ";
@@ -273,10 +273,10 @@ mod tests {
             }))
         );
         assert_eq!(
-            parse(&["set", "--theme", "rose-pine-dawn", "a.png"]),
+            parse(&["set", "--theme", "strawberry-milk", "a.png"]),
             Ok(Some(Command::Set {
                 image: "a.png".into(),
-                slot: Slot::Theme("rose-pine-dawn".to_owned())
+                slot: Slot::Theme("strawberry-milk".to_owned())
             }))
         );
         assert_eq!(

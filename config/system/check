@@ -33,7 +33,7 @@ installed() { pacman -Q "$1" >/dev/null 2>&1; }
 
 # kirei's parts are checked when kirei is here: its login screen on PATH, or
 # a checkout to build the boot menu from.
-kirei_checkout=${KIREI:-$HOME/dev/kirei}
+kirei_checkout=${KIREI:-$HOME/kirei}
 greet=no
 has kirei-greet && greet=yes
 

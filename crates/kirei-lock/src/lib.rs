@@ -45,7 +45,7 @@ After three wrong attempts each further one costs a wait, up to 30 seconds.
 Configuration is optional: the [lock] table of ~/.config/kirei/config.toml.
   clock            = \"%H:%M\"        the large clock (strftime)
   date             = \"%A, %-d %B\"   the line under it; \"\" for none
-  wallpaper        = true           the theme's wallpaper, blurred, behind
+  wallpaper        = true           the theme's wallpaper, quietened, behind
                                     the clock; false for the plain colour
   screen_off_after = 30             seconds alone before the screens are
                                     powered off; 0 leaves them on

@@ -1,10 +1,15 @@
 // kirei-ctl: the control center, the volume and brightness keys, and one
 // theme for the whole desktop.
 
-// kirei's colours come from theme/ through core/theme.kdl alone, so the
-// kirei theme file is not included here.
+// The theme's colours reach niri through config.kdl, which includes
+// ~/.local/state/kirei/niri.kdl (written by `kirei-ctl theme set`) right
+// after core/theme.kdl, so niri follows a theme switch by itself.
 binds {
     Mod+C hotkey-overlay-title="Control Center: kirei-ctl" { spawn "kirei-ctl"; }
+    // Keep awake: the cat wakes on the bar, and the screen doesn't lock.
+    Mod+Shift+A hotkey-overlay-title="Keep Awake: kirei-ctl awake" { spawn "kirei-ctl" "awake" "toggle"; }
+    // A colour from the screen: its hex is copied.
+    Mod+Shift+X hotkey-overlay-title="Pick a Colour: kirei-ctl colour" { spawn "kirei-ctl" "colour"; }
 
     XF86AudioRaiseVolume allow-when-locked=true { spawn "kirei-ctl" "volume" "up"; }
     XF86AudioLowerVolume allow-when-locked=true { spawn "kirei-ctl" "volume" "down"; }

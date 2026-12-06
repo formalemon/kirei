@@ -271,7 +271,7 @@ mod tests {
         assert!(
             commands
                 .iter()
-                .any(|c| c.name.starts_with("Theme: Rosé Pine"))
+                .any(|c| c.name == "Theme: Strawberry Milk")
         );
     }
 }

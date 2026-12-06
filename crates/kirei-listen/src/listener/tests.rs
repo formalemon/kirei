@@ -9,7 +9,7 @@ use super::*;
 fn listener(count: usize, at: usize) -> Listener {
     let root = std::env::temp_dir().join("kirei-listen-test");
     let paths = Paths::rooted(&root);
-    let _ = kirei_core::theme::set_active(&paths, "rose-pine-moon");
+    let _ = kirei_core::theme::set_active(&paths, "vapor-sunset");
     let ctx = Context::load_from(paths);
     let titles = [
         "Weightless",

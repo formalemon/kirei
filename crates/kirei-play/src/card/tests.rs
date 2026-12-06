@@ -39,7 +39,7 @@ fn card_in(
     let root = std::env::temp_dir().join(format!("kirei-play-test-{name}"));
     let _ = std::fs::remove_dir_all(&root);
     let paths = Paths::rooted(root);
-    kirei_core::theme::set_active(&paths, "rose-pine-moon").expect("write theme state");
+    kirei_core::theme::set_active(&paths, "vapor-sunset").expect("write theme state");
     let (worker, inbox) = Worker::new();
     let card = Card::new(Context::load_from(paths), mode, players, worker, None);
     (card, inbox.requests)

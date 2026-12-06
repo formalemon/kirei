@@ -78,7 +78,6 @@ Theme:
   theme apply               Apply the active theme again, and say how each
                             of those programs stands
   theme show [ID]           Print a theme's palette
-  theme dirs                Print where themes are loaded from
 
 Cursor:
   cursor [list]             List installed cursor themes, the one in use marked
@@ -223,7 +222,6 @@ pub enum ThemeCommand {
     Next,
     Apply,
     Show(Option<String>),
-    Dirs,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -347,7 +345,6 @@ pub fn parse(args: impl IntoIterator<Item = impl Into<OsString>>) -> Result<Comm
         ["theme", "apply"] => Ok(Command::Theme(ThemeCommand::Apply)),
         ["theme", "show"] => Ok(Command::Theme(ThemeCommand::Show(None))),
         ["theme", "show", id] => Ok(Command::Theme(ThemeCommand::Show(Some((*id).to_owned())))),
-        ["theme", "dirs"] => Ok(Command::Theme(ThemeCommand::Dirs)),
         ["theme", other, ..] => Err(format!("unknown theme command `{other}`")),
         ["cursor"] | ["cursor", "list"] => Ok(Command::Cursor(CursorCommand::List)),
         ["cursor", "set", name] => Ok(Command::Cursor(CursorCommand::Set(
@@ -578,8 +575,8 @@ mod tests {
         assert_eq!(parse_words(&["theme", "next"]), Ok(Command::Theme(Next)));
         assert_eq!(parse_words(&["theme", "apply"]), Ok(Command::Theme(Apply)));
         assert_eq!(
-            parse_words(&["theme", "set", "rose-pine-dawn"]),
-            Ok(Command::Theme(Set("rose-pine-dawn".into())))
+            parse_words(&["theme", "set", "strawberry-milk"]),
+            Ok(Command::Theme(Set("strawberry-milk".into())))
         );
         assert_eq!(
             parse_words(&["theme", "show"]),

@@ -1,8 +1,8 @@
 // Colours — kirei. Written by theme/render from
-// theme/vapor-sunset.toml and theme/templates/niri.kdl; change those,
-// not this. With kirei-ctl installed, the active kirei theme's colours are
-// written over these (niri/kirei/ctl.kdl), so niri follows theme switches
-// by itself.
+// crates/kirei-core/themes/vapor-sunset.toml and theme/templates/niri.kdl;
+// change those, not this. The active theme's colours come after these
+// (~/.local/state/kirei/niri.kdl, written by `kirei-ctl theme set` and
+// included by config.kdl), so niri follows theme switches by itself.
 //
 //   base  #1b1530   overlay        #33285a   iris  #a5c8ff
 //   love  #ff8fab   highlight-med  #43366f   foam  #9ff0e0

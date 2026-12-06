@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn generic_families_are_left_to_the_system() {
         let sandbox = Sandbox::new("fonts-generic");
-        let outcome = apply(&sandbox.job("rose-pine-moon")).unwrap();
+        let outcome = apply(&sandbox.job("vapor-sunset")).unwrap();
         assert!(outcome.absent, "{outcome:?}");
         // The file is there, saying nothing, for whoever includes it.
         let conf = sandbox.read(".local/state/kirei/fonts.conf");
@@ -175,7 +175,7 @@ mod tests {
         google(&mut sandbox);
         sandbox.write(".config/gtk-3.0/settings.ini", "[Settings]\n");
 
-        let outcome = apply(&sandbox.job("rose-pine-moon")).unwrap();
+        let outcome = apply(&sandbox.job("vapor-sunset")).unwrap();
         assert_eq!(outcome.note, "Google Sans Flex, Google Sans Code");
         let step = outcome.step.unwrap();
         assert_eq!(
@@ -216,14 +216,14 @@ mod tests {
             ".config/fontconfig/conf.d/10-kirei.conf",
             "<include ignore_missing=\"yes\">~/.local/state/kirei/fonts.conf</include>\n",
         );
-        assert_eq!(apply(&sandbox.job("rose-pine-moon")).unwrap().step, None);
+        assert_eq!(apply(&sandbox.job("vapor-sunset")).unwrap().step, None);
     }
 
     #[test]
     fn names_are_escaped_for_xml() {
         let mut sandbox = Sandbox::new("fonts-escape");
         sandbox.ctx.config.appearance.font = "Fish & <Chips>".into();
-        apply(&sandbox.job("rose-pine-moon")).unwrap();
+        apply(&sandbox.job("vapor-sunset")).unwrap();
         let conf = sandbox.read(".local/state/kirei/fonts.conf");
         assert!(
             conf.contains("<family>Fish &amp; &lt;Chips&gt;</family>"),

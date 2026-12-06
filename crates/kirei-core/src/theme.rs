@@ -1,24 +1,22 @@
-//! Data-driven themes: built-ins embedded at compile time plus any `*.toml`
-//! dropped into a theme directory.
+//! kirei's two themes, compiled into every binary: Vapor Sunset, the
+//! night and the default, and Strawberry Milk, the day. There are no
+//! others: kirei is drawn for these two, and nothing else is loaded.
 //!
-//! A theme file is just a name, a variant, and a `[colors]` table:
+//! A theme file (`themes/*.toml` in this crate) is a name, a variant, and
+//! a `[colors]` table:
 //!
 //! ```toml
-//! name = "Rosé Pine Moon"
+//! name = "Vapor Sunset"
 //! variant = "dark"
 //!
 //! [colors]
-//! base = "#232136"
-//! # … the other fourteen roles, see `Palette`
+//! base = "#1b1530"
+//! # … the other roles, see `Palette`
 //! ```
 //!
-//! The file stem is the theme id (`rose-pine-moon.toml` → `rose-pine-moon`).
+//! The file stem is the theme id (`vapor-sunset.toml` → `vapor-sunset`).
 
-use std::{
-    collections::BTreeMap,
-    fs, io,
-    path::{Path, PathBuf},
-};
+use std::{collections::BTreeMap, fs};
 
 use serde::{Deserialize, Serialize};
 
@@ -29,7 +27,7 @@ include!(concat!(env!("OUT_DIR"), "/builtin_themes.rs"));
 /// Theme used when nothing else is configured.
 pub const DEFAULT_THEME: &str = "vapor-sunset";
 
-/// kirei's own themes, the ones it offers: the night, and the day.
+/// kirei's themes, in the order it offers them: the night, and the day.
 pub const OFFERED: [&str; 2] = ["vapor-sunset", "strawberry-milk"];
 
 /// Whether a theme is dark or light; drives the system colour-scheme preference.
@@ -47,15 +45,6 @@ impl Variant {
             Self::Light => "light",
         }
     }
-}
-
-/// Where a theme was loaded from.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Origin {
-    /// Compiled into the binary.
-    Builtin,
-    /// Read from a theme directory.
-    File(PathBuf),
 }
 
 /// On-disk shape of a theme file.
@@ -76,17 +65,13 @@ pub struct Theme {
     pub name: String,
     pub variant: Variant,
     pub colors: Palette,
-    pub origin: Origin,
 }
 
 impl Theme {
-    /// Parse theme TOML. `id` is normally the file stem.
-    pub fn parse(id: &str, text: &str, origin: Origin) -> Result<Self, Error> {
+    /// Parse theme TOML. `id` is the file stem.
+    pub fn parse(id: &str, text: &str) -> Result<Self, Error> {
         let file: ThemeFile = toml::from_str(text).map_err(|err| Error::Parse {
-            what: match &origin {
-                Origin::Builtin => format!("built-in theme `{id}`"),
-                Origin::File(path) => path.display().to_string(),
-            },
+            what: format!("built-in theme `{id}`"),
             message: err.to_string(),
         })?;
         Ok(Self {
@@ -94,21 +79,7 @@ impl Theme {
             name: file.name,
             variant: file.variant,
             colors: file.colors,
-            origin,
         })
-    }
-
-    /// Load a theme from a `.toml` file.
-    pub fn load(path: &Path) -> Result<Self, Error> {
-        let id = path
-            .file_stem()
-            .and_then(|stem| stem.to_str())
-            .ok_or_else(|| Error::Parse {
-                what: path.display().to_string(),
-                message: "theme file name is not valid UTF-8".to_owned(),
-            })?;
-        let text = fs::read_to_string(path).map_err(|source| Error::io(path, source))?;
-        Self::parse(id, &text, Origin::File(path.to_owned()))
     }
 
     pub fn is_dark(&self) -> bool {
@@ -116,35 +87,29 @@ impl Theme {
     }
 }
 
-/// Every theme available to this process, keyed and ordered by id.
+/// The themes, keyed by id.
 #[derive(Clone, Debug)]
 pub struct Registry {
     themes: BTreeMap<String, Theme>,
-    warnings: Vec<String>,
 }
 
 impl Registry {
-    /// Only the themes compiled into the binary. Always contains [`DEFAULT_THEME`].
+    /// The themes compiled into the binary. Always contains [`DEFAULT_THEME`].
     pub fn builtin() -> Self {
         let themes = BUILTIN
             .iter()
             .map(|(id, text)| {
-                let theme = Theme::parse(id, text, Origin::Builtin)
+                let theme = Theme::parse(id, text)
                     .unwrap_or_else(|err| panic!("built-in themes are validated by tests: {err}"));
                 ((*id).to_owned(), theme)
             })
             .collect();
-        Self {
-            themes,
-            warnings: Vec::new(),
-        }
+        Self { themes }
     }
 
-    /// The themes kirei offers to choose between: its own two, when they
-    /// are there; every theme otherwise.
+    /// The themes to choose between, night first.
     pub fn offered(&self) -> Vec<&Theme> {
-        let own: Vec<&Theme> = OFFERED.iter().filter_map(|id| self.get(id)).collect();
-        if own.is_empty() { self.iter().collect() } else { own }
+        OFFERED.iter().filter_map(|id| self.get(id)).collect()
     }
 
     /// The offered theme after `id`, round again at the end.
@@ -152,37 +117,6 @@ impl Registry {
         let offered = self.offered();
         let at = offered.iter().position(|theme| theme.id == id).map_or(0, |i| i + 1);
         offered.get(at % offered.len().max(1)).copied()
-    }
-
-    /// Built-ins plus every `*.toml` in the theme directories. A file with the
-    /// same id as a built-in replaces it; unreadable files become warnings.
-    pub fn load(paths: &Paths) -> Self {
-        let mut registry = Self::builtin();
-        for dir in paths.theme_dirs() {
-            registry.load_dir(&dir);
-        }
-        registry
-    }
-
-    fn load_dir(&mut self, dir: &Path) {
-        let entries = match fs::read_dir(dir) {
-            Ok(entries) => entries,
-            Err(err) if err.kind() == io::ErrorKind::NotFound => return,
-            Err(err) => return self.warnings.push(Error::io(dir, err).to_string()),
-        };
-        let mut files: Vec<PathBuf> = entries
-            .filter_map(|entry| entry.ok().map(|e| e.path()))
-            .filter(|path| path.extension().is_some_and(|ext| ext == "toml"))
-            .collect();
-        files.sort();
-        for path in files {
-            match Theme::load(&path) {
-                Ok(theme) => {
-                    self.themes.insert(theme.id.clone(), theme);
-                }
-                Err(err) => self.warnings.push(err.to_string()),
-            }
-        }
     }
 
     pub fn get(&self, id: &str) -> Option<&Theme> {
@@ -218,11 +152,6 @@ impl Registry {
     pub fn is_empty(&self) -> bool {
         self.themes.is_empty()
     }
-
-    /// Problems hit while scanning theme directories.
-    pub fn warnings(&self) -> &[String] {
-        &self.warnings
-    }
 }
 
 /// Id recorded by [`set_active`], if any.
@@ -249,15 +178,17 @@ mod tests {
     #[test]
     fn builtins_parse_and_include_default() {
         let registry = Registry::builtin();
-        assert!(registry.len() >= 3);
-        for id in ["rose-pine-main", "rose-pine-moon", "rose-pine-dawn"] {
+        assert_eq!(registry.len(), OFFERED.len(), "only kirei's own themes");
+        for id in OFFERED {
             assert!(registry.get(id).is_some(), "missing built-in {id}");
         }
         let default = registry.default_theme();
         assert_eq!(default.id, DEFAULT_THEME);
         assert!(default.is_dark());
         assert_eq!(default.colors.base.to_string(), "#1b1530");
-        assert!(!registry.get("rose-pine-dawn").unwrap().is_dark());
+        assert!(!registry.get("strawberry-milk").unwrap().is_dark());
+        let offered: Vec<&str> = registry.offered().iter().map(|t| t.id.as_str()).collect();
+        assert_eq!(offered, OFFERED);
     }
 
     #[test]
@@ -270,40 +201,6 @@ mod tests {
     }
 
     #[test]
-    fn user_themes_are_discovered_and_shadow_builtins() {
-        let root = test_dir("themes");
-        let paths = Paths::rooted(&root);
-        let dir = paths.user_themes_dir();
-        fs::create_dir_all(&dir).unwrap();
-
-        let moon = BUILTIN
-            .iter()
-            .find(|(id, _)| *id == DEFAULT_THEME)
-            .unwrap()
-            .1;
-        fs::write(
-            dir.join("my-theme.toml"),
-            moon.replace("Vapor Sunset", "Mine"),
-        )
-        .unwrap();
-        fs::write(
-            dir.join("vapor-sunset.toml"),
-            moon.replace("#1b1530", "#000000"),
-        )
-        .unwrap();
-        fs::write(dir.join("broken.toml"), "name = 3").unwrap();
-        fs::write(dir.join("notes.txt"), "ignored").unwrap();
-
-        let registry = Registry::load(&paths);
-        assert_eq!(registry.get("my-theme").unwrap().name, "Mine");
-        assert_eq!(registry.default_theme().colors.base.to_string(), "#000000");
-        assert!(matches!(registry.default_theme().origin, Origin::File(_)));
-        assert_eq!(registry.warnings().len(), 1, "{:?}", registry.warnings());
-        assert!(registry.warnings()[0].contains("broken.toml"));
-        fs::remove_dir_all(root).unwrap();
-    }
-
-    #[test]
     fn rejects_incomplete_palettes_and_unknown_keys() {
         let moon = BUILTIN
             .iter()
@@ -311,9 +208,9 @@ mod tests {
             .unwrap()
             .1;
         let missing = moon.replace("iris = \"#a5c8ff\"\n", "");
-        assert!(Theme::parse("x", &missing, Origin::Builtin).is_err());
+        assert!(Theme::parse("x", &missing).is_err());
         let extra = format!("{moon}mauve = \"#ffffff\"\n");
-        assert!(Theme::parse("x", &extra, Origin::Builtin).is_err());
+        assert!(Theme::parse("x", &extra).is_err());
     }
 
     #[test]
@@ -321,8 +218,8 @@ mod tests {
         let root = test_dir("active");
         let paths = Paths::rooted(&root);
         assert_eq!(active(&paths), None);
-        set_active(&paths, "rose-pine-dawn").unwrap();
-        assert_eq!(active(&paths).as_deref(), Some("rose-pine-dawn"));
+        set_active(&paths, "strawberry-milk").unwrap();
+        assert_eq!(active(&paths).as_deref(), Some("strawberry-milk"));
         fs::remove_dir_all(root).unwrap();
     }
 

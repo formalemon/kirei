@@ -450,7 +450,7 @@ impl Files {
         let small = self.font(type_scale::SMALL);
         let dot = Rect::new(rect.x + space::MD, rect.y, 8.0, rect.h);
         if front {
-            canvas.circle(dot.x + 3.0, rect.y + rect.h / 2.0, 3.0, accent);
+            canvas.dot(dot.x + 3.0, rect.y + rect.h / 2.0, 3.0, accent);
         }
         let label = Rect::new(
             dot.right() + space::XS,

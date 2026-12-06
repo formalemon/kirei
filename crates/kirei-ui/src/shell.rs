@@ -1428,6 +1428,7 @@ impl<A: App> Runtime<A> {
         let caret = canvas.text_input();
 
         // A new theme: the old frame stays below a line that sweeps down.
+        // With motion off, the new theme is simply there.
         let epoch = kirei_core::look::epoch();
         if epoch != self.seen_epoch {
             self.seen_epoch = epoch;
@@ -1435,6 +1436,7 @@ impl<A: App> Runtime<A> {
                 .rest
                 .take()
                 .filter(|(w, h, _)| (*w, *h) == (width, height))
+                .filter(|_| !kirei_core::look::still())
             {
                 self.sweep = Some(crate::sweep::Sweep::new(old));
             }

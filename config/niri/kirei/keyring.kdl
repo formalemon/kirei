@@ -1,0 +1,8 @@
+// kirei-keyring: the session's keyring. The session bus starts it when a
+// program asks for a secret; it asks for your password to unlock.
+
+// What's asked here is for your eyes: leave it out of screen shares.
+layer-rule {
+    match namespace="^kirei-keyring$"
+    block-out-from "screencast"
+}

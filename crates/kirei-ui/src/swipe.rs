@@ -22,16 +22,15 @@
 
 use std::{
     collections::VecDeque,
-    f32::consts::{FRAC_PI_2, TAU},
     time::{Duration, Instant},
 };
 
 use kirei_core::{
     Motion, Transition, Tween,
-    style::{icon, space, stroke},
+    style::{icon, space},
 };
 
-use crate::{Align, Canvas, Rect, Shape, widget::Look};
+use crate::{Align, Canvas, Rect, widget::Look};
 
 /// Which way a swipe went.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -443,26 +442,20 @@ impl Pull {
         let opacity = shown * t.min(1.0).sqrt();
         canvas.with_clip(area, |canvas| {
             canvas.with_opacity(opacity, |canvas| {
-                canvas.lift(knob, KNOB / 2.0, 0.8);
-                canvas.circle(
-                    centre_x,
-                    centre_y,
-                    KNOB / 2.0,
-                    look.overlay.mix(look.accent, lit),
-                );
-                canvas.rim(knob, KNOB / 2.0, look.highlight_med.mix(look.accent, lit));
-                // The ring fills as the fingers go, from the top.
-                let ring = t.min(1.0);
-                if ring > 0.02 && lit < 1.0 {
-                    let mut arc = Shape::new();
-                    arc.arc(
-                        (centre_x, centre_y),
-                        KNOB / 2.0 - stroke::FOCUS,
-                        -FRAC_PI_2,
-                        ring * TAU,
+                // A square sticker, as everything but the D is, that fills
+                // from the bottom as the fingers go.
+                canvas.lift(knob, 0.0, 0.8);
+                canvas.fill(knob, 0.0, look.overlay.mix(look.accent, lit));
+                let fill = t.min(1.0);
+                if fill > 0.02 && lit < 1.0 {
+                    let h = (knob.h * fill).round();
+                    canvas.fill(
+                        Rect::new(knob.x, knob.bottom() - h, knob.w, h),
+                        0.0,
+                        look.accent.alpha(0.4 * (1.0 - lit)),
                     );
-                    canvas.stroke_shape(&arc, stroke::FOCUS, look.accent.alpha(1.0 - lit));
                 }
+                canvas.ink(knob, 0.0);
                 let glyph = if forward {
                     icon::CHEVRON_RIGHT
                 } else {

@@ -1,3 +1,10 @@
 // kirei-wall: the wallpaper, one per theme.
 
 spawn-at-startup "kirei-wall"
+
+// The wallpaper stays put behind the overview and between workspaces,
+// instead of the backdrop's flat colour.
+layer-rule {
+    match namespace="^kirei-wall$"
+    place-within-backdrop true
+}

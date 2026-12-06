@@ -3,10 +3,8 @@
 # Copy to ~/.config/kirei/config.toml and change what you like.
 # Every key is optional; the values below are the defaults.
 
-# Theme used until one is chosen with `kirei-ctl theme set <id>`.
-# Built in: vapor-sunset, strawberry-milk, rose-pine-moon, rose-pine-main,
-# rose-pine-dawn.
-# Your own themes go in ~/.config/kirei/themes/<id>.toml.
+# Theme used until one is chosen with `kirei-ctl theme set <id>`. There are
+# two: vapor-sunset (dark) and strawberry-milk (light).
 theme = "vapor-sunset"
 
 [appearance]
@@ -42,10 +40,13 @@ terminal = ""
 terminal_opacity = 1.0
 
 [motion]
-# false makes every transition instant.
+# false makes every transition instant, and stills what moves by itself.
 enabled = true
 # Duration multiplier: 2.0 is twice as slow, 0.5 twice as fast.
 speed = 1.0
+# "snappy" (every move under a fifth of a second), "rich" (longer, with each
+# part's signature), or "auto": rich in the performance power profile.
+style = "auto"
 
 [bar]
 height = 36
@@ -56,9 +57,10 @@ clock = "%a %-d %b  %H:%M"
 # Open the control center (kirei-ctl, when installed) under the status island
 # while the pointer rests on it.
 control_center = true
-# With kirei-play installed: the clock's pill turns to sea while anything plays
-# (a YouTube tab, Spotify, any MPRIS player), what's playing under it while
-# the pointer rests there, and a click on it to play or pause.
+# With kirei-play installed: the stage in the middle of the bar opens on the
+# sea while anything plays (a YouTube tab, Spotify, any MPRIS player), what's
+# playing under it while the pointer rests there, and a click on it (or the
+# clock) to play or pause.
 now_playing = true
 # The month under the clock while the pointer rests there and nothing plays.
 calendar = true
@@ -167,7 +169,7 @@ fit = "cover"
 # default = "~/Pictures/walls/quiet.jpg"
 #
 # [wall.themes]
-# rose-pine-dawn = "~/Pictures/walls/morning.png"
+# strawberry-milk = "~/Pictures/walls/morning.png"
 
 [dusk]
 # kirei-dusk, the night light: the screens warm from sunset to sunrise, over
@@ -201,8 +203,8 @@ lock_command = ["kirei-lock"]
 # The large clock, and the line under it ("" for none). strftime formats.
 clock = "%H:%M"
 date = "%A, %-d %B"
-# Show the theme's wallpaper — the one `kirei-wall` shows — blurred behind the
-# clock. false is the theme's base colour alone.
+# Show the theme's wallpaper — the one `kirei-wall` shows — quietened behind
+# the clock (never blurred). false is the theme's base colour alone.
 wallpaper = true
 # Seconds without a key or the pointer before the screens are powered off.
 # Any input brings them back. 0 leaves them on.
@@ -212,7 +214,8 @@ screen_off_after = 30
 suspend_after = 0
 # Hold the machine in its low-power platform profile while it is locked, and
 # put the previous one back on unlock. Programs keep running, slower. Needs
-# the same permission as `kirei-ctl profile` (contrib/90-kirei-power-profile.rules);
+# the same permission as `kirei-ctl profile` (contrib/90-kirei-power-profile.rules,
+# step 8 of config/system/README.md);
 # without it this does nothing.
 power_saver = true
 # `kirei-lock watch`, started with the session, locks without being asked:

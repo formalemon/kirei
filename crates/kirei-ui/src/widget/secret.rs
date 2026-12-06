@@ -237,7 +237,7 @@ impl SecretField {
             for index in 0..dots.ceil() as usize {
                 let grown = (dots - index as f32).clamp(0.0, 1.0);
                 let x = start + index as f32 * 2.0 * dot + dot / 2.0;
-                canvas.circle(x, center_y, dot / 2.0 * grown, ink);
+                canvas.dot(x, center_y, dot / 2.0 * grown, ink);
             }
             return;
         }
@@ -261,7 +261,7 @@ impl SecretField {
                 stroke::FOCUS,
                 rect.h * 0.46,
             );
-            canvas.fill(caret, 1.0, look.accent);
+            canvas.fill(caret, 0.0, look.accent);
         }
     }
 }

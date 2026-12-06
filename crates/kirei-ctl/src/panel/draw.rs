@@ -1363,8 +1363,8 @@ impl Panel {
         ];
         for (i, swatch) in swatches.into_iter().enumerate() {
             let cx = content.x + 7.0 + i as f32 * 11.0;
-            canvas.circle(cx, cy, 7.0, colors.highlight_high);
-            canvas.circle(cx, cy, 6.0, swatch);
+            canvas.dot(cx, cy, 6.0, swatch);
+            canvas.ink(Rect::new(cx - 6.0, cy - 6.0, 12.0, 12.0), 0.0);
         }
 
         let active = theme.id == self.ctx.theme.id;

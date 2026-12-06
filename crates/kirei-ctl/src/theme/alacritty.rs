@@ -193,93 +193,21 @@ mod tests {
 
     use super::{super::sandbox::Sandbox, *};
 
-    /// Rosé Pine's published Alacritty theme for Moon, less its comments —
-    /// and with kirei's cursor: the accent (rose), over the base colour.
-    const UPSTREAM_MOON: &str = r##"
-[colors.primary]
-foreground = "#e0def4"
-background = "#232136"
-dim_foreground = "#908caa"
-bright_foreground = "#e0def4"
-
-[colors.cursor]
-text = "#232136"
-cursor = "#ea9a97"
-
-[colors.vi_mode_cursor]
-text = "#e0def4"
-cursor = "#56526e"
-
-[colors.search.matches]
-foreground = "#908caa"
-background = "#393552"
-
-[colors.search.focused_match]
-foreground = "#232136"
-background = "#ea9a97"
-
-[colors.hints.start]
-foreground = "#908caa"
-background = "#2a273f"
-
-[colors.hints.end]
-foreground = "#6e6a86"
-background = "#2a273f"
-
-[colors.line_indicator]
-foreground = "None"
-background = "None"
-
-[colors.footer_bar]
-foreground = "#e0def4"
-background = "#2a273f"
-
-[colors.selection]
-text = "#e0def4"
-background = "#44415a"
-
-[colors.normal]
-black = "#393552"
-red = "#eb6f92"
-green = "#3e8fb0"
-yellow = "#f6c177"
-blue = "#9ccfd8"
-magenta = "#c4a7e7"
-cyan = "#ea9a97"
-white = "#e0def4"
-
-[colors.bright]
-black = "#6e6a86"
-red = "#eb6f92"
-green = "#3e8fb0"
-yellow = "#f6c177"
-blue = "#9ccfd8"
-magenta = "#c4a7e7"
-cyan = "#ea9a97"
-white = "#e0def4"
-
-[colors.dim]
-black = "#6e6a86"
-red = "#eb6f92"
-green = "#3e8fb0"
-yellow = "#f6c177"
-blue = "#9ccfd8"
-magenta = "#c4a7e7"
-cyan = "#ea9a97"
-white = "#e0def4"
-"##;
-
     #[test]
-    fn moon_is_rose_pines_own_alacritty_theme() {
+    fn colours_come_from_the_palette() {
         let sandbox = Sandbox::new("alacritty-render");
-        let moon = render(&sandbox.job("rose-pine-moon"));
-        let (banner, colors) = moon.split_once('\n').unwrap();
+        let night = render(&sandbox.job("vapor-sunset"));
+        let (banner, colors) = night.split_once('\n').unwrap();
         assert_eq!(
             banner,
-            "# Written by `kirei-ctl theme set` — Rosé Pine Moon (rose-pine-moon). \
+            "# Written by `kirei-ctl theme set` — Vapor Sunset (vapor-sunset). \
              Edits are overwritten."
         );
-        assert_eq!(colors, UPSTREAM_MOON);
+        // The base behind, the text on it, and the accent as the cursor.
+        assert!(colors.contains("foreground = \"#fbefff\"\nbackground = \"#1b1530\""), "{colors}");
+        assert!(colors.contains("[colors.cursor]\ntext = \"#1b1530\"\ncursor = \"#ffb3d9\""), "{colors}");
+        let day = render(&sandbox.job("strawberry-milk"));
+        assert!(day.contains("background = \"#fff4f5\""), "{day}");
     }
 
     /// Left at 1.0, nothing about the window; asked for, as asked in a dark
@@ -287,16 +215,16 @@ white = "#e0def4"
     #[test]
     fn the_window_lets_as_much_through_in_every_theme() {
         let mut sandbox = Sandbox::new("alacritty-opacity");
-        assert!(!render(&sandbox.job("rose-pine-moon")).contains("[window]"));
+        assert!(!render(&sandbox.job("vapor-sunset")).contains("[window]"));
         sandbox.ctx.config.appearance.terminal_opacity = 0.95;
-        let moon = render(&sandbox.job("rose-pine-moon"));
-        let dawn = render(&sandbox.job("rose-pine-dawn"));
+        let moon = render(&sandbox.job("vapor-sunset"));
+        let dawn = render(&sandbox.job("strawberry-milk"));
         assert!(moon.ends_with("\n[window]\nopacity = 0.95\n"), "{moon}");
         assert!(dawn.ends_with("\n[window]\nopacity = 0.93\n"), "{dawn}");
-        Config::parse(&dawn, "rose-pine-dawn").unwrap();
+        Config::parse(&dawn, "strawberry-milk").unwrap();
         // Nothing past what a window can do.
         sandbox.ctx.config.appearance.terminal_opacity = -2.0;
-        assert!(render(&sandbox.job("rose-pine-dawn")).ends_with("opacity = 0.00\n"));
+        assert!(render(&sandbox.job("strawberry-milk")).ends_with("opacity = 0.00\n"));
     }
 
     /// Every theme renders to TOML — which is what Alacritty must parse —
@@ -320,16 +248,16 @@ white = "#e0def4"
         let generated = ".local/state/kirei/alacritty.toml";
 
         // Not installed: written, and nothing to say.
-        assert!(apply(&sandbox.job("rose-pine-dawn")).unwrap().absent);
+        assert!(apply(&sandbox.job("strawberry-milk")).unwrap().absent);
         assert_eq!(
             sandbox.read(generated),
-            render(&sandbox.job("rose-pine-dawn"))
+            render(&sandbox.job("strawberry-milk"))
         );
 
         // Installed, never configured: the whole table, in the file
         // Alacritty would read.
         sandbox.install("alacritty");
-        let step = apply(&sandbox.job("rose-pine-dawn")).unwrap().step.unwrap();
+        let step = apply(&sandbox.job("strawberry-milk")).unwrap().step.unwrap();
         assert_eq!(
             step.what,
             "to use them, add to ~/.config/alacritty/alacritty.toml:"
@@ -348,7 +276,7 @@ white = "#e0def4"
             "[general]\nlive_config_reload = true\n\
              # import = [\"~/.local/state/kirei/alacritty.toml\"]\n",
         );
-        let step = apply(&sandbox.job("rose-pine-dawn")).unwrap().step.unwrap();
+        let step = apply(&sandbox.job("strawberry-milk")).unwrap().step.unwrap();
         assert_eq!(
             step.what,
             "to use them, add under [general] in ~/.config/alacritty/alacritty.toml:"
@@ -364,7 +292,7 @@ white = "#e0def4"
             "[general]\nimport = [\"~/.local/state/kirei/alacritty.toml\"]\n",
         );
         assert_eq!(
-            apply(&sandbox.job("rose-pine-dawn")).unwrap(),
+            apply(&sandbox.job("strawberry-milk")).unwrap(),
             Outcome::done("colours updated")
         );
     }

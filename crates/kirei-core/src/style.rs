@@ -95,51 +95,6 @@ pub mod opacity {
     pub const DISABLED: f32 = 0.5;
 }
 
-/// Soft drop shadow under floating surfaces.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Shadow {
-    /// Black in every theme: light comes from above, whatever the colours.
-    pub color: crate::Rgba,
-    /// How far the shadow spreads beyond the shape.
-    pub blur: f32,
-    /// Downward offset.
-    pub offset_y: f32,
-    /// Peak opacity of the shadow colour.
-    pub opacity: f32,
-}
-
-impl Shadow {
-    /// Cards, toasts, launcher.
-    pub const FLOATING: Self = Self {
-        color: crate::Rgba::rgb(0, 0, 0),
-        blur: 18.0,
-        offset_y: 6.0,
-        opacity: 0.28,
-    };
-    /// Where a floating card nearly touches what is behind it: tight and
-    /// dark. Drawn with [`Shadow::AMBIENT`], for depth as light gives it.
-    pub const CONTACT: Self = Self {
-        color: crate::Rgba::rgb(0, 0, 0),
-        blur: 3.0,
-        offset_y: 1.0,
-        opacity: 0.34,
-    };
-    /// The wide, faint shadow a floating card casts further off.
-    pub const AMBIENT: Self = Self {
-        color: crate::Rgba::rgb(0, 0, 0),
-        blur: 30.0,
-        offset_y: 12.0,
-        opacity: 0.16,
-    };
-    /// Small raised controls.
-    pub const RAISED: Self = Self {
-        color: crate::Rgba::rgb(0, 0, 0),
-        blur: 8.0,
-        offset_y: 2.0,
-        opacity: 0.18,
-    };
-}
-
 /// What an icon shows. kirei-ui draws every one itself — round-ended
 /// strokes, soft corners, one pen for all — so no tool depends on an icon
 /// font, an image file, or an icon pack.

@@ -60,7 +60,7 @@ Configuration is optional: the [dusk] table of ~/.config/kirei/config.toml.
   latitude    = 22.57   where the sun is reckoned for; without them, the
   longitude   = 88.36   place of the timezone (from zone1970.tab)
   day_theme   = \"\"      themes to switch to at sunrise and sunset (both,
-  night_theme = \"\"      or neither): rose-pine-dawn and rose-pine-moon, say
+  night_theme = \"\"      or neither): strawberry-milk and vapor-sunset, say
 ";
 
 /// The `[dusk]` table of `config.toml`.

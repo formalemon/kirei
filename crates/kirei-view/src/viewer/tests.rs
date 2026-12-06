@@ -27,7 +27,7 @@ fn wide() -> Photo {
 fn viewer(names: &[&str], at: usize, item: Item) -> Viewer {
     let root = std::env::temp_dir().join("kirei-view-test");
     let paths = Paths::rooted(&root);
-    let _ = kirei_core::theme::set_active(&paths, "rose-pine-moon");
+    let _ = kirei_core::theme::set_active(&paths, "vapor-sunset");
     let ctx = Context::load_from(paths);
     let items: Vec<PathBuf> = names
         .iter()

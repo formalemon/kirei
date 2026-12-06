@@ -139,22 +139,6 @@ impl Picture {
         }
     }
 
-    /// Blur by about `radius` pixels: three box passes, which is as close to
-    /// a Gaussian as anyone can see.
-    #[must_use]
-    pub fn blurred(mut self, radius: u32) -> Self {
-        if radius == 0 {
-            return self;
-        }
-        let (w, h) = (self.width as usize, self.height as usize);
-        let mut scratch = vec![0; self.rgba.len()];
-        for _ in 0..3 {
-            box_blur(&self.rgba, &mut scratch, w, h, radius as usize, false);
-            box_blur(&scratch, &mut self.rgba, w, h, radius as usize, true);
-        }
-        self
-    }
-
     /// Mix every pixel `amount` of the way towards `color`: how a wallpaper
     /// is quietened into a backdrop that text can sit on.
     #[must_use]
@@ -308,39 +292,6 @@ fn resample(source: &Picture, crop: (f32, f32, f32, f32), width: u32, height: u3
     out
 }
 
-/// One box-blur pass along rows (`vertical` false) or columns, with a
-/// running sum: the cost does not depend on the radius.
-fn box_blur(from: &[u8], to: &mut [u8], w: usize, h: usize, radius: usize, vertical: bool) {
-    let (lines, len, step, line_step) = if vertical {
-        (w, h, w * 4, 4)
-    } else {
-        (h, w, 4, w * 4)
-    };
-    let window = (radius * 2 + 1) as u32;
-    for line in 0..lines {
-        let base = line * line_step;
-        let at = |i: isize| base + (i.clamp(0, len as isize - 1) as usize) * step;
-        let mut sum = [0u32; 4];
-        for i in -(radius as isize)..=radius as isize {
-            let p = at(i);
-            for (total, value) in sum.iter_mut().zip(&from[p..p + 4]) {
-                *total += u32::from(*value);
-            }
-        }
-        for i in 0..len as isize {
-            let p = at(i);
-            for (byte, total) in to[p..p + 4].iter_mut().zip(sum) {
-                *byte = ((total + window / 2) / window) as u8;
-            }
-            let (leave, enter) = (at(i - radius as isize), at(i + radius as isize + 1));
-            for channel in 0..4 {
-                sum[channel] += u32::from(from[enter + channel]);
-                sum[channel] -= u32::from(from[leave + channel]);
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -426,16 +377,6 @@ mod tests {
         assert_eq!(pixel(&fitted, 50, 95), [0, 255, 0, 255]);
         assert_eq!(pixel(&fitted, 5, 50), [255, 0, 0, 255]);
         assert_eq!(pixel(&fitted, 95, 50), [0, 0, 255, 255]);
-    }
-
-    #[test]
-    fn blur_softens_edges_and_keeps_flat_areas() {
-        let blurred = halves(64, 8).blurred(4);
-        assert_eq!(pixel(&blurred, 2, 4), [255, 0, 0, 255]);
-        assert_eq!(pixel(&blurred, 61, 4), [0, 0, 255, 255]);
-        let [r, _, b, a] = pixel(&blurred, 32, 4);
-        assert!(r > 60 && b > 60, "seam should be a mix, got {r} {b}");
-        assert_eq!(a, 255);
     }
 
     #[test]

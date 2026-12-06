@@ -37,8 +37,8 @@ pub struct LockConfig {
     pub clock: String,
     /// strftime format of the line under it; empty for none.
     pub date: String,
-    /// Show the theme's wallpaper, blurred, behind the clock. `false` is the
-    /// theme's base colour alone.
+    /// Show the theme's wallpaper, quietened, behind the clock. `false` is
+    /// the theme's base colour alone.
     pub wallpaper: bool,
     /// Seconds without a key or the pointer before the screens are powered
     /// off. `0` leaves them on.
@@ -78,9 +78,12 @@ const FIELD_WIDTH: f32 = 280.0;
 const FIELD_HEIGHT: f32 = 48.0;
 /// Characters accepted; PAM takes no more than this many bytes anyway.
 const MAX_PASSWORD: usize = 256;
-/// Longest side of the wallpaper as it is kept for the backdrop. It is
-/// blurred beyond recognising detail, so this is all there is to keep.
-const BACKDROP_SIDE: u32 = 256;
+/// Longest side of the wallpaper as it is kept for the backdrop: enough
+/// for a large screen to show it sharp, since kirei never blurs.
+const BACKDROP_SIDE: u32 = 2560;
+/// How far the wallpaper is taken towards the base colour behind the
+/// clock: there, but quiet enough for the clock to read over it.
+const BACKDROP_TINT: f32 = 0.45;
 /// Wrong attempts allowed before each further one costs a wait.
 const FREE_ATTEMPTS: u32 = 3;
 /// The ensō's ring, as a share of the screen's shorter side.
@@ -93,7 +96,7 @@ const NOTICE: Duration = Duration::from_secs(3);
 pub enum Message {
     /// The answer to a password check.
     Verdict(Result<bool, String>),
-    /// The wallpaper, small and blurred, ready to put behind the clock.
+    /// The wallpaper, quietened, ready to put behind the clock.
     Backdrop(Picture),
 }
 
@@ -158,7 +161,7 @@ pub struct Lock {
     /// How present the clock and field are: `0` hidden, `1` shown.
     presence: Tween<f32>,
     revealed: bool,
-    /// The blurred wallpaper, small; and how far it has faded in.
+    /// The quietened wallpaper; and how far it has faded in.
     backdrop: Option<Picture>,
     backdrop_shown: Tween<f32>,
     /// The backdrop fitted to each screen size in use.
@@ -447,7 +450,7 @@ impl Lock {
             // What was half typed and left is not a password any more.
             self.clear_password(now);
             // Nor is there anyone to show the backdrop to: its full-size
-            // copies go, and are remade from the small one in a blink.
+            // copies go, and are remade from the one kept in a blink.
             self.fitted = Vec::new();
         }
         if waiting && !self.suspended && after(self.config.suspend_after) {
@@ -531,22 +534,23 @@ fn suspend() {
     }
 }
 
-/// The theme's wallpaper as a backdrop: small, and blurred until it is only
-/// colour and light. `None` when there is no wallpaper to use.
+/// The theme's wallpaper as a backdrop: no larger than a large screen,
+/// and quietened towards the base colour. `None` when there is no
+/// wallpaper to use.
 fn load_backdrop(ctx: &Context) -> Option<Picture> {
     let config: WallConfig = ctx.config.section("wall").unwrap_or_default();
     let chosen = Chosen::load(&ctx.paths);
     let (path, _) = wallpaper::resolve(&config, &chosen, &ctx.theme.id)?;
     let picture = Picture::open(path).ok()?;
     let (width, height) = picture.size();
-    let scale = BACKDROP_SIDE as f32 / width.max(height) as f32;
+    let scale = (BACKDROP_SIDE as f32 / width.max(height) as f32).min(1.0);
     let small = picture.fitted(
         (width as f32 * scale).round().max(1.0) as u32,
         (height as f32 * scale).round().max(1.0) as u32,
         Fit::Cover,
         ctx.theme.colors.base,
     );
-    Some(small.blurred(BACKDROP_SIDE / 40))
+    Some(small.tinted(ctx.theme.colors.base, BACKDROP_TINT))
 }
 
 impl Screens for Lock {
@@ -1069,7 +1073,7 @@ mod tests {
                 rgba.extend([(x * 255 / 160) as u8, 120, (y * 255 / 90) as u8, 255]);
             }
         }
-        lock.backdrop = Some(Picture::from_rgba(160, 90, rgba).unwrap().blurred(4));
+        lock.backdrop = Some(Picture::from_rgba(160, 90, rgba).unwrap());
         lock.backdrop_shown.jump(1.0);
         type_text(&mut lock, "hunter2", settled);
         let typed = settled + Duration::from_secs(1);
@@ -1088,7 +1092,7 @@ mod tests {
         // Light theme.
         let paths = Paths::rooted("/nonexistent/kirei-lock-test");
         let mut ctx = Context::load_from(paths);
-        ctx.theme = ctx.themes.get("rose-pine-dawn").unwrap().clone();
+        ctx.theme = ctx.themes.get("strawberry-milk").unwrap().clone();
         let mut dawn = Lock::with_verify(ctx, LockConfig::default(), |_| Ok(false));
         dawn.time = "09:41".to_owned();
         dawn.date = "Monday, 16 November".to_owned();
@@ -1097,6 +1101,6 @@ mod tests {
             ..Mods::default()
         });
         render(&mut dawn, start);
-        snapshot(&render(&mut dawn, settled).0, "lock-rose-pine-dawn");
+        snapshot(&render(&mut dawn, settled).0, "lock-strawberry-milk");
     }
 }

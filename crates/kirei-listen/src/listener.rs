@@ -738,7 +738,11 @@ impl Listener {
             }
             _ => 0.0,
         };
-        let phase = now.saturating_duration_since(self.opened).as_secs_f32() * ROLL * TAU;
+        let phase = if self.ctx.motion.is_enabled() {
+            now.saturating_duration_since(self.opened).as_secs_f32() * ROLL * TAU
+        } else {
+            0.0
+        };
         wave::draw(
             canvas,
             layout.track,
@@ -778,12 +782,7 @@ impl Listener {
         {
             let glow = self.glow[if i == 0 { 0 } else { 2 }].get(now);
             if enabled && glow > 0.0 {
-                canvas.circle(
-                    rect.x + rect.w / 2.0,
-                    rect.y + rect.h / 2.0,
-                    rect.w / 2.0,
-                    colors.highlight_low.alpha(glow),
-                );
+                canvas.fill(rect, radius::CONTROL, colors.highlight_low.alpha(glow));
             }
             let color = if enabled {
                 colors.text
@@ -793,22 +792,22 @@ impl Listener {
             canvas.icon(figure, icon_size, color, rect, Align::Center);
         }
         let _ = before;
+        // A sticker in the accent, as on the now-playing card, nudged
+        // toward its shadow as it's pointed at.
         let glow = self.glow[1].get(now);
-        let play = layout.play.inset(-1.5 * glow);
-        canvas.circle(
-            play.x + play.w / 2.0,
-            play.y + play.h / 2.0,
-            play.w / 2.0,
-            colors.text.mix(colors.subtle, 0.1 * (1.0 - glow)),
-        );
+        let nudge = glow * 1.5;
+        canvas.fill(layout.play.translate(3.0, 3.0), 0.0, kirei_core::look::cast());
+        let face = layout.play.translate(nudge, nudge);
+        canvas.fill(face, 0.0, accent);
+        canvas.ink(face, 0.0);
         let waving = self.waving.get(now);
         crossfade(
             canvas,
             (icon::PLAY, icon::PAUSE),
             waving,
             icon_size,
-            colors.base,
-            layout.play,
+            kirei_ui::sticker::on_chip(),
+            face,
         );
 
         let mut animating = self.waving.is_animating(now)
@@ -825,7 +824,7 @@ impl Listener {
             toast::draw(canvas, text, bounds.bottom(), &look);
         }
         // While it plays the wave rolls on: slowly, so a frame now and then.
-        Paint::when(animating).or_after(playing, wave::TICK)
+        Paint::when(animating).or_after(playing && self.ctx.motion.is_enabled(), wave::TICK)
     }
 
     /// A track's cover and its words, moved `shift` across.
@@ -856,7 +855,7 @@ impl Listener {
                 );
             }
         }
-        canvas.rim(cover, radius::CARD, colors.highlight_med.alpha(0.6));
+        canvas.ink(cover, radius::CARD);
         let title = track.title();
         canvas.text_in(
             &Text::new(&title, size * type_scale::HEADING, colors.text)
@@ -893,7 +892,12 @@ impl Listener {
             .set_extent(self.queue.len() as f32 * ROW + space::SM, view.h);
         let top = self.scroll.get(now);
         let playing = self.playing();
-        let time = now.saturating_duration_since(self.opened).as_secs_f32();
+        // With motion off the bars stand still, as they stand playing.
+        let time = if self.ctx.motion.is_enabled() {
+            now.saturating_duration_since(self.opened).as_secs_f32()
+        } else {
+            0.0
+        };
         canvas.with_clip(view, |canvas| {
             let first = (top / ROW).floor().max(0.0) as usize;
             let last = (((top + view.h) / ROW).ceil() as usize + 1).min(self.queue.len());
@@ -968,7 +972,7 @@ fn bars(canvas: &mut Canvas<'_>, area: Rect, color: Rgba, time: Option<f32>) {
         let height = height.clamp(width, tall);
         canvas.fill(
             Rect::new(x + i as f32 * (width + gap), bottom - height, width, height),
-            width / 2.0,
+            0.0,
             color,
         );
     }

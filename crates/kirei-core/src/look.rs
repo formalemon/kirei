@@ -27,6 +27,8 @@ static PRINT: AtomicU64 = AtomicU64::new(0);
 static EPOCH: AtomicU64 = AtomicU64::new(0);
 /// Whether motion is rich (see [`crate::motion::Style`]).
 static RICH: AtomicBool = AtomicBool::new(false);
+/// Whether motion is off: nothing moves that needn't.
+static STILL: AtomicBool = AtomicBool::new(false);
 
 fn fingerprint(palette: &Palette) -> u64 {
     palette.iter().fold(0xcbf2_9ce4_8422_2325, |hash, (_, c)| {
@@ -47,6 +49,17 @@ pub fn set_rich(rich: bool) {
 /// Whether motion is rich: longer, fuller, with each part's signature.
 pub fn rich() -> bool {
     RICH.load(Ordering::Relaxed)
+}
+
+/// Say whether motion is off.
+pub fn set_still(still: bool) {
+    STILL.store(still, Ordering::Relaxed);
+}
+
+/// Whether motion is off, for what draws without a [`crate::Context`]
+/// to ask: the theme's sweep, say.
+pub fn still() -> bool {
+    STILL.load(Ordering::Relaxed)
 }
 
 /// Take the ink and cast from `palette`: its own if it names them, else

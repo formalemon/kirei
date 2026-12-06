@@ -17,9 +17,10 @@ binds {
     XF86AudioMicMute     allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
 
     // Media keys: straight to the first media player on the session bus
-    // (MPRIS), with busctl from systemd — nothing to install. kirei-play,
-    // if picked, takes them over and chooses the one that's playing.
+    // (MPRIS), with busctl from systemd — nothing to install. kirei-play
+    // takes them over (kirei/play.kdl) and chooses the one that's playing.
     XF86AudioPlay allow-when-locked=true { spawn-sh "busctl --user call \"$(busctl --user list --no-legend | awk '/^org\\.mpris\\.MediaPlayer2\\./ { print $1; exit }')\" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player PlayPause"; }
+    XF86AudioPause allow-when-locked=true { spawn-sh "busctl --user call \"$(busctl --user list --no-legend | awk '/^org\\.mpris\\.MediaPlayer2\\./ { print $1; exit }')\" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player Pause"; }
     XF86AudioStop allow-when-locked=true { spawn-sh "busctl --user call \"$(busctl --user list --no-legend | awk '/^org\\.mpris\\.MediaPlayer2\\./ { print $1; exit }')\" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player Stop"; }
     XF86AudioPrev allow-when-locked=true { spawn-sh "busctl --user call \"$(busctl --user list --no-legend | awk '/^org\\.mpris\\.MediaPlayer2\\./ { print $1; exit }')\" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player Previous"; }
     XF86AudioNext allow-when-locked=true { spawn-sh "busctl --user call \"$(busctl --user list --no-legend | awk '/^org\\.mpris\\.MediaPlayer2\\./ { print $1; exit }')\" /org/mpris/MediaPlayer2 org.mpris.MediaPlayer2.Player Next"; }
@@ -113,11 +114,11 @@ binds {
     Mod+Ctrl+8 { move-column-to-workspace 8; }
     Mod+Ctrl+9 { move-column-to-workspace 9; }
 
-    // Column and window sizing / positioning
+    // Column and window sizing / positioning. The brackets take a window
+    // into the column beside it, or put it out on its own; Mod+Comma is
+    // kirei's settings (kirei/settings.kdl).
     Mod+BracketLeft  { consume-or-expel-window-left; }
     Mod+BracketRight { consume-or-expel-window-right; }
-    Mod+Comma        { consume-window-into-column; }
-    Mod+Period       { expel-window-from-column; }
 
     Mod+R { switch-preset-column-width; }
     Mod+Shift+R { switch-preset-column-width-back; }
