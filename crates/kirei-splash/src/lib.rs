@@ -11,6 +11,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
 mod splash;
+mod switch;
 pub mod wallpaper;
 pub mod voxel;
 
@@ -26,6 +27,18 @@ pub fn main() -> ExitCode {
         eprintln!("Usage: kirei-splash <theme>\n\nTurns to <theme> with a splash; `next` turns to the other of kirei's themes.");
         return ExitCode::from(2);
     };
+    if id == "--workspaces" {
+        // Stays running: marks each change of workspace.
+        let ctx = Context::load();
+        let appearance = ctx.config.appearance.clone();
+        return match kirei_ui::run_screens(switch::Switch::new(ctx), &appearance) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("kirei-splash: {err}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if id == "--help" || id == "-h" {
         println!("kirei-splash <theme> — turn to <theme> with a splash");
         return ExitCode::SUCCESS;
