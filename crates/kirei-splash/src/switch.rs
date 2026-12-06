@@ -1,9 +1,9 @@
 //! `kirei-splash --workspaces` — the change of workspace, marked.
 //!
-//! Stays running, following niri. When the focused workspace changes, a
-//! quick curtain of the theme's stripes sweeps across that screen in the
-//! direction of travel, with the workspace's number stamped on it (and its
-//! name, when it has one), and pulls away: the theme splash, in a blink.
+//! Stays running, following niri.
+//! When the focused workspace changes, three thin stripes slide through the
+//! middle of that screen in the direction of travel with the workspace's
+//! number stamped on them (and its name, when it has one), and are gone.
 //! Between switches the overlay is clear and still, and clicks always pass
 //! through. With motion off it shows nothing.
 
@@ -139,60 +139,64 @@ impl Screens for Switch {
     }
 }
 
-/// The mark `t` seconds in: stripes sweep across in the direction of
-/// travel and back out the far side; the number is stamped while covered.
+/// The mark `t` seconds in: three thin stripes slide through the middle of
+/// the screen in the direction of travel, and the number is stamped on
+/// them, small; the rest of the screen is left alone.
 pub fn frame(canvas: &mut Canvas<'_>, theme: &Theme, idx: u8, name: Option<&str>, down: bool, t: f32) {
     let b = canvas.bounds();
     let (w, h) = (b.w, b.h);
     let c = &theme.colors;
     let ink = kirei_core::look::ink();
-    let stripes = [ink, c.iris, c.gold, c.rose, c.base];
     let p = t / LENGTH;
-    let skew = w * 0.18;
-    let span = h + skew;
-    for (i, color) in stripes.iter().enumerate() {
-        let f = i as f32;
-        let lead = Easing::OutCubic.apply(((p - f * 0.035) / 0.4).clamp(0.0, 1.0)) * (span + skew);
-        let back = Easing::InOutCubic.apply(((p - 0.55 - (4.0 - f) * 0.03) / 0.38).clamp(0.0, 1.0)) * (span + skew);
-        if lead <= back {
+    let (cx, cy) = b.center();
+    let size = (h * 0.09).clamp(48.0, 120.0);
+    let dir = if down { 1.0 } else { -1.0 };
+    // In and out: the stripes' run across, sooner for the first.
+    let come = |delay: f32| Easing::OutCubic.apply(((p - delay) / 0.35).clamp(0.0, 1.0));
+    let go = |delay: f32| Easing::InCubic.apply(((p - 0.62 - delay) / 0.3).clamp(0.0, 1.0));
+    let band = size * 0.22;
+    for (k, color) in [c.gold, c.iris, c.rose].iter().enumerate() {
+        let k = k as f32;
+        let (lead, tail) = (come(k * 0.05), go(k * 0.04));
+        if lead <= tail {
             continue;
         }
-        // Bands slanted across the screen, travelling down (or up).
-        let (a, z) = (back - skew, lead);
-        let shape = [(0.0, a), (w, a - skew), (w, z - skew), (0.0, z)];
-        let shape = if down { shape } else { shape.map(|(x, y)| (x, h - y)) };
-        canvas.polygon(&shape, *color);
+        // A slanted stripe, running across from one side to the other.
+        let y = cy + (k - 1.0) * band * 1.4 + size * 0.05;
+        let (x0, x1) = (tail * (w + band * 4.0) - band * 2.0, lead * (w + band * 4.0) - band * 2.0);
+        let (x0, x1) = if down { (x0, x1) } else { (w - x1, w - x0) };
+        let slant = band * 0.8 * dir;
+        canvas.polygon(&[(x0 + slant, y - band / 2.0), (x1 + slant, y - band / 2.0), (x1 - slant, y + band / 2.0), (x0 - slant, y + band / 2.0)], color.alpha(0.9));
     }
-    // The stamp: the number on the accent, on its ink shadow, landing from
-    // up and to the left with no bounce; gone as the curtain goes.
-    let shown = ((p - 0.22) / 0.2).clamp(0.0, 1.0);
-    let gone = ((p - 0.62) / 0.14).clamp(0.0, 1.0);
+    // The stamp: the number on the accent, on a hard shadow, landing from
+    // 16 px up and to the left with no bounce.
+    let shown = ((p - 0.12) / 0.3).clamp(0.0, 1.0);
+    let gone = ((p - 0.7) / 0.25).clamp(0.0, 1.0);
     if shown <= 0.0 || gone >= 1.0 {
         return;
     }
     let land = Easing::OutQuint.apply(shown);
-    let (cx, cy) = b.center();
-    let size = (h * 0.2).clamp(80.0, 260.0);
     let digits = format!("{idx:02}");
     let number = Text::new(&digits, size, ink).bold();
     let nw = canvas.measure(&number).w + size * 0.5;
-    let tag = Rect::new(cx - nw / 2.0, cy - size * 0.72, nw, size * 1.25);
     let off = (1.0 - land) * 16.0;
-    let tag = tag.translate(-off, -off);
-    let drop = size * 0.07;
-    canvas.with_opacity(1.0 - gone, |canvas| {
-        canvas.fill(tag.translate(drop, drop), 0.0, c.iris);
+    let tag = Rect::new(cx - nw / 2.0 - off, cy - size * 0.62 - off, nw, size * 1.2);
+    let drop = 5.0;
+    canvas.with_opacity(land * (1.0 - gone), |canvas| {
+        canvas.fill(tag.translate(drop, drop), 0.0, ink);
         canvas.fill(tag, 0.0, c.rose);
         canvas.ink(tag, 0.0);
         canvas.text_in(&number, tag, Align::Center);
-        let label = name.map_or_else(|| "WORKSPACE".to_owned(), str::to_uppercase);
-        let word = Text::new(&label, size * 0.16, c.text).bold();
-        let lw = canvas.measure(&word).w + size * 0.3;
-        let sticker = Rect::new(cx - lw / 2.0, tag.bottom() + size * 0.12, lw, size * 0.3);
-        canvas.fill(sticker.translate(drop * 0.5, drop * 0.5), 0.0, ink);
-        canvas.fill(sticker, 0.0, c.surface);
-        canvas.ink(sticker, 0.0);
-        canvas.text_in(&word, sticker, Align::Center);
+        if let Some(name) = name {
+            let upper = name.to_uppercase();
+            let word = Text::new(&upper, size * 0.22, c.text).bold();
+            let lw = canvas.measure(&word).w + size * 0.3;
+            let sticker = Rect::new(cx - lw / 2.0, tag.bottom() + size * 0.15, lw, size * 0.38);
+            canvas.fill(sticker.translate(3.0, 3.0), 0.0, ink);
+            canvas.fill(sticker, 0.0, c.surface);
+            canvas.ink(sticker, 0.0);
+            canvas.text_in(&word, sticker, Align::Center);
+        }
     });
 }
 
@@ -203,7 +207,7 @@ mod tests {
 
     use super::*;
 
-    /// Clear before and after; covered in the middle, the number stamped.
+    /// Clear before and after; the number stamped in the middle.
     #[test]
     fn covers_quickly_and_is_gone() {
         let ctx = Context::load_from(Paths::rooted("/nonexistent/kirei-switch"));
@@ -212,10 +216,12 @@ mod tests {
         let out = std::env::var_os("KIREI_PREVIEW").map(std::path::PathBuf::from);
         for (n, t) in [0.0f32, 0.08, 0.16, 0.24, 0.3, 0.36, 0.42].into_iter().enumerate() {
             let image = Offscreen::render(&mut text, (480, 270), 1, |canvas| frame(canvas, &theme, 3, None, true, t));
-            let corner = image.pixel(5, 135)[3];
+            // Clear before and after; the corners never covered.
+            assert_eq!(image.pixel(5, 5)[3], 0, "corner clear at {t}");
+            let middle = image.pixel(240, 135)[3];
             match n {
-                0 | 6 => assert_eq!(corner, 0, "clear at {t}"),
-                3 => assert_eq!(corner, 255, "covered at {t}"),
+                0 | 6 => assert_eq!(middle, 0, "clear at {t}"),
+                3 => assert_eq!(middle, 255, "stamped at {t}"),
                 _ => {}
             }
             if let Some(dir) = &out {
