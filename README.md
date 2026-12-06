@@ -33,9 +33,11 @@ one program, in one design language.
   - The status readings sit on a ticket stub, separated by tear lines.
 - **The stamp.** Cards don't fade in. They're set down from the top left
   onto their own shadow.
-- **Theme switches paint over.** No curtain, no loading screen. The old
-  screen is held still while everything changes behind it, then a thin
-  brush in the new theme's colours sweeps across and wipes it away.
+- **Theme switches peel.** No curtain, no loading screen. The old theme
+  is held still while everything changes behind it, then it comes off
+  like a sticker: the bottom-right corner lifts, and the whole screen
+  peels away on a diagonal fold, its back printed in the new theme's
+  stripes, onto the new theme underneath.
 - **Workspaces are stamped.** Switch workspace and its number lands on a
   small tag beside the workspace maps, then is gone.
 - **Night light without a button.** Tap the brightness row in the control

@@ -15,8 +15,8 @@ const COVERED: f32 = 0.42;
 /// When the curtain starts to pull away.
 const AWAY: f32 = 1.02;
 
-/// How long the brush takes to cross the screen.
-const WIPE: f32 = 0.55;
+/// How long the peel takes, corner to corner.
+const WIPE: f32 = 0.95;
 /// The longest the old screen is held while everything changes behind it.
 const HOLD_MAX: Duration = Duration::from_millis(1400);
 
@@ -146,20 +146,25 @@ impl Splash {
     }
 }
 
-/// The old screen `still`, wiped away `t` (`0..=1`) of the way by a thin
-/// brush in the new theme's colours, sweeping left to right on a slant:
-/// behind it, the screen as it is now.
+/// The old screen \`still\`, peeled away \`t\` (\`0..=1\`) of the way, like a
+/// sticker off the page: the corner at the bottom right lifts, then the
+/// whole screen comes away on a diagonal fold, its back — printed in the new
+/// theme's colours, inked, on a hard shadow — folding over toward the top
+/// left. Underneath, the screen as it is now.
 pub fn wipe(canvas: &mut Canvas<'_>, theme: &Theme, still: &kirei_ui::still::Still, t: f32) {
     let bounds = canvas.bounds();
     canvas.clear(Rgba::new(0, 0, 0, 0));
     let (w, h) = (bounds.w, bounds.h);
-    let slant = h * 0.25;
-    let brush = 26.0;
-    let edge = Easing::InOutCubic.apply(t) * (w + slant + brush * 2.0) - brush;
-    // Where the old screen still stands at height y: right of this.
-    let at = |y: f32| edge - slant * (1.0 - y / h) + slant;
-    // The still, row band by row band, each cut at the edge's slant.
-    let bands = 60;
+    // The corner lifts a little, a breath, then the rest comes away.
+    let p = if t < 0.28 {
+        0.07 * Easing::OutCubic.apply(t / 0.28)
+    } else {
+        0.07 + 0.93 * Easing::InOutCubic.apply((t - 0.28) / 0.72)
+    };
+    // The fold is the line x + y = d; past it the sticker has come away.
+    // It ends past the top left, so not even the shadow is left behind.
+    let d = (w + h + 2.0) * (1.0 - p) - 24.0 * p;
+    let bands = 72;
     let rows = still.height as usize;
     let stride = still.width as usize * 4;
     for band in 0..bands {
@@ -170,28 +175,106 @@ pub fn wipe(canvas: &mut Canvas<'_>, theme: &Theme, still: &kirei_ui::still::Sti
         }
         let y0 = r0 as f32 * h / rows as f32;
         let y1 = r1 as f32 * h / rows as f32;
-        let x = at(y0).max(0.0);
-        if x >= w {
+        // Kept: left of the fold at this band's lower edge (the step hides
+        // under the flap).
+        let x = (d - y1).min(w);
+        if x <= 0.0 {
             continue;
         }
-        let dest = Rect::new(0.0, y0, w, y1 - y0);
-        canvas.with_clip(Rect::new(x, y0, w - x, y1 - y0), |canvas| {
-            canvas.pixels(&still.rgba[r0 * stride..r1 * stride], still.width, (r1 - r0) as u32, dest);
+        canvas.with_clip(Rect::new(0.0, y0, x, y1 - y0), |canvas| {
+            canvas.pixels(&still.rgba[r0 * stride..r1 * stride], still.width, (r1 - r0) as u32, Rect::new(0.0, y0, w, y1 - y0));
         });
     }
-    if t <= 0.0 || t >= 1.0 {
+    if p <= 0.0 {
         return;
     }
-    // The brush: an inked line leading, three thin stripes trailing it.
+    // What has come away: the screen past the fold…
+    let corners = [(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)];
+    let side = |(x, y): (f32, f32)| x + y - d;
+    let mut peeled = Vec::new();
+    for i in 0..4 {
+        let a = corners[i];
+        let b = corners[(i + 1) % 4];
+        let (sa, sb) = (side(a), side(b));
+        if sa >= 0.0 {
+            peeled.push(a);
+        }
+        if (sa >= 0.0) != (sb >= 0.0) {
+            let k = sa / (sa - sb);
+            peeled.push((a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k));
+        }
+    }
+    if peeled.len() < 3 {
+        return;
+    }
+    // …folded back over it: each point mirrored in the fold.
+    let flap: Vec<(f32, f32)> = peeled.iter().map(|&(x, y)| (d - y, d - x)).collect();
     let c = &theme.colors;
     let ink = kirei_core::look::ink();
-    let mut lead = 0.0;
-    for (width, color) in [(3.0, ink), (8.0, c.rose), (6.0, c.gold), (4.0, c.iris)] {
-        let (a, b) = (lead, lead + width);
-        let shape = [(at(0.0) - a, 0.0), (at(0.0) - b, 0.0), (at(h) - b, h), (at(h) - a, h)];
-        canvas.polygon(&shape, color);
-        lead = b;
+    let shadow: Vec<(f32, f32)> = flap.iter().map(|&(x, y)| (x + 10.0, y + 10.0)).collect();
+    canvas.polygon(&shadow, ink);
+    canvas.polygon(&flap, c.surface);
+    // The sticker's back: bands in the new theme's colours, running along
+    // the fold, the way a backing sheet is printed.
+    let reach = (w + h) * p;
+    let stripes = [c.rose, c.gold, c.iris, c.foam];
+    let width = 26.0;
+    let mut k = 0;
+    let mut off = 18.0;
+    while off < reach {
+        // A band between the lines x + y = d - off and d - off - width,
+        // cut to the flap: the flap is the triangle (or more) inside the
+        // fold, so the band's ends are clamped to where it lies.
+        let band = clip(&flap, d - off - width, d - off);
+        if band.len() >= 3 {
+            canvas.polygon(&band, stripes[k % stripes.len()].alpha(0.9));
+        }
+        off += width * 2.2;
+        k += 1;
     }
+    // Inked edges all round the flap, the fold heaviest.
+    for i in 0..flap.len() {
+        let a = flap[i];
+        let b = flap[(i + 1) % flap.len()];
+        line(canvas, a, b, 3.0, ink);
+    }
+}
+
+/// The part of the convex polygon \`shape\` between the lines x + y = lo
+/// and x + y = hi.
+fn clip(shape: &[(f32, f32)], lo: f32, hi: f32) -> Vec<(f32, f32)> {
+    let cut = |points: Vec<(f32, f32)>, keep: &dyn Fn(f32) -> f32| {
+        let mut out = Vec::new();
+        for i in 0..points.len() {
+            let a = points[i];
+            let b = points[(i + 1) % points.len()];
+            let (sa, sb) = (keep(a.0 + a.1), keep(b.0 + b.1));
+            if sa >= 0.0 {
+                out.push(a);
+            }
+            if (sa >= 0.0) != (sb >= 0.0) {
+                let k = sa / (sa - sb);
+                out.push((a.0 + (b.0 - a.0) * k, a.1 + (b.1 - a.1) * k));
+            }
+        }
+        out
+    };
+    let above = cut(shape.to_vec(), &|s| s - lo);
+    if above.len() < 3 {
+        return above;
+    }
+    cut(above, &|s| hi - s)
+}
+
+/// A straight inked line from \`a\` to \`b\`, \`width\` wide.
+fn line(canvas: &mut Canvas<'_>, a: (f32, f32), b: (f32, f32), width: f32, color: Rgba) {
+    let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+    let len = (dx * dx + dy * dy).sqrt();
+    if len < 0.5 {
+        return;
+    }
+    let (nx, ny) = (-dy / len * width / 2.0, dx / len * width / 2.0);
+    canvas.polygon(&[(a.0 + nx, a.1 + ny), (b.0 + nx, b.1 + ny), (b.0 - nx, b.1 - ny), (a.0 - nx, a.1 - ny)], color);
 }
 
 /// The curtain's stripes, back to front: the last is the ground.
@@ -315,6 +398,44 @@ mod tests {
                 if let Some(dir) = &dir {
                     image.save_png(dir.join(format!("splash-{id}-{n}.png"))).unwrap();
                 }
+            }
+        }
+    }
+
+    /// The peel: the old screen whole at the start, gone at the end, and
+    /// partway, gone at the bottom right while the top left still stands.
+    #[test]
+    fn the_old_screen_peels_away() {
+        let ctx = Context::load_from(Paths::rooted("/nonexistent/kirei-splash"));
+        let mut text = TextEngine::new(&ctx.config.appearance);
+        let dir = std::env::var_os("KIREI_PREVIEW").map(std::path::PathBuf::from);
+        let theme = ctx.themes.get("strawberry-milk").unwrap().clone();
+        // A stand-in for a dark screen: rows of windows on a night ground.
+        let (w, h) = (960u32, 540u32);
+        let mut rgba = vec![0u8; (w * h * 4) as usize];
+        for y in 0..h {
+            for x in 0..w {
+                let i = ((y * w + x) * 4) as usize;
+                let window = (x / 120) % 2 == 0 && (y / 90) % 2 == 1;
+                let [r, g, b] = if window { [52, 40, 78] } else { [28, 22, 44] };
+                rgba[i..i + 4].copy_from_slice(&[r, g, b, 255]);
+            }
+        }
+        let still = kirei_ui::still::Still { name: None, width: w, height: h, rgba };
+        for (n, t) in [0.0f32, 0.15, 0.3, 0.5, 0.7, 0.85, 1.0].into_iter().enumerate() {
+            let image = Offscreen::render(&mut text, (w, h), 1, |canvas| wipe(canvas, &theme, &still, t));
+            if let Some(dir) = &dir {
+                image.save_png(dir.join(format!("peel-{n}.png"))).unwrap();
+            }
+            if t == 0.0 {
+                assert_eq!(image.pixel(w - 2, h - 2)[3], 255);
+            }
+            if t == 0.5 {
+                assert_eq!(image.pixel(w - 2, h - 2)[3], 0, "the corner has come away");
+                assert_eq!(image.pixel(2, 2)[3], 255, "the far corner still stands");
+            }
+            if t == 1.0 {
+                assert_eq!(image.pixel(2, 2)[3], 0);
             }
         }
     }
