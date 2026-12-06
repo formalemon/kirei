@@ -105,14 +105,13 @@ pub fn scene(canvas: &mut Canvas<'_>, theme: &Theme, still: &crate::still::Still
             pose.crouch = ((b - 0.55) / 0.15).clamp(0.0, 1.0);
         }
         if b > 0.7 {
-            // Off after it, out of the sand and away along the bar.
+            // Off after it, out of sight past the side of its sand; then
+            // the stage folds away behind it.
             let run = b - 0.7;
             dir = 1.0;
             pose.crouch = 0.0;
             pose.step = a * 26.0;
-            pose.lift = ((run / 0.3).min(1.0) * PI).sin() * 2.0 * small;
             x = cx + run * run * 900.0;
-            clipped = false;
         }
     }
 

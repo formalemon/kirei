@@ -38,7 +38,8 @@ one program, in one design language.
   machine is kept awake; the cat peeks up from the sand and yawns while
   everything changes out of sight. Then it hops out, growing as it comes,
   and falls down the screen, taking the old theme with it; it falls back in
-  at the top, as if the screen were one rolled sheet, into its sand, and is soon off after a butterfly along the bar.
+  at the top, as if the screen were one rolled sheet, into its sand, watches a butterfly, then slips off the side of its sand as the stage
+  folds away.
   Locking the screen is the same cat.
 - **Everything is stamped.** Windows land on their own ink shadow and lift
   off it when closed; notifications land from the top left and peel off
