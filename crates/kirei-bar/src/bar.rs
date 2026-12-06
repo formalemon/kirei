@@ -260,6 +260,14 @@ pub struct Bar {
     clock_flip: Tween<f32>,
     /// The pointer is on the stage.
     stage_hovered: bool,
+    /// The stage's width, growing in as it comes and shrinking as it goes.
+    stage_width: Tween<f32>,
+    /// What the stage last showed (playing, awake), kept while it goes.
+    stage_shows: (bool, bool),
+    /// When music started, and when the machine was kept awake: the
+    /// scenes play their arrival from these.
+    play_since: Option<Instant>,
+    awake_since: Option<Instant>,
     /// Clicks still moving: kirei's stamp around what was clicked.
     presses: kirei_ui::press::Presses,
     /// Where the workspace tiles end, from the last frame.
@@ -350,6 +358,10 @@ impl Bar {
             clock_tick: (String::new(), Instant::now() - std::time::Duration::from_secs(60)),
             workspaces_end: 0.0,
             stage_hovered: false,
+            stage_width: Tween::new(0.0),
+            stage_shows: (false, false),
+            play_since: None,
+            awake_since: None,
             presses: kirei_ui::press::Presses::new(true),
             clock_flip: Tween::new(0.0),
             signal_at: (None, Instant::now() - std::time::Duration::from_secs(5), false),
@@ -1728,40 +1740,78 @@ impl App for Bar {
             (false, false) => 0.0,
         };
         self.ribbon = None;
-        if want > 0.0 && room >= want {
+        // Arrivals: each scene plays its entrance from when it began.
+        if playing != self.play_since.is_some() {
+            self.play_since = playing.then_some(now);
+        }
+        if awake != self.awake_since.is_some() {
+            self.awake_since = awake.then_some(now);
+        }
+        let want = if room >= want { want } else { 0.0 };
+        if (self.stage_width.target() - want).abs() > 0.5 {
+            let length = if want > self.stage_width.get(now) { 420 } else { 260 };
+            self.stage_width
+                .set(want, self.ctx.motion.apply(Transition::new(length, kirei_core::Easing::OutCubic)), now);
+        }
+        if want > 0.0 {
+            self.stage_shows = (playing, awake);
+        }
+        let shown = self.stage_width.get(now);
+        let stage_moving = self.stage_width.is_animating(now);
+        if shown > 6.0 {
+            let (playing, awake) = self.stage_shows;
+            let full = self.stage_width.target().max(shown);
             let colors = self.ctx.theme.colors.clone();
             let centre = (strip.x + strip.right()) / 2.0;
-            let at = (centre - want / 2.0).clamp(left, end - want);
-            let stage = Rect::new(at.round(), strip.y, want.round(), strip.h);
+            let at = (centre - shown / 2.0).clamp(left, (end - shown).max(left));
+            let stage = Rect::new(at.round(), strip.y, shown.round(), strip.h);
             self.ribbon = Some(stage);
+            let motion = self.ctx.motion.is_enabled();
             let t = now.saturating_duration_since(self.epoch).as_secs_f32();
-            let t = if self.ctx.motion.is_enabled() { t } else { 0.0 };
+            let t = if motion { t } else { 0.0 };
+            // Without motion every scene is already settled.
+            let since = |at: Option<Instant>| if motion { at.map_or(99.0, |at| now.saturating_duration_since(at).as_secs_f32()) } else { 99.0 };
+            let (play_s, awake_s) = (since(self.play_since), since(self.awake_since));
             let lit = self.stage_hovered;
             canvas.with_tilt(d, x, y, |canvas| {
                 let fill = if lit { colors.overlay.mix(self.ctx.accent(), 0.25) } else { colors.surface };
                 piece(canvas, stage, fill, glass());
-                let inner = stage.inset_xy(5.0, 4.0);
-                // The sea takes the left of it, more of it with no cat; the
-                // cat runs its loop on the dry sand past the waves.
-                let sea = if awake { 0.2 } else { 0.5 };
-                crate::stage::beach(canvas, inner, t, &colors, sea, playing);
-                if awake {
+                // The scene is laid out at its full width and revealed as
+                // the piece grows, from the middle.
+                let inner_full = Rect::new(stage.x + (shown - full) / 2.0 + 5.0, stage.y + 4.0, full - 10.0, stage.h - 8.0);
+                let window = stage.inset_xy(5.0, 4.0);
+                canvas.with_clip(window, |canvas| {
+                    let inner = inner_full;
+                    let sea = if awake { 0.2 } else { 0.5 };
                     let dry = inner.x + inner.w * crate::stage::dry_from(sea, playing);
-                    let sand = Rect::new(dry, inner.y, inner.right() - dry - 2.0, inner.h);
-                    // A ginger cat on a dark theme's sand; a white one on a
-                    // light theme's, where ginger would vanish.
-                    let fur = if colors.base.luminance() < colors.text.luminance() {
-                        colors.gold
-                    } else {
-                        kirei_core::Rgba::rgb(255, 255, 255)
-                    };
-                    crate::stage::chase(canvas, sand, t, fur, colors.iris);
-                }
+                    let boards = playing.then_some(dry);
+                    let beach_s = if playing { play_s } else { 99.0 };
+                    crate::stage::beach(canvas, inner, t, beach_s, &colors, sea, playing, boards);
+                    if awake {
+                        let after = if playing { dry + inner.h * 1.3 } else { dry };
+                        let sand = Rect::new(after, inner.y, inner.right() - after - 2.0, inner.h);
+                        // A ginger cat on a dark theme's sand; a white one on
+                        // a light theme's, where ginger would vanish.
+                        let fur = if colors.base.luminance() < colors.text.luminance() {
+                            colors.gold
+                        } else {
+                            kirei_core::Rgba::rgb(255, 255, 255)
+                        };
+                        crate::stage::play(canvas, sand, t, awake_s, fur, colors.rose);
+                    }
+                });
             });
         }
         self.note_islands(canvas.bounds().w);
         let pressing = self.presses.draw(canvas, now, self.ctx.accent());
-        Paint::when(animating || reflowing || glowing || ticking || tilting || self.stamping || pressing)
+        // A scene arriving plays every frame; settled, the ambient tick will do.
+        let arriving = self.ctx.motion.is_enabled()
+            && self.ribbon.is_some()
+            && [self.play_since, self.awake_since]
+                .into_iter()
+                .flatten()
+                .any(|at| now.saturating_duration_since(at) < std::time::Duration::from_millis(3600));
+        Paint::when(animating || reflowing || glowing || ticking || tilting || self.stamping || pressing || stage_moving || arriving)
     }
 }
 
@@ -2257,8 +2307,14 @@ mod tests {
         bar.is_playing = true;
         bar.awake = kirei_core::awake::Awake::On;
         let mut text = TextEngine::new(&bar.ctx.config.appearance);
+        // It grows in, and its scenes play their arrival.
+        let start = later();
+        Offscreen::render(&mut text, (1400, 36), 2, |canvas| {
+            bar.draw(canvas, start);
+        });
+        assert!(bar.stage_width.is_animating(start));
         let wide = Offscreen::render(&mut text, (1400, 36), 2, |canvas| {
-            bar.draw(canvas, later());
+            bar.draw(canvas, start + Duration::from_secs(6));
         });
         assert!(bar.ribbon.is_some());
         snapshot(&wide, "bar-stage");
@@ -2300,8 +2356,10 @@ mod tests {
         let (_, paint) = frame(&mut bar, start + Duration::from_millis(80));
         assert_eq!(paint, Paint::Animating);
         assert!(bar.swing(start + Duration::from_millis(80)).0.abs() > 0.05);
-        assert_eq!(bar.swing(start + RING), (0.0, false));
-        assert_eq!(frame(&mut bar, start + RING).1, Paint::Idle);
+        // Over once its length (as the motion setting scales it) has run.
+        let over = start + RING * 3;
+        assert_eq!(bar.swing(over), (0.0, false));
+        assert_eq!(frame(&mut bar, over).1, Paint::Idle);
 
         // With motion switched off, it does not ring at all.
         bar.ctx.motion = kirei_core::Motion::none();
