@@ -11,6 +11,7 @@
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
 mod splash;
+pub mod wallpaper;
 
 use std::process::ExitCode;
 

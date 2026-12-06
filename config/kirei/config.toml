@@ -27,9 +27,12 @@ default = "~/.config/kirei/wallpapers/samurai_bebop.png"
 # "cover" fills the screen and crops; "contain" shows the whole picture.
 fit = "cover"
 
-# One picture per theme, when a theme should look different:
-# [wall.themes]
-# rose-pine-dawn = "~/.config/kirei/wallpapers/morning.png"
+# kirei's own two themes each have a picture of their own, drawn by
+# kirei-splash's wallpaper code (KIREI_WALLPAPERS=<dir> cargo test -p
+# kirei-splash wallpapers draws them again).
+[wall.themes]
+vapor-sunset = "~/.config/kirei/wallpapers/vapor-sunset.png"
+strawberry-milk = "~/.config/kirei/wallpapers/strawberry-milk.png"
 
 [files]
 # The OAuth app kirei-files signs in to GitHub through (device flow; the
