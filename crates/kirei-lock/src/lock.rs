@@ -168,7 +168,16 @@ pub struct Lock {
     /// The battery, read with the clock: said at the foot of the screen
     /// once it runs low, so a laptop left locked doesn't die unnoticed.
     battery: Option<Battery>,
+    /// The desktop as it was just before locking: the cat rolls the lock
+    /// screen down over it, and back up off it on the way out.
+    stills: Vec<kirei_ui::still::Still>,
+    /// When the lock screen first showed, and when it began to leave.
+    shown_at: Option<Instant>,
+    leaving_at: Option<Instant>,
 }
+
+/// How long the cat's roll takes, down on locking and up on leaving.
+const ROLL: f32 = 0.9;
 
 /// At or below this, on battery, the lock screen says so.
 const LOW_BATTERY: u8 = 20;
@@ -176,6 +185,14 @@ const LOW_BATTERY: u8 = 20;
 impl Lock {
     pub fn new(ctx: Context, config: LockConfig) -> Self {
         Self::with_verify(ctx, config, auth::verify)
+    }
+
+    /// The desktop as it was before locking, for the cat to roll over.
+    pub fn with_stills(mut self, stills: Vec<kirei_ui::still::Still>) -> Self {
+        if self.ctx.motion.is_enabled() {
+            self.stills = stills;
+        }
+        self
     }
 
     fn with_verify(ctx: Context, config: LockConfig, verify: Verify) -> Self {
@@ -204,6 +221,9 @@ impl Lock {
             fitted: Vec::new(),
             mark,
             battery: None,
+            stills: Vec::new(),
+            shown_at: None,
+            leaving_at: None,
         };
         lock.refresh_clock();
         lock
@@ -325,6 +345,7 @@ impl Lock {
         match verdict {
             Ok(true) => {
                 self.phase = Phase::Leaving;
+                self.leaving_at = Some(now);
                 self.notice = None;
                 self.presence
                     .set(0.0, self.ctx.motion.apply(Transition::DISMISS), now);
@@ -377,7 +398,10 @@ impl Lock {
     fn tick(&mut self, now: Instant) -> Due {
         let mut due = Due::default();
         if self.phase == Phase::Leaving {
-            due.unlock = !self.presence.is_animating(now);
+            // With the desktop to roll back to, the cat rolls it up first.
+            let rolled = self.stills.is_empty()
+                || self.leaving_at.is_some_and(|at| now.saturating_duration_since(at).as_secs_f32() >= ROLL + 0.05);
+            due.unlock = rolled && !self.presence.is_animating(now);
             return due;
         }
         if !self.asleep && now >= self.clock_due {
@@ -691,8 +715,32 @@ impl Screens for Lock {
         }
         canvas.set_opacity(1.0);
 
+        // The cat: rolling the lock screen down over the desktop as it
+        // was, and on the way out, rolling it back up off it.
+        let shown_at = *self.shown_at.get_or_insert(now);
+        let mut rolling = false;
+        if let Some(still) = self
+            .stills
+            .iter()
+            .find(|still| still.name.is_some() && still.name == screen.name)
+            .or(self.stills.first())
+        {
+            let arrive = kirei_ui::roller::ARRIVE;
+            let since = now.saturating_duration_since(shown_at).as_secs_f32();
+            if let Some(at) = self.leaving_at {
+                let t = now.saturating_duration_since(at).as_secs_f32() / ROLL;
+                kirei_ui::roller::roll(canvas, &self.ctx.theme, still, since, (1.0 - t).max(0.0));
+                rolling = true;
+            } else if since < arrive + ROLL {
+                let rolled = ((since - arrive) / ROLL).clamp(0.0, 1.0);
+                kirei_ui::roller::roll(canvas, &self.ctx.theme, still, since, rolled);
+                rolling = true;
+            }
+        }
+
         Paint::when(
-            self.presence.is_animating(now)
+            rolling
+                || self.presence.is_animating(now)
                 || self.field.is_animating(now)
                 || self.backdrop_shown.is_animating(now)
                 || self.mark.pace(now) == Pace::Frames,

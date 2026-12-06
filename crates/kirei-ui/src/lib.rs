@@ -40,6 +40,7 @@ pub mod mark;
 pub mod outputs;
 pub mod picture;
 pub mod presence;
+pub mod roller;
 pub mod press;
 pub mod sticker;
 pub mod still;

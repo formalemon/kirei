@@ -100,7 +100,10 @@ pub fn main() -> ExitCode {
     let saver = config
         .power_saver
         .then(|| saver::Saver::engage(runtime_dir.as_deref()));
-    let result = kirei_ui::run_screens(lock::Lock::new(ctx, config), &appearance);
+    // The desktop as it is, before the lock covers it: the cat rolls the
+    // lock screen down over this.
+    let stills = kirei_ui::still::stills();
+    let result = kirei_ui::run_screens(lock::Lock::new(ctx, config).with_stills(stills), &appearance);
     // Back to how the machine was — whether it was unlocked or never locked.
     drop(saver);
 
