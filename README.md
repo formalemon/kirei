@@ -1,28 +1,88 @@
 # kirei
 
-A desktop for Arch Linux and niri, built as one piece: the shell (bar,
-notifications, control centre, launcher, lock screen and the rest) and
-the configuration of everything around it, drawn in one design language.
+> "looks so basic"
+> — a comment on [my r/unixporn post](https://www.reddit.com/r/unixporn/s/ebY7S8Dy5G)
 
-kirei grew out of two projects, [enso](https://github.com/formalemon/enso)
-(the shell) and [sumi](https://github.com/formalemon/sumi) (the dotfiles),
-and carries the history of both. Where they kept their distance from each
-other so either could be used alone, kirei is one system and assumes
-nothing but Arch and niri.
+They had a point. My desktop worked well, but it looked like every other
+rice: rounded corners, a soft blurred shadow, a translucent pill bar. Each
+part was fine. None of it was mine.
+
+So I started over. **kirei** (綺麗, "beautiful, clean") is a whole desktop
+for Arch Linux and niri, built as one piece: the bar, notifications,
+control centre, launcher, lock screen, file manager, media viewer and
+player, and the configuration of everything around them. It all ships as
+one program, in one design language.
+
+![the bar, Vapor Sunset](docs/bar-vapor-sunset.png)
+![the bar, Strawberry Milk](docs/bar-strawberry-milk.png)
+
+## What makes it kirei
+
+- **No blur, no glow.** Depth is printed, not rendered. Every surface has
+  a 2px ink outline and a hard, offset shadow in the theme's own colour,
+  like stickers on a page.
+- **Square, with one exception.** Every corner is square except the
+  **D**: primary buttons have one flat side and one round one. That shape
+  is kirei's mark.
+- **A bar with something to say.**
+  - Each workspace is a tiny map of its window columns.
+  - The clock is a solid block of the accent colour, with the time cut out
+    of it.
+  - The status readings sit on a ticket stub, separated by tear lines.
+- **The stamp.** Cards don't fade in. They're set down from the top left
+  onto their own shadow.
+- **Theme switches sweep.** Change the theme and a line edged in ink
+  passes down the screen. The new theme is above it and the old one below,
+  across every surface at once.
+- **Two motion styles.**
+  - *Snappy* (100–220ms, no bounce) is the default.
+  - *Rich* is on when the machine is in its performance power profile.
+    Rich motion is longer: cards press into their shadow and their outline
+    draws itself.
+  - Set `[motion] style = "auto" | "snappy" | "rich"` to choose.
+- **No title bars.** Windows are inked rectangles with flat shadows, set by
+  niri. Never chrome.
+- **Two palettes.**
+  - *Vapor Sunset*: dark, with pastel pink, lilac and peach.
+  - *Strawberry Milk*: light.
+
+![the control centre](docs/control-centre.png)
+
+## Install
+
+Arch and niri only:
+
+```
+git clone https://github.com/formalemon/kirei ~/kirei
+cd ~/kirei && ./install
+```
+
+The install script:
+
+- links the configs
+- fetches the cursor and fonts (each pinned and checksummed)
+- builds kirei
+- puts `kirei` and a `kirei-<part>` link for each part on your PATH
+- wires every part into niri
+- sets the theme
+
+It never overwrites anything that isn't its own, and it's safe to run
+again.
+
+Every part is a subcommand of `kirei`: `kirei bar`, `kirei launch`,
+`kirei ctl theme set strawberry-milk`, and so on. Run `kirei help` for
+the list.
 
 ## Layout
 
-- `crates/` — the shell, one Rust workspace
-- `config/` — niri, the terminal, the browser, the shell and the rest
-- `DESIGN.md` — how kirei looks and moves
+- `crates/`: the shell, one Rust workspace, drawn in software with
+  tiny-skia on Wayland layer surfaces
+- `config/`: niri, the terminal, the browser, bash, neovim and the themes
+- `DESIGN.md`: how kirei looks and moves, and why
 
-## Build
-
-```
-cargo build --release
-```
-
-One install script, setting up both halves, is on its way.
+kirei grew out of [enso](https://github.com/formalemon/enso) (the shell)
+and [sumi](https://github.com/formalemon/sumi) (the dotfiles), and keeps the
+history of both.
 
 ## Licence
 

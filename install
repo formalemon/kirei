@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# kirei: one install for everything. See config/install.
+exec "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/config/install" "$@"
