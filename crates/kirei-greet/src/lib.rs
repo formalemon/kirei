@@ -212,8 +212,20 @@ fn enable() -> ExitCode {
     let colors = Context::load_from(Paths::rooted("/nonexistent/kirei-greet"))
         .theme
         .colors;
-    let (scene, life) = mark::scene_with_life(&colors, (1920, 1080));
-    let backdrop = mark::backdrop(scene, colors.base);
+    // The theme's own wallpaper, the one on the desktop, when it has one:
+    // the login screen opens on the same world the session left. Otherwise
+    // the terraces.
+    let wall: kirei_core::wallpaper::WallConfig = ctx.config.section("wall").unwrap_or_default();
+    let chosen = kirei_core::wallpaper::Chosen::load(&ctx.paths);
+    let picture = kirei_core::wallpaper::resolve(&wall, &chosen, &ctx.theme.id)
+        .and_then(|(path, _)| kirei_ui::Picture::open(path).ok());
+    let (backdrop, life) = match picture {
+        Some(picture) => (picture, kirei_scene::Life::default()),
+        None => {
+            let (scene, life) = mark::scene_with_life(&colors, (1920, 1080));
+            (mark::backdrop(scene, colors.base), life)
+        }
+    };
     let setup = setup::Setup {
         dir: staging(),
         program,
