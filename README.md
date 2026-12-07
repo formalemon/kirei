@@ -13,6 +13,14 @@ control centre, launcher, lock screen, file manager, media viewer and
 player, and the configuration of everything around them. It all ships as
 one program, in one design language.
 
+[![the showreel: the cat on its stage, lifted off the bar](docs/showreel.png)](docs/showreel.mp4)
+
+**[Watch the showreel](docs/showreel.mp4)** (2:19, with sound): the live
+wallpaper, the cat waking and playing on the bar, the control centre,
+every page of Settings, a theme rolled down the screen and back, the
+launcher, windows stamping down, notifications peeling off, Files and the
+viewer. The music is an original score, synthesised in code for the reel.
+
 ![the whole desktop, Vapor Sunset, with the control centre open](docs/desktop.png)
 
 ![the bar, Vapor Sunset](docs/bar-vapor-sunset.png)
