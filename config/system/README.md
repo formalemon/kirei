@@ -22,8 +22,8 @@ What it comes to, in order:
 4. A quiet boot: no text, and the first console kept graphical.
 5. A boot splash (Plymouth): the login screen's terraces while Linux starts.
 6. A login screen (greetd and kirei-greet), straight into niri.
-7. Optional: the console in Vapor Sunset, and the ensō above a console
-   login.
+7. Optional: the consoles in kirei's colours, following the theme, and
+   the ensō above a console login.
 8. Optional: two permissions kirei asks for, the power profile and
    internal disks.
 
@@ -189,23 +189,41 @@ If the login screen doesn't come up: Ctrl+Alt+F2, log in there, and
 `sudo systemctl disable greetd && systemctl reboot` brings the console
 login back. `journalctl -b -1 -t kirei-greet` says what went wrong.
 
-## 7. Optional: the consoles in Vapor Sunset
+## 7. Optional: the consoles in kirei's colours
 
 These show on the text consoles: 2 and up, with step 4.
 
-**Colours.** The consoles' sixteen colours, from Vapor Sunset
-(`crates/kirei-core/themes/vapor-sunset.toml`),
-the way the terminal maps them, except that black is the base colour, so
-the console's background is the desktop's. Add to the same `options` line:
+**Colours that follow the theme.** Whenever the theme changes, kirei-ctl
+writes its sixteen colours to `~/.local/state/kirei/vtrgb`: the way the
+terminal maps them, except that black is the base colour, so a console's
+background is the desktop's. Two units in `console/` hand them to the
+consoles at boot and on every change, so switching theme recolours the
+consoles at once, Vapor Sunset by night and Strawberry Milk by day:
+
+```sh
+cd ~/kirei/config/system
+sudo install -m644 -t /etc/systemd/system console/kirei-console@.service console/kirei-console@.path
+sudo systemctl daemon-reload
+sudo systemctl enable --now kirei-console@$USER.service kirei-console@$USER.path
+```
+
+They take the home to be `/home/<user>`. To undo: `sudo systemctl disable
+--now kirei-console@$USER.path kirei-console@$USER.service`, then remove
+the two files from `/etc/systemd/system`.
+
+**From the very start.** Until the units run, early in boot, the consoles
+have the kernel's colours. For Vapor Sunset's from the first line, add to
+the same `options` line as step 4:
 
 ```
 vt.default_red=27,255,127,255,159,165,255,251,126,255,127,255,159,165,255,251 vt.default_grn=21,143,156,211,240,200,179,239,112,143,156,211,240,200,179,239 vt.default_blu=48,171,240,165,224,255,217,255,166,171,240,165,224,255,217,255
 ```
 
-Colour 6 (cyan) is rose here, which the next part uses. If the palette
-changes, these are its colours in the order base, love, pine, gold, foam,
-iris, rose, text, then muted and the same seven again, as decimal red,
-green and blue.
+These are Vapor Sunset's colours in the order base, love, pine, gold,
+foam, iris, rose, text, then muted and the same seven again, as decimal
+red, green and blue.
+
+Colour 6 (cyan) is rose, which the next part uses.
 
 **The ensō above a console login.** `/etc/issue` is what a console login
 (and greetd's plain `agreety`) shows above the prompt. This puts the ensō

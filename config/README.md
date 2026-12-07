@@ -96,8 +96,8 @@ runs nothing as root. Last it sets the theme: Vapor Sunset, unless
 Strawberry Milk is chosen already.
 
 It can be run again at any time. It never overwrites a file that is not its
-own, and takes away only what it put there itself: fonts it no longer uses,
-and links to files here that are gone.
+own, and takes away only what it put there itself: links to files here that
+are gone.
 
 The cursor and the fonts come from their authors' own releases, not
 packages: [Bibata Modern Ice](https://github.com/ful1e5/Bibata_Cursor/releases)

@@ -1,0 +1,14 @@
+# Recolour the consoles the moment the user named after the @ switches
+# theme: kirei-ctl rewrites ~/.local/state/kirei/vtrgb, and this starts
+# kirei-console@.service to hand it to setvtrgb. See config/system/README.md,
+# step 7.
+
+[Unit]
+Description=Recolour the consoles when %i's kirei theme changes
+
+[Path]
+PathChanged=/home/%i/.local/state/kirei/vtrgb
+Unit=kirei-console@%i.service
+
+[Install]
+WantedBy=paths.target

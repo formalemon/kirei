@@ -163,10 +163,15 @@ else
 fi
 
 echo "7. consoles (optional)"
-if [[ $(cat /sys/module/vt/parameters/default_red 2>/dev/null) == 35,235,62,* ]]; then
-    ok "Rosé Pine Moon colours"
+if systemctl is-enabled --quiet "kirei-console@$USER.path" 2>/dev/null; then
+    ok "the consoles follow the theme"
 else
-    maybe "the consoles' colours" "README step 7"
+    maybe "the consoles in the theme's colours" "README step 7"
+fi
+if [[ $(cat /sys/module/vt/parameters/default_red 2>/dev/null) == 27,255,127,* ]]; then
+    ok "Vapor Sunset from the start of boot"
+else
+    maybe "Vapor Sunset from the start of boot" "README step 7"
 fi
 if grep -q '█▄▄▄' /etc/issue 2>/dev/null; then
     ok "the ensō above a console login"

@@ -22,7 +22,7 @@ function M.render()
 
   -- The start screen has none; the tree shows the project it's rooted in.
   local ft = vim.bo[buf].filetype
-  if ft == "sumistart" then
+  if ft == "kireistart" then
     return ""
   elseif ft == "NvimTree" then
     return " %#Directory#\u{f07b} %*" .. escape(vim.fs.basename(vim.fn.getcwd()))

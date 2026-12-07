@@ -44,6 +44,9 @@ const GTK_SIZE: &str = "gtk-cursor-theme-size";
 
 /// What marks the fallback theme as kirei's to rewrite.
 const OWN: &str = "kirei-ctl";
+/// What wrote the `default` pointer before kirei did: a pointer it wrote is
+/// kirei's too.
+const FORMER: &str = "enso-ctl";
 
 /// Sizes a cursor can sensibly be drawn at, in logical pixels.
 const SIZES: std::ops::RangeInclusive<u32> = 8..=256;
@@ -189,7 +192,10 @@ pub fn apply(job: &Job<'_>) -> Result<Outcome, String> {
 /// (or does not exist yet). Whether it now does.
 fn point_default(file: &Path, name: &str) -> Result<bool, String> {
     let current = fs::read_to_string(file).ok();
-    if current.as_deref().is_some_and(|text| !text.contains(OWN)) {
+    if current
+        .as_deref()
+        .is_some_and(|text| !text.contains(OWN) && !text.contains(FORMER))
+    {
         return Ok(keyfile::get(
             current.as_deref().unwrap_or_default(),
             "Icon Theme",
@@ -530,5 +536,22 @@ mod tests {
             "[Icon Theme]\nInherits=Bibata-Modern-Ice\n",
         );
         assert_eq!(apply(&sandbox.job("vapor-sunset")).unwrap().step, None);
+    }
+
+    #[test]
+    fn a_default_theme_from_before_kirei_is_taken_over() {
+        let mut sandbox = Sandbox::new("cursor-former");
+        install_cursor(&sandbox, ".local/share/icons", "Bibata-Modern-Ice");
+        sandbox.ctx.config.appearance.cursor = "Bibata-Modern-Ice".into();
+        sandbox.write(
+            ".local/share/icons/default/index.theme",
+            "# Written by enso-ctl for programs that ask for no cursor theme: it\n\
+             # follows `enso-ctl cursor set`. Edits are overwritten.\n\
+             [Icon Theme]\nInherits=Adwaita\n",
+        );
+        assert_eq!(apply(&sandbox.job("vapor-sunset")).unwrap().step, None);
+        let fallback = sandbox.read(".local/share/icons/default/index.theme");
+        assert!(fallback.starts_with("# Written by kirei-ctl"), "{fallback}");
+        assert!(fallback.ends_with("Inherits=Bibata-Modern-Ice\n"), "{fallback}");
     }
 }

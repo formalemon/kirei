@@ -21,12 +21,15 @@
 //!   through `niri.kdl`; qt6ct is set up with a colour scheme, the fonts,
 //!   and the portal's file dialogs.
 //! - **Flatpak** is let read what GTK was given.
+//! - **The consoles** get their sixteen colours as a file for `setvtrgb`,
+//!   which root hands over at boot and on every change (see [`console`]).
 //!
 //! kirei never edits a config file a person writes by hand: it writes files of
 //! its own and says which line brings them in. A program that is not
 //! installed is passed over.
 
 mod alacritty;
+mod console;
 pub mod cursor;
 mod firefox;
 mod flatpak;
@@ -62,12 +65,13 @@ pub enum Place {
     Firefox,
     Qt,
     Flatpak,
+    Console,
 }
 
 impl Place {
     /// Every place, in the order they are applied: Flatpak passes on what
     /// GTK was given, so it comes after.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Niri,
         Self::Alacritty,
         Self::Neovim,
@@ -77,6 +81,7 @@ impl Place {
         Self::Firefox,
         Self::Qt,
         Self::Flatpak,
+        Self::Console,
     ];
 
     /// The name used in `config.toml` and in reports.
@@ -91,6 +96,7 @@ impl Place {
             Self::Firefox => "firefox",
             Self::Qt => "qt",
             Self::Flatpak => "flatpak",
+            Self::Console => "console",
         }
     }
 
@@ -105,6 +111,7 @@ impl Place {
             Self::Firefox => firefox::apply(job),
             Self::Qt => qt::apply(job),
             Self::Flatpak => flatpak::apply(job),
+            Self::Console => console::apply(job),
         }
     }
 }

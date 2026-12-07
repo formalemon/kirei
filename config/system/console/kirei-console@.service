@@ -1,0 +1,16 @@
+# The consoles in kirei's colours: the theme's sixteen, as kirei-ctl writes
+# them for the user named after the @ (~/.local/state/kirei/vtrgb). Run at
+# boot, and by kirei-console@.path whenever the theme changes. See
+# config/system/README.md, step 7.
+
+[Unit]
+Description=The consoles in %i's kirei theme
+ConditionPathExists=/home/%i/.local/state/kirei/vtrgb
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/setvtrgb /home/%i/.local/state/kirei/vtrgb
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

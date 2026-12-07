@@ -83,12 +83,16 @@ import() {
 # holds at <dest>, unless that release is already there. The archive must
 # hold only <top>/ when one is named, or only plain files when not; a lone
 # font file (.ttf) is put there as it is. What is
-# at <dest> but was put there some other way is left alone. Says `fetched`
-# when it fetched, so the caller can tell.
+# at <dest> but was put there some other way is left alone; what sumi's
+# install put there (kirei grew out of sumi) is taken on as its own. Says
+# `fetched` when it fetched, so the caller can tell.
 fetched=0
 fetch() {
     local dest=$1 release=$2 url=$3 sha256=$4 top=${5:-}
     local stamp=$dest/.kirei-release
+    if [[ -f $dest/.sumi-release && ! -f $stamp ]]; then
+        mv "$dest/.sumi-release" "$stamp"
+    fi
     if [[ -d $dest && ! -f $stamp ]]; then
         say ok "$dest (not kirei's; left alone)"
         return
@@ -171,16 +175,6 @@ fetch "$data/fonts/JetBrainsMono" "$jetbrains_release" \
 fetch "$data/fonts/NotoColorEmoji" "$emoji_release" \
     "https://github.com/googlefonts/noto-emoji/raw/$emoji_release/2D/fonts/NotoColorEmoji.ttf" \
     "$emoji_sha256"
-# Fonts kirei fetched once and uses no more: Google Sans, before Archivo
-# and JetBrains Mono. Only what this install (or sumi's, before it) put
-# there goes.
-for old in "$data/fonts/GoogleSansFlex" "$data/fonts/GoogleSansCode"; do
-    if [[ -f $old/.kirei-release || -f $old/.sumi-release ]]; then
-        rm -rf "$old"
-        fetched=1
-        say removed "$old"
-    fi
-done
 # New fonts are only seen once fontconfig's cache knows them.
 ((fetched)) && fc-cache "$data/fonts" && say cached "$data/fonts"
 # The glyphs (the prompt's, and behind every font kirei sets) come from
