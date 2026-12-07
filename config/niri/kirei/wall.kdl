@@ -8,3 +8,10 @@ layer-rule {
     match namespace="^kirei-wall$"
     place-within-backdrop true
 }
+
+// The backdrop only shows through a clear workspace; the theme's own
+// background-color (core/theme.kdl, the chosen theme) would paint over it.
+// kirei-wall draws the theme's base itself when there is no picture.
+layout {
+    background-color "transparent"
+}
