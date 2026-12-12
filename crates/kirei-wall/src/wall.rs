@@ -240,8 +240,12 @@ impl Screens for Wall {
     fn draw(&mut self, canvas: &mut Canvas<'_>, screen: &Screen, now: Instant) -> Paint {
         let size = screen.pixels();
         let scene = self.scene.clone();
+        let living = scene.living.is_some() && self.ctx.motion.is_enabled();
         // Under everything, in case a picture is ever smaller than a screen.
-        canvas.clear(scene.base);
+        // A living wallpaper's sky covers it all already.
+        if !living || self.fade.is_animating(now) {
+            canvas.clear(scene.base);
+        }
 
         let previous = self
             .previous

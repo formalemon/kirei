@@ -487,7 +487,7 @@ fn clouds(canvas: &mut Canvas<'_>) {
 
 /// Behind the island: stars twinkling, clouds drifting, the grid rolling,
 /// sprinkles falling, islets bobbing, birds crossing.
-fn behind(canvas: &mut Canvas<'_>, id: &str, c: &Palette, t: f32) {
+fn behind(canvas: &mut Canvas<'_>, id: &str, c: &Palette, t: f32, drawn: Option<&[Layer]>) {
     let f = Frame::of(canvas);
     let (w, h) = (f.w, f.h);
     if id == "strawberry-milk" {
@@ -554,14 +554,14 @@ fn behind(canvas: &mut Canvas<'_>, id: &str, c: &Palette, t: f32) {
         }
     }
     // Little islands far off, bobbing each to its own time.
-    let (top, spots): (Rgba, &[(f32, f32)]) = if id == "strawberry-milk" {
-        (c.rose.mix(c.base, 0.4), &[(0.15, 0.68), (0.84, 0.62), (0.68, 0.8)])
-    } else {
-        (c.iris.mix(c.base, 0.3), &[(0.14, 0.62), (0.86, 0.56), (0.74, 0.74)])
-    };
+    let (top, spots) = islet_spots(id, c);
     for (n, &(x, y)) in spots.iter().enumerate() {
         let bob = (t * 0.45 + n as f32 * 2.1).sin() * h * 0.006;
-        islets(canvas, c, top, f.size * 0.6, &[(w * x, h * y + bob)]);
+        match drawn.and_then(|drawn| drawn.get(n)) {
+            // Drawn once; bobbing in whole pixels, as the island does.
+            Some(islet) => canvas.layer_native(&islet.picture, islet.at.0, islet.at.1 + (bob * f.scale).round() as i32, false),
+            None => islets(canvas, c, top, f.size * 0.6, &[(w * x, h * y + bob)]),
+        }
     }
     // Birds, crossing slowly, wings beating.
     let bird = if id == "strawberry-milk" { c.love.mix(c.base, 0.3) } else { c.base.mix(BLACK, 0.3) };
@@ -628,6 +628,15 @@ fn over(canvas: &mut Canvas<'_>, id: &str, c: &Palette, props: &Props, t: f32) {
     }
 }
 
+/// The little islands' colour, and where they sit, as parts of the screen.
+fn islet_spots(id: &str, c: &Palette) -> (Rgba, &'static [(f32, f32)]) {
+    if id == "strawberry-milk" {
+        (c.rose.mix(c.base, 0.4), &[(0.15, 0.68), (0.84, 0.62), (0.68, 0.8)])
+    } else {
+        (c.iris.mix(c.base, 0.3), &[(0.14, 0.62), (0.86, 0.56), (0.74, 0.74)])
+    }
+}
+
 /// A few birds, little Vs, wings beating at `t`.
 fn birds(canvas: &mut Canvas<'_>, x: f32, y: f32, s: f32, color: Rgba, t: f32) {
     for (n, (dx, dy)) in [(0.0, 0.0), (2.6, 1.2), (5.0, -0.6), (1.4, 3.4)].into_iter().enumerate() {
@@ -647,7 +656,7 @@ fn whole(canvas: &mut Canvas<'_>, id: &str, c: &Palette, t: f32) {
     if id == "strawberry-milk" {
         clouds(canvas);
     }
-    behind(canvas, id, c, t);
+    behind(canvas, id, c, t, None);
     let f = Frame::of(canvas);
     let (x, y) = f.island(t);
     let (mut scene, props) = world(id, c);
@@ -721,6 +730,8 @@ pub struct Living {
     sky: Layer,
     clouds: Option<Layer>,
     island: Option<Layer>,
+    /// The little islands far off, each its own layer.
+    islets: Vec<Layer>,
     props: Props,
     /// Whether the layers are in blue-first order, as the canvas wants.
     bgra: bool,
@@ -741,7 +752,17 @@ impl Living {
         let sky = Layer::draw(text, size, |canvas| sky(canvas, id, colors))?;
         let clouds = (id == "strawberry-milk").then(|| Layer::draw(text, size, clouds)).flatten();
         let island = Layer::draw(text, size, |canvas| ground(canvas, id, colors));
-        Some(Self { id: id.to_owned(), colors: colors.clone(), size, sky, clouds, island, props: world(id, colors).1, bgra: false })
+        let (top, spots) = islet_spots(id, colors);
+        let islets = spots
+            .iter()
+            .filter_map(|&(x, y)| {
+                Layer::draw(text, size, |canvas| {
+                    let f = Frame::of(canvas);
+                    islets(canvas, colors, top, f.size * 0.6, &[(f.w * x, f.h * y)]);
+                })
+            })
+            .collect();
+        Some(Self { id: id.to_owned(), colors: colors.clone(), size, sky, clouds, island, islets, props: world(id, colors).1, bgra: false })
     }
 
     /// Whether these layers are for `id` in `colors` at `size`.
@@ -754,7 +775,7 @@ impl Living {
         // The layers into the canvas's byte order, once.
         if canvas.is_bgra() != self.bgra {
             self.bgra = canvas.is_bgra();
-            for layer in [Some(&mut self.sky), self.clouds.as_mut(), self.island.as_mut()].into_iter().flatten() {
+            for layer in [Some(&mut self.sky), self.clouds.as_mut(), self.island.as_mut()].into_iter().flatten().chain(&mut self.islets) {
                 layer.picture.swap_red_blue();
             }
         }
@@ -765,7 +786,7 @@ impl Living {
             let drift = ((t * 0.03).sin() * self.size.0 as f32 * 0.03) as i32;
             canvas.layer_native(&clouds.picture, clouds.at.0 + drift, clouds.at.1, false);
         }
-        behind(canvas, id, c, t);
+        behind(canvas, id, c, t, Some(&self.islets));
         if let Some(island) = &self.island {
             let f = Frame::of(canvas);
             let bob = ((f.island(t).1 - f.island(0.0).1) * f.scale).round() as i32;
@@ -780,6 +801,52 @@ mod tests {
     use kirei_core::{Context, Paths};
 
     use super::*;
+
+    /// How long a frame of each living wallpaper takes at 1080p, and its parts.
+    #[test]
+    #[ignore = "a measurement"]
+    fn living_time() {
+        let ctx = Context::load_from(Paths::rooted("/nonexistent/kirei-living"));
+        let mut text = TextEngine::new(&ctx.config.appearance);
+        let size = (1920u32, 1080u32);
+        for id in ["vapor-sunset", "strawberry-milk"] {
+            let c = ctx.themes.get(id).unwrap().colors.clone();
+            let mut living = Living::new(id, &c, size, &mut text).unwrap();
+            let mut parts = [std::time::Duration::ZERO; 6];
+            let frames = 40;
+            for i in 0..frames {
+                let t = 5.0 + i as f32 * 0.125;
+                let _ = Offscreen::render(&mut text, size, 1, |canvas| {
+                    let clock = std::time::Instant::now();
+                    canvas.clear(c.base);
+                    parts[1] += clock.elapsed();
+                    let clock = std::time::Instant::now();
+                    living.draw(canvas, t);
+                    parts[0] += clock.elapsed();
+                    if let Some(clouds) = &living.clouds {
+                        let clock = std::time::Instant::now();
+                        canvas.layer_native(&clouds.picture, clouds.at.0, clouds.at.1, false);
+                        parts[2] += clock.elapsed();
+                    }
+                    let clock = std::time::Instant::now();
+                    behind(canvas, id, &c, t, Some(&living.islets));
+                    parts[3] += clock.elapsed();
+                    if let Some(island) = &living.island {
+                        let clock = std::time::Instant::now();
+                        canvas.layer_native(&island.picture, island.at.0, island.at.1, false);
+                        parts[4] += clock.elapsed();
+                    }
+                    let clock = std::time::Instant::now();
+                    over(canvas, id, &c, &living.props, t);
+                    parts[5] += clock.elapsed();
+                });
+            }
+            let each = parts.map(|p| p / frames);
+            eprintln!("{id}: whole {:?} | clear {:?} clouds {:?} behind {:?} island {:?} over {:?}", each[0], each[1], each[2], each[3], each[4], each[5]);
+            if let Some(clouds) = &living.clouds { eprintln!("  clouds layer {:?}", clouds.picture.size()); }
+            if let Some(island) = &living.island { eprintln!("  island layer {:?}", island.picture.size()); }
+        }
+    }
 
     /// Frames of each living wallpaper, to look at in
     /// `$KIREI_PREVIEW`; and drawn living, they match the still at the start.

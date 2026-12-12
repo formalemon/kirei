@@ -519,7 +519,11 @@ impl<A: Screens> Runtime<A> {
         let (buffer, pixels) = pool
             .create_buffer(width, height, width * 4, wl_shm::Format::Argb8888)
             .map_err(|err| Error::new("cannot allocate a frame buffer", err))?;
-        pixels.fill(0);
+        // A wallpaper paints every pixel itself; clearing first is a whole
+        // screen's writing for nothing, eight times a second when it lives.
+        if !matches!(self.role, Role::Wallpaper { .. }) {
+            pixels.fill(0);
+        }
 
         let mut canvas = Canvas::new(
             pixels,
