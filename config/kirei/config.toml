@@ -22,8 +22,6 @@ terminal_opacity = 0.95
 height = 36
 
 [wall]
-# Shown for every theme that has no picture of its own.
-default = "~/.config/kirei/wallpapers/samurai_bebop.png"
 # "cover" fills the screen and crops; "contain" shows the whole picture.
 fit = "cover"
 
