@@ -96,7 +96,8 @@ impl Lens {
         }
     }
 
-    fn project(&self, p: V3) -> (f32, f32) {
+    /// Where `p` shows on the screen.
+    pub fn project(&self, p: V3) -> (f32, f32) {
         let z = p.z.max(1.0);
         (
             self.centre.0 + p.x * self.focal / z,
@@ -154,7 +155,9 @@ impl Pose {
         V3::new(q.x * cy + q.z * sy, q.y, -q.x * sy + q.z * cy)
     }
 
-    fn place(&self, q: V3) -> V3 {
+    /// A point on the board, from its bottom edge's middle, out in the
+    /// world.
+    pub fn place(&self, q: V3) -> V3 {
         self.turn(q) + self.at
     }
 }

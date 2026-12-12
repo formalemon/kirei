@@ -110,6 +110,8 @@ pose! {
     tail,
     /// The tail swishing.
     lash,
+    /// The tail hanging down over the edge it sits on, swaying (`0..=1`).
+    hang,
     /// Ears flat (−1), easy (0) or pricked (1).
     ears,
     /// The near ear flicking (`0..=1`).
@@ -336,7 +338,7 @@ impl Rig {
             free[k] = add(free[k - 1], (a.cos() * link, a.sin() * link));
         }
         let wrap = pose.sit.max(pose.loaf).min(1.0);
-        let tail = if wrap > 0.0 {
+        let mut tail = if wrap > 0.0 {
             // Laid out on the ground behind it, sitting or lying; round its
             // nose, curled up.
             let [p0, p1, p2, p3]: [P; 4] = {
@@ -359,6 +361,23 @@ impl Rig {
         } else {
             free
         };
+        if pose.hang > 0.0 {
+            // Over the edge: out of the rump, then straight down, the tip
+            // curling forward, the whole of it swinging slowly as a weight
+            // on a string swings.
+            let hang = pose.hang.min(1.0);
+            let swing = 0.1 * (t * 1.9).sin() + pose.lash * 0.4 * (t * 9.0).sin();
+            let mut down = [root; BEADS];
+            for k in 1..BEADS {
+                let f = k as f32 / (BEADS - 1) as f32;
+                let sway = swing * f + 0.08 * (t * 2.6 - f * 3.0).sin() * f;
+                let a = PI / 2.0 + 0.75 * (1.0 - smooth(f / 0.35)) - 1.1 * smooth((f - 0.7) / 0.3) + sway;
+                down[k] = add(down[k - 1], (a.cos() * link, a.sin() * link));
+            }
+            for (bead, hung) in tail.iter_mut().zip(down) {
+                *bead = mixp(*bead, hung, hang);
+            }
+        }
         Self {
             hip,
             chest,
@@ -370,14 +389,15 @@ impl Rig {
             haunch: pose.sit.min(1.0) * (1.0 - pose.loaf.min(1.0)),
             ears,
             tail,
-            wrapped: pose.curl > 0.5,
+            wrapped: pose.curl > 0.5 && pose.hang < 0.5,
         }
     }
 }
 
 /// Where the cat stands on the screen and how it is drawn there: its unit
 /// in pixels, which way it faces (anything between −1 and 1 squeezes it,
-/// turning round), and how squashed it is.
+/// turning round), how squashed it is, how far up off its feet, and the
+/// lean of the ground it stands on (as a sine and a cosine).
 struct View {
     x: f32,
     y: f32,
@@ -385,11 +405,15 @@ struct View {
     dir: f32,
     sx: f32,
     sy: f32,
+    lift: f32,
+    lean: (f32, f32),
 }
 
 impl View {
     fn at(&self, (px, py): P) -> (f32, f32) {
-        (self.x + px * self.sx * self.u * self.dir, self.y + py * self.sy * self.u)
+        let (dx, dy) = (px * self.sx * self.u * self.dir, py * self.sy * self.u - self.lift);
+        let (s, c) = self.lean;
+        (self.x + dx * c - dy * s, self.y + dx * s + dy * c)
     }
 }
 
@@ -524,14 +548,24 @@ fn stroke(canvas: &mut Canvas<'_>, v: &View, points: &[P], width: f32, color: Rg
 /// it is turning round). `t` keeps its tail swaying.
 #[allow(clippy::too_many_arguments)]
 pub fn cat(canvas: &mut Canvas<'_>, x: f32, y: f32, u: f32, dir: f32, t: f32, coat: Coat, pose: Pose) {
+    cat_leaning(canvas, x, y, u, dir, 0.0, t, coat, pose);
+}
+
+/// [`cat`] on ground that slopes `lean` radians (clockwise on the
+/// screen), or turned that far in the air: the whole cat turned about its
+/// feet.
+#[allow(clippy::too_many_arguments)]
+pub fn cat_leaning(canvas: &mut Canvas<'_>, x: f32, y: f32, u: f32, dir: f32, lean: f32, t: f32, coat: Coat, pose: Pose) {
     let r = Rig::new(&pose, t);
     let v = View {
         x,
-        y: y - pose.lift,
+        y,
         u,
         dir,
         sx: 1.0 + 0.18 * pose.squash,
         sy: 1.0 - 0.24 * pose.squash,
+        lift: pose.lift,
+        lean: lean.sin_cos(),
     };
     let line = (u * 0.35).max(1.0);
     let g = line / u;
@@ -665,7 +699,7 @@ fn face(canvas: &mut Canvas<'_>, v: &View, r: &Rig, pose: &Pose, coat: Coat, cre
 
 /// A flat oval on the screen, in pixels: a shadow on the sand.
 pub fn oval(canvas: &mut Canvas<'_>, (cx, cy): (f32, f32), rx: f32, ry: f32, color: Rgba) {
-    let v = View { x: cx, y: cy, u: 1.0, dir: 1.0, sx: 1.0, sy: 1.0 };
+    let v = View { x: cx, y: cy, u: 1.0, dir: 1.0, sx: 1.0, sy: 1.0, lift: 0.0, lean: (0.0, 1.0) };
     canvas.fill_shape(&Part::Oval((0.0, 0.0), rx, ry, 0.0).shape(&v, 0.0), color);
 }
 

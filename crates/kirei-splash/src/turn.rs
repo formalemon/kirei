@@ -8,6 +8,10 @@
 //! and the cover fades off the desktop, recoloured behind it. Going back
 //! to the previous theme runs it the other way: down, from above.
 //!
+//! The cat turns it (`crate::cat`): it rides the old print down into view
+//! sitting on its top edge, pounces onto the new one as it comes, and its
+//! push is what sends the old one spinning away.
+//!
 //! The theme is set as soon as the screen is covered, so everything has
 //! the whole turn to change out of sight.
 
@@ -22,20 +26,31 @@ use kirei_core::{
 };
 use kirei_ui::{Canvas, Cx, Event, Paint, Picture, Proxy, Role, Screen, Screens};
 
-use crate::print::{self, Board, Lens, Look, Pose, Texture, V3};
+use crate::{
+    cat::{self, LAND, LEAP},
+    print::{self, Board, Lens, Look, Pose, Texture, V3},
+};
 
 /// When the theme is set: the screen is covered from the first frame.
 const SET_AT: Duration = Duration::from_millis(90);
 /// The whole turn.
-pub const TURN: f32 = 1.8;
+pub const TURN: f32 = 2.7;
 
 /// The phases, in seconds.
 const PULL: (f32, f32) = (0.0, 0.5);
-const LEAVE: (f32, f32) = (0.4, 0.95);
-const ARRIVE: (f32, f32) = (0.5, 1.24);
-const SCROLL: (f32, f32) = (0.4, 1.2);
-const PUSH: (f32, f32) = (1.1, 1.55);
-const FADE: (f32, f32) = (1.55, 1.78);
+/// The new print comes into sight past the old one's edge, for the cat to
+/// see coming.
+const PEEK: (f32, f32) = (0.42, 0.95);
+/// The old print, sent off by the cat's leap.
+const LEAVE: (f32, f32) = (LEAP, LEAP + 0.52);
+/// The new print, swinging into place in time to catch the cat.
+const ARRIVE: (f32, f32) = (LEAP + 0.05, LAND + 0.1);
+const SCROLL: (f32, f32) = (0.45, 1.5);
+const PUSH: (f32, f32) = (1.76, 2.22);
+const FADE: (f32, f32) = (2.22, 2.44);
+/// How far clear of the old print's edge the new one waits, peeking, as a
+/// share of the screen's height.
+const CLEAR: f32 = 0.02;
 
 #[derive(Debug)]
 pub enum Message {
@@ -58,6 +73,43 @@ impl Way {
             Self::Back => -1.0,
         }
     }
+
+    /// Which way the cat jumps along the prints: right to the next theme,
+    /// left back to the one before.
+    fn side(self) -> f32 {
+        self.sign()
+    }
+}
+
+/// Which print the cat is on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum On {
+    Old,
+    New,
+    Air,
+}
+
+/// The cat at one moment: on what, its feet on the screen, its unit in
+/// pixels, the lean of what it stands on, and how it holds itself.
+struct Puss {
+    on: On,
+    x: f32,
+    y: f32,
+    u: f32,
+    lean: f32,
+    pose: kirei_ui::cat::Pose,
+}
+
+/// A spot on a print's top edge, `along` its width from the middle: where
+/// it is on the screen, the cat's unit there, and the edge's slope.
+fn feet(stage: &Stage, pose: &Pose, along: f32) -> (f32, f32, f32, f32) {
+    let (w, h) = (stage.board.width, stage.board.height);
+    let at = |dx: f32| pose.place(V3::new(along * w + dx, -h, 0.0));
+    let foot = at(0.0);
+    let (x, y) = stage.lens.project(foot);
+    let (a, b) = (stage.lens.project(at(-w * 0.04)), stage.lens.project(at(w * 0.04)));
+    let u = cat::SIZE * stage.height * stage.lens.focal / foot.z.max(1.0);
+    (x, y, u, (b.1 - a.1).atan2(b.0 - a.0))
 }
 
 /// What one screen needs, made the first time it is drawn.
@@ -300,14 +352,22 @@ impl Turn {
         let pull = ease(Easing::InOutCubic, span(t, PULL));
         let mut pose = stage.filling().lerp(&stage.held(t), pull);
         // Lifted out of the top (or dropped out of the bottom), tipping
-        // back and turning as it goes, faster and faster.
+        // back and turning as it goes, faster and faster: on its way at
+        // once, kicked off.
         let leave = span(t, LEAVE);
-        let k = ease(Easing::InCubic, leave);
+        let k = ease(Easing::InCubic, span(t, (LEAVE.0 + 0.1, LEAVE.1)));
         let dir = self.way.sign();
         pose.at.y -= dir * k * stage.screenful(pose.at.z) * 1.25;
         pose.pitch -= dir * 0.55 * ease(Easing::InOutSine, leave);
         pose.yaw += 0.25 * ease(Easing::InOutSine, leave);
         pose.at.z += k * stage.board.height * 0.3;
+        // The cat's push: knocked back, away the other way from its leap,
+        // and set spinning, all at once.
+        let side = self.way.side();
+        let shove = 1.0 - (1.0 - leave).powi(3);
+        pose.at.z += shove * stage.board.height * 0.45;
+        pose.at.x -= side * shove * stage.board.width * 0.2;
+        pose.roll -= side * (0.12 * shove + 0.3 * leave * leave);
         pose.alpha = if leave >= 1.0 { 0.0 } else { 1.0 };
         pose
     }
@@ -315,19 +375,66 @@ impl Turn {
     /// The new print at `t`, and how far it has gone flat (becoming the
     /// screen).
     fn new_pose(&self, stage: &Stage, t: f32) -> (Pose, f32) {
+        self.new_pose_peeking(stage, t, self.peeking(stage))
+    }
+
+    /// How far past the old print the new one waits, in screenfuls: as close
+    /// as it can be, for the cat to see it coming, while still clear of the
+    /// old one's edge when they change places at the leap. How far that is
+    /// depends on the screen's shape, so it is found by halving.
+    fn peeking(&self, stage: &Stage) -> f32 {
+        let edges = |pose: &Pose| {
+            print::outline(&stage.lens, &stage.board, pose).map(|points| {
+                let ys = points.map(|p| p.1);
+                (ys.iter().copied().fold(f32::MAX, f32::min), ys.iter().copied().fold(f32::MIN, f32::max))
+            })
+        };
+        let Some(old) = edges(&self.old_pose(stage, LEAP)) else {
+            return 1.0;
+        };
+        let clear = |away: f32| {
+            edges(&self.new_pose_peeking(stage, LEAP, away).0).is_none_or(|new| match self.way {
+                Way::Next => new.0 - old.1 >= CLEAR * stage.height,
+                Way::Back => old.0 - new.1 >= CLEAR * stage.height,
+            })
+        };
+        let (mut near, mut far) = (0.2f32, 1.2f32);
+        for _ in 0..14 {
+            let mid = (near + far) / 2.0;
+            if clear(mid) {
+                far = mid;
+            } else {
+                near = mid;
+            }
+        }
+        far
+    }
+
+    fn new_pose_peeking(&self, stage: &Stage, t: f32, peeking: f32) -> (Pose, f32) {
         let held = stage.held(t);
         let arrive = span(t, ARRIVE);
         let dir = self.way.sign();
-        // Up from below, lying back, swinging upright as it comes.
+        // Into sight past the old print's edge, lying back; then, once the
+        // cat is off, up into place, swinging upright as it comes.
+        let peek = ease(Easing::OutCubic, span(t, PEEK));
         let rise = ease(Easing::OutCubic, arrive);
         let turn = swing(arrive);
         let mut pose = held;
-        pose.at.y += dir * (1.0 - rise) * stage.screenful(held.at.z) * 1.15;
+        let away = (1.2 + (peeking - 1.2) * peek) * (1.0 - rise);
+        pose.at.y += dir * away * stage.screenful(held.at.z);
         pose.at.z += (1.0 - rise) * stage.board.height * 0.5;
         pose.pitch += -dir * 1.25 * (1.0 - turn);
         pose.yaw += 0.42 * (1.0 - turn);
         pose.roll += dir * 0.08 * (1.0 - turn);
-        pose.alpha = if arrive > 0.0 { 1.0 } else { 0.0 };
+        // The cat landing on it: pressed down and rocked the way it was
+        // going, springing back.
+        let landed = t - LAND;
+        if landed > 0.0 {
+            let give = (-landed * 7.0).exp() * (landed * 18.0).sin();
+            pose.at.y += give * stage.board.height * 0.035;
+            pose.roll += self.way.side() * give * 0.035;
+        }
+        pose.alpha = if peek > 0.0 { 1.0 } else { 0.0 };
         // Then forward until it is the screen.
         let push = ease(Easing::InOutCubic, span(t, PUSH));
         (pose.lerp(&stage.filling(), push), push)
@@ -341,6 +448,38 @@ impl Turn {
             sheen: f(Rgba::rgb(255, 250, 242).mix(self.to.colors.iris, 0.12)),
             blank: f(self.to.colors.base),
         }
+    }
+
+    /// Where the cat is at `t`: on the old print until it leaps, then in
+    /// the air, then on the new one.
+    fn puss(&self, stage: &Stage, t: f32) -> Puss {
+        let side = self.way.side();
+        let pose = cat::pose(t, self.way.sign());
+        let on_old = |t: f32| feet(stage, &self.old_pose(stage, t), cat::ON_OLD * side);
+        let on_new = |t: f32| feet(stage, &self.new_pose(stage, t).0, cat::ON_NEW * side);
+        let (on, (x, y, u, lean)) = if t < LEAP {
+            (On::Old, on_old(t))
+        } else if t >= LAND {
+            (On::New, on_new(t))
+        } else {
+            // A leap from where it pushed off to where it will land:
+            // across at an even speed, up and down as a thrown thing goes,
+            // its nose following its flight.
+            let ((ax, ay, au, al), (bx, by, bu, bl)) = (on_old(LEAP), on_new(LAND));
+            let s = span(t, (LEAP, LAND));
+            let apex = stage.height * match self.way {
+                Way::Next => 0.09,
+                Way::Back => 0.15,
+            };
+            let x = ax + (bx - ax) * s;
+            let y = ay + (by - ay) * s - 4.0 * apex * s * (1.0 - s);
+            let (vx, vy) = (bx - ax, by - ay - 4.0 * apex * (1.0 - 2.0 * s));
+            let flight = side * vy.atan2(vx.abs()) * 0.5;
+            let ground = al + (bl - al) * s;
+            let free = ease(Easing::InOutSine, (s / 0.3).min((1.0 - s) / 0.25).clamp(0.0, 1.0));
+            (On::Air, (x, y, au + (bu - au) * s, ground + (flight - ground) * free))
+        };
+        Puss { on, x, y, u, lean, pose }
     }
 
     /// Draw the turn `t` seconds in, on a screen called `name`.
@@ -364,24 +503,45 @@ impl Turn {
         let (new, flat_new) = self.new_pose(&stage, t);
         let flat_old = 1.0 - ease(Easing::InOutCubic, span(t, PULL));
         let look = self.look();
+        let puss = self.puss(&stage, t);
+        let coat = kirei_ui::cat::Coat::of(&self.from.colors);
         let set = &self.sets[at];
-        {
-            let mut raw = canvas.raw();
-            // The washes, scrolling with the prints.
-            let scroll = ease(Easing::InOutCubic, span(t, SCROLL));
-            paint_washes(&mut raw, &set.old_wash, &set.new_wash, scroll, self.way, fade);
-            let mut prints = [(old, &set.old, flat_old), (new, &set.new, flat_new)];
-            prints.sort_by(|a, b| b.0.at.z.total_cmp(&a.0.at.z));
-            for (mut pose, texture, flat) in prints {
-                pose.alpha *= fade;
-                if pose.alpha <= 0.003 {
-                    continue;
-                }
+        // The washes, scrolling with the prints.
+        let scroll = ease(Easing::InOutCubic, span(t, SCROLL));
+        paint_washes(&mut canvas.raw(), &set.old_wash, &set.new_wash, scroll, self.way, fade);
+        // Back to front: the new print waits behind the old until the cat
+        // knocks the old one back, then comes in front of it. They swap
+        // while apart on the screen, so neither cuts across the other.
+        let mut prints = [(new, &set.new, flat_new, On::New), (old, &set.old, flat_old, On::Old)];
+        if t >= LEAP {
+            prints.reverse();
+        }
+        // Not faded with the cover: once the print is the screen, the cat
+        // is on top of it, only its tail hanging down over the desktop
+        // until it gets up and goes.
+        let cat = |canvas: &mut Canvas<'_>| {
+            // Its ink round its paws stands on the edge, rather than over it.
+            let mut pose = puss.pose;
+            pose.lift += puss.u * 0.4;
+            if puss.y > -puss.u * 0.5 {
+                kirei_ui::cat::cat_leaning(canvas, puss.x, puss.y, puss.u, self.way.side(), puss.lean, t, coat, pose);
+            }
+        };
+        for (mut pose, texture, flat, on) in prints {
+            pose.alpha *= fade;
+            if pose.alpha > 0.003 {
+                let mut raw = canvas.raw();
                 if flat < 0.95 {
                     print::shadow(&mut raw, &stage.lens, &stage.board, &pose, 0.5 * (1.0 - flat));
                 }
                 print::draw(&mut raw, &stage.lens, &stage.board, &pose, Some(texture), &look, flat);
             }
+            if puss.on == on {
+                cat(canvas);
+            }
+        }
+        if puss.on == On::Air {
+            cat(canvas);
         }
     }
 }
@@ -501,7 +661,7 @@ mod tests {
         let _ = Offscreen::render(&mut text, (w, h), 1, |canvas| turn.frame(canvas, None, 0.0));
         eprintln!("first frame: {:?}", began.elapsed());
         let mut worst = Duration::ZERO;
-        for i in 0..110 {
+        for i in 0..(TURN * 60.0) as usize {
             let began = Instant::now();
             let _ = Offscreen::render(&mut text, (w, h), 1, |canvas| turn.frame(canvas, None, i as f32 / 60.0));
             let took = began.elapsed();
@@ -511,6 +671,106 @@ mod tests {
             worst = worst.max(took);
         }
         eprintln!("worst frame after: {worst:?}");
+    }
+
+    /// With `KIREI_PREVIEW=<dir>`, the whole turn at 30 frames a second on
+    /// a 1920 × 1080 screen, both ways, over a pretend desktop on the old
+    /// theme's wallpaper (`KIREI_TURN_WALLS`, as for `frames`).
+    /// `cargo test --release -p kirei-splash reel -- --nocapture`
+    #[test]
+    fn reel() {
+        let Some(out) = std::env::var_os("KIREI_PREVIEW").map(std::path::PathBuf::from) else {
+            return;
+        };
+        let mut ctx = Context::load_from(Paths::rooted("/nonexistent/kirei-turn"));
+        if let Ok(home) = std::env::var("KIREI_TURN_WALLS") {
+            let wall = |id: &str| format!("{home}/{id}.png");
+            ctx.config = kirei_core::Config::parse(
+                &format!("[wall]\n[wall.themes]\nvapor-sunset = \"{}\"\nstrawberry-milk = \"{}\"\n", wall("vapor-sunset"), wall("strawberry-milk")),
+                "test",
+            )
+            .unwrap();
+        }
+        let (w, h) = (1920u32, 1080u32);
+        let only = std::env::var("KIREI_REEL_WAY").ok();
+        let mut text = TextEngine::new(&ctx.config.appearance);
+        std::fs::create_dir_all(&out).unwrap();
+        for way in [Way::Next, Way::Back] {
+            if only.as_deref().is_some_and(|only| only != format!("{way:?}")) {
+                continue;
+            }
+            let (from, to) = match way {
+                Way::Next => ("vapor-sunset", "strawberry-milk"),
+                Way::Back => ("strawberry-milk", "vapor-sunset"),
+            };
+            ctx.theme = ctx.themes.get(from).unwrap().clone();
+            let to = ctx.themes.get(to).unwrap().clone();
+            let mut turn = Turn::new(&mut ctx, to, way);
+            // The old theme's desktop: its wallpaper, two windows, the bar.
+            let c = ctx.theme.colors.clone();
+            let mut desk = turn.wallpaper(&ctx.theme, (w, h));
+            let rgba = desk.rgba_mut();
+            for y in 0..h {
+                for x in 0..w {
+                    let i = ((y * w + x) * 4) as usize;
+                    let bar = y > 6 && y < 40 && x > 10 && x < w - 10;
+                    let window = (x > 40 && x < 1100 && y > 70 && y < 1040) || (x > 1140 && x < 1880 && y > 70 && y < 600);
+                    let inked = (x > 37 && x < 1103 && y > 67 && y < 1043) || (x > 1137 && x < 1883 && y > 67 && y < 603);
+                    let paint = if bar || window { Some(c.surface) } else if inked { Some(kirei_core::look::ink()) } else { None };
+                    if let Some(p) = paint {
+                        rgba[i..i + 4].copy_from_slice(&[p.r, p.g, p.b, 255]);
+                    }
+                }
+            }
+            turn.stills = vec![kirei_ui::still::Still { name: None, width: w, height: h, rgba: desk.rgba().to_vec() }];
+            let frames = (TURN * 30.0).ceil() as u32;
+            for n in 0..=frames {
+                let t = n as f32 / 30.0;
+                let image = Offscreen::render(&mut text, (w, h), 1, |canvas| turn.frame(canvas, None, t));
+                image.save_png(out.join(format!("reel-{way:?}-{n:03}.png"))).unwrap();
+                // And the cat close, at the size it is on the screen.
+                let puss = turn.puss(&Stage::new(w as f32, h as f32), t);
+                let (cw, ch) = (300i32, 220i32);
+                let (x0, y0) = (puss.x as i32 - cw / 2, puss.y as i32 - ch * 3 / 5);
+                let mut ppm = format!("P6 {cw} {ch} 255\n").into_bytes();
+                for y in y0..y0 + ch {
+                    for x in x0..x0 + cw {
+                        let p = if x >= 0 && y >= 0 && x < w as i32 && y < h as i32 { image.pixel(x as u32, y as u32) } else { [0, 0, 0, 255] };
+                        let a = u32::from(p[3]).max(1);
+                        ppm.extend([p[0], p[1], p[2]].map(|c| (u32::from(c) * 255 / a).min(255) as u8));
+                    }
+                }
+                std::fs::write(out.join(format!("close-{way:?}-{n:03}.ppm")), ppm).unwrap();
+            }
+        }
+    }
+
+    /// When the prints change places, in front and behind, at the cat's
+    /// leap, they are apart on the screen: the new one, peeking, clear of
+    /// the old one's edge.
+    #[test]
+    fn the_prints_swap_while_apart() {
+        let mut ctx = Context::load_from(Paths::rooted("/nonexistent/kirei-turn"));
+        let to = ctx.themes.get("strawberry-milk").unwrap().clone();
+        for (w, h) in [(1920.0f32, 1080.0f32), (2560.0, 1440.0), (1280.0, 1024.0), (3440.0, 1440.0)] {
+            let stage = Stage::new(w, h);
+            for way in [Way::Next, Way::Back] {
+                let turn = Turn::new(&mut ctx, to.clone(), way);
+                let ys = |pose: &Pose| {
+                    let points = print::outline(&stage.lens, &stage.board, pose).unwrap();
+                    let ys = points.map(|p| p.1);
+                    (ys.iter().copied().fold(f32::MAX, f32::min), ys.iter().copied().fold(f32::MIN, f32::max))
+                };
+                for t in [LEAP - 0.02, LEAP, LEAP + 0.02] {
+                    let (old, new) = (ys(&turn.old_pose(&stage, t)), ys(&turn.new_pose(&stage, t).0));
+                    let gap = match way {
+                        Way::Next => new.0 - old.1,
+                        Way::Back => old.0 - new.1,
+                    };
+                    assert!(gap > 2.0, "{way:?} at {t} on {w}×{h}: the prints overlap by {}", -gap);
+                }
+            }
+        }
     }
 
     /// Frames of the turn, both ways; with `KIREI_PREVIEW=<dir>` written
@@ -550,15 +810,15 @@ mod tests {
         for way in [Way::Next, Way::Back] {
             let mut turn = Turn::new(&mut ctx, to.clone(), way);
             turn.stills = vec![still.clone()];
-            for (n, ms) in [0u32, 200, 400, 550, 680, 800, 920, 1050, 1200, 1350, 1500, 1800].into_iter().enumerate() {
+            for (n, ms) in [0u32, 200, 400, 600, 800, 950, 1050, 1200, 1350, 1500, 1700, 1900, 2100, 2300, 2500, 2700].into_iter().enumerate() {
                 let image = Offscreen::render(&mut text, (w, h), 1, |canvas| {
                     turn.frame(canvas, None, ms as f32 / 1000.0);
                 });
-                if ms < 1540 {
+                if ms < 2200 {
                     assert_eq!(image.pixel(3, 3)[3], 255, "covered at {ms}");
                     assert_eq!(image.pixel(w - 3, h - 3)[3], 255, "covered at {ms}");
                 }
-                if ms == 1800 {
+                if ms == 2700 {
                     assert!(image.pixel(w / 2, h / 2)[3] < 8, "gone at the end");
                 }
                 if let Some(out) = &out {

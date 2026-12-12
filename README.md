@@ -42,10 +42,13 @@ viewer. The music is an original score, synthesised in code for the reel.
     own, with waiting notifications piled under it.
 - **The stamp.** Cards don't fade in. They're set down from the top left
   onto their own shadow.
-- **Themes turn like pages.** Mod+Shift+L and H: the screen pulls back
-  into a thick print, lifts away out of the top, and the next theme's
-  wallpaper rises from below, swings upright and comes forward until it is
-  the screen. Everything changes behind it, out of sight.
+- **The cat turns the page.** Mod+Shift+L and H: the screen pulls back
+  into a thick print, and the cat comes down with it, sat on its top edge
+  as cats sit on monitors, tail hanging over. The next theme's wallpaper
+  rises into sight; the cat watches it, wiggles, and pounces, and its push
+  sends the old print spinning away. It lands on the new one, rocking it,
+  and rides it forward until it is the screen, only its tail left hanging
+  over the top. Everything changes behind it, out of sight.
 - **The cat locks the screen.** Its stage opens in the middle of the bar;
   it peeks up from the sand and yawns, hops out, growing as it comes, and
   falls down the screen, taking the desktop with it.

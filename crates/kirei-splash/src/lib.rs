@@ -8,6 +8,7 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
+mod cat;
 pub mod print;
 mod turn;
 pub mod wallpaper;
