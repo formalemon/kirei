@@ -103,15 +103,6 @@ impl Lens {
             self.centre.1 + p.y * self.focal / z,
         )
     }
-
-    /// The point at depth `z` that shows at screen pixel (`x`, `y`).
-    pub fn unproject(&self, (x, y): (f32, f32), z: f32) -> V3 {
-        V3::new(
-            (x - self.centre.0) * z / self.focal,
-            (y - self.centre.1) * z / self.focal,
-            z,
-        )
-    }
 }
 
 /// The board's size, in pixels at the camera's focal depth.

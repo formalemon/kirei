@@ -331,10 +331,6 @@ impl<'a> Note<'a> {
         }
     }
 
-    pub fn is_complaint(&self) -> bool {
-        matches!(self, Self::Complains(_))
-    }
-
     /// Draw the line in `rect`, in small type of `size`.
     pub fn draw(self, canvas: &mut Canvas<'_>, rect: Rect, look: &Look, size: f32, align: Align) {
         let (words, tint) = match self {

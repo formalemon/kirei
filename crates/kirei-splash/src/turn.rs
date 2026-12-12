@@ -461,7 +461,7 @@ impl Screens for Turn {
         match event {
             Event::Message(Message::Set) => {
                 let id = self.to.id.clone();
-                std::thread::spawn(move || crate::splash::set_theme(&id));
+                std::thread::spawn(move || crate::set_theme(&id));
             }
             Event::Message(Message::Done) => cx.exit(),
             _ => {}
