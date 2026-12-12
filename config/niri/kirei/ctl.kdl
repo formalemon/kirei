@@ -10,6 +10,9 @@ binds {
     Mod+Shift+A hotkey-overlay-title="Keep Awake: kirei-ctl awake" { spawn "kirei-ctl" "awake" "toggle"; }
     // A colour from the screen: its hex is copied.
     Mod+Shift+X hotkey-overlay-title="Pick a Colour: kirei-ctl colour" { spawn "kirei-ctl" "colour"; }
+    // The next theme, and the one before: the screen turns like a page.
+    Mod+Shift+L hotkey-overlay-title="Next Theme: kirei-splash next" { spawn "kirei-splash" "next"; }
+    Mod+Shift+H hotkey-overlay-title="Previous Theme: kirei-splash prev" { spawn "kirei-splash" "prev"; }
 
     XF86AudioRaiseVolume allow-when-locked=true { spawn "kirei-ctl" "volume" "up"; }
     XF86AudioLowerVolume allow-when-locked=true { spawn "kirei-ctl" "volume" "down"; }

@@ -10,7 +10,9 @@
 
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
+pub mod print;
 mod splash;
+mod turn;
 pub mod wallpaper;
 pub mod voxel;
 
@@ -19,24 +21,43 @@ use std::process::ExitCode;
 use kirei_core::Context;
 
 pub use splash::{LENGTH, Splash};
+pub use turn::{Turn, Way};
 
 pub fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let Some(id) = args.next() else {
-        eprintln!("Usage: kirei-splash <theme>\n\nTurns to <theme> with a splash; `next` turns to the other of kirei's themes.");
+        eprintln!("Usage: kirei-splash <theme>\n\nTurns to <theme> with a splash; `next` and `prev` turn to the theme after or before this one.");
         return ExitCode::from(2);
     };
     if id == "--help" || id == "-h" {
         println!("kirei-splash <theme> — turn to <theme> with a splash");
         return ExitCode::SUCCESS;
     }
-    let ctx = Context::load();
-    // `next`: on to the other of kirei's themes.
-    let id = if id == "next" {
-        ctx.themes.next_after(&ctx.theme.id).map_or(id, |theme| theme.id.clone())
-    } else {
-        id
+    let mut ctx = Context::load();
+    let offered: Vec<String> = ctx.themes.offered().iter().map(|theme| theme.id.clone()).collect();
+    let here = offered.iter().position(|offered| *offered == ctx.theme.id);
+    // `next` and `prev`: on to the theme after this one, or back to the
+    // one before, round again at either end.
+    let (id, way) = match id.as_str() {
+        "next" => (ctx.themes.next_after(&ctx.theme.id).map_or(id, |theme| theme.id.clone()), Way::Next),
+        "prev" | "previous" => {
+            let n = offered.len().max(1);
+            let back = here.map_or(0, |at| (at + n - 1) % n);
+            (offered.get(back).cloned().unwrap_or(id), Way::Back)
+        }
+        _ => {
+            // Named: forwards if it comes after this one.
+            let there = offered.iter().position(|offered| *offered == id);
+            let way = match (here, there) {
+                (Some(here), Some(there)) if there < here => Way::Back,
+                _ => Way::Next,
+            };
+            (id, way)
+        }
     };
+    if id == ctx.theme.id {
+        return ExitCode::SUCCESS;
+    }
     let Some(theme) = ctx.themes.get(&id).cloned() else {
         eprintln!("kirei-splash: no theme called {id}");
         return ExitCode::FAILURE;
@@ -47,9 +68,9 @@ pub fn main() -> ExitCode {
         // Motion turned down: the switch alone.
         return splash::set_theme(&theme.id);
     }
-    let mut splash = Splash::new(theme, &ctx);
-    splash.freeze();
-    match kirei_ui::run_screens(splash, &appearance) {
+    let mut turn = Turn::new(&mut ctx, theme, way);
+    turn.freeze();
+    match kirei_ui::run_screens(turn, &appearance) {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             // No overlay to draw on: switch all the same.

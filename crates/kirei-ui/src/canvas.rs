@@ -786,6 +786,18 @@ impl<'a> Canvas<'a> {
         }
     }
 
+    /// The pixels themselves, for drawing that has no shape here (a
+    /// rasteriser of one's own): premultiplied, the output's own pixels,
+    /// blue-first when the canvas is. Ignores the clip and the opacity.
+    pub fn raw(&mut self) -> Raw<'_> {
+        Raw {
+            pixels: &mut *self.pixels,
+            width: self.width,
+            height: self.height,
+            bgra: self.bgra,
+        }
+    }
+
     /// Whether the canvas keeps its pixels blue-first (as Wayland's
     /// buffers do): a layer kept in that order lays down without a swap.
     pub fn is_bgra(&self) -> bool {
@@ -989,6 +1001,17 @@ impl<'a> Canvas<'a> {
         paint.blend_mode = BlendMode::SourceOver;
         paint
     }
+}
+
+/// A canvas's pixels, lent out by [`Canvas::raw`].
+#[derive(Debug)]
+pub struct Raw<'a> {
+    /// Premultiplied, 4 bytes each, row-major.
+    pub pixels: &'a mut [u8],
+    pub width: u32,
+    pub height: u32,
+    /// B, G, R, A rather than R, G, B, A.
+    pub bgra: bool,
 }
 
 /// Premultiplied pixel bytes for `color` in the canvas's channel order.

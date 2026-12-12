@@ -51,7 +51,7 @@ pub mod text;
 pub mod watch;
 pub mod widget;
 
-pub use canvas::{Canvas, Offscreen, Shape};
+pub use canvas::{Canvas, Offscreen, Raw, Shape};
 pub use geom::{Align, Rect, Size};
 pub use image::Image;
 pub use ime::Preedit;
