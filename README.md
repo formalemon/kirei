@@ -13,6 +13,8 @@ control centre, launcher, lock screen, file manager, media viewer and
 player, and the configuration of everything around them. It all ships as
 one program, in one design language.
 
+**[See it on its page →](https://formalemon.github.io/kirei/)**
+
 [![the showreel: the cat on its stage, lifted off the bar](docs/showreel.png)](docs/showreel.mp4)
 
 **[Watch the showreel](docs/showreel.mp4)** (2:19, with sound): the live

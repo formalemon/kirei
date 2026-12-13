@@ -1,0 +1,165 @@
+/* kirei's design language, on the web: 2px ink outlines, hard offset
+   shadows, square corners, the D shape for buttons, Archivo, the stamp. */
+
+@font-face {
+  font-family: "Archivo";
+  src: url("archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+:root {
+  /* Vapor Sunset */
+  --base: #1b1530; --surface: #261d40; --overlay: #33285a;
+  --muted: #9a8cc4; --subtle: #b0a3d4; --text: #fbefff;
+  --love: #ff8fab; --gold: #ffd3a5; --rose: #ffb3d9; --pine: #7f9cf0;
+  --foam: #9ff0e0; --iris: #a5c8ff; --ink: #0c0918; --shadow: #ffb3d9;
+  --hl-low: #221a39; --hl-med: #43366f; --hl-high: #564786;
+  /* Two series, checked for colour-blind separation against --surface. */
+  --s1: #ea6f96; --s2: #5f86ee; --link: #ffb3d9;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    /* Strawberry Milk */
+    --base: #fff4f5; --surface: #ffffff; --overlay: #f6d6dd;
+    --muted: #8a6872; --subtle: #866670; --text: #4a3239;
+    --love: #d9667f; --gold: #e0a94a; --rose: #f4a3b5; --pine: #5f9e97;
+    --foam: #9fd6cf; --iris: #b9a8e8; --ink: #3d2830; --shadow: #3d2830;
+    --hl-low: #fdedf0; --hl-med: #efc3cd; --hl-high: #e5adba;
+    --s1: #d9667f; --s2: #5873d6; --link: #b8475f;
+    color-scheme: light;
+  }
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--base); }
+
+body {
+  margin: 0;
+  color: var(--text);
+  font: 400 17px/1.55 "Archivo", system-ui, sans-serif;
+  font-stretch: 100%;
+  background:
+    radial-gradient(circle at 1px 1px, var(--hl-med) 1px, transparent 1.5px) 0 0 / 22px 22px,
+    var(--base);
+}
+
+a { color: var(--link); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { color: var(--text); }
+
+.wrap { max-width: 1120px; margin-inline: auto; padding-inline: 24px; }
+
+/* Type: condensed, heavy and uppercase for headings and numbers; wide for names. */
+h1, h2, h3, .num, .kicker, .btn, .tag {
+  font-stretch: 62%;
+  font-weight: 850;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+h1 { font-size: clamp(56px, 9vw, 112px); line-height: 0.86; margin: 0; }
+h2 { font-size: clamp(34px, 5vw, 52px); line-height: 0.95; margin: 0 0 6px; }
+h3 { font-size: 24px; line-height: 1; margin: 0 0 10px; }
+.wide { font-stretch: 125%; font-weight: 700; }
+.kicker { font-size: 15px; color: var(--muted); letter-spacing: 0.08em; }
+.lede { font-size: 20px; max-width: 62ch; color: var(--subtle); }
+.lede strong, p strong { color: var(--text); }
+p { max-width: 70ch; }
+code { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.88em; background: var(--overlay); padding: 1px 5px; }
+
+/* Cards: ink outline and a solid offset shadow, never blurred. */
+.card {
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--shadow);
+  padding: 20px;
+  position: relative;
+}
+.card.small { box-shadow: 3px 3px 0 var(--shadow); padding: 14px; }
+.card > h3:first-child { margin-top: 0; }
+
+/* The stamp: set down from 16px up and to the left onto its own shadow. */
+.stamp { opacity: 0; transform: translate(-16px, -16px); box-shadow: 0 0 0 var(--shadow); }
+.stamp.in {
+  opacity: 1; transform: none; box-shadow: 6px 6px 0 var(--shadow);
+  transition: transform 220ms var(--ease), box-shadow 220ms var(--ease), opacity 120ms linear;
+}
+.card.small.stamp.in { box-shadow: 3px 3px 0 var(--shadow); }
+@media (prefers-reduced-motion: reduce) {
+  .stamp, .stamp.in { opacity: 1; transform: none; transition: none; box-shadow: 6px 6px 0 var(--shadow); }
+}
+
+/* The D: square where it meets its edge, round where it points out. */
+.btn {
+  appearance: none;
+  font-family: inherit;
+  font-size: 18px;
+  color: var(--ink);
+  background: var(--rose);
+  border: 2px solid var(--ink);
+  border-radius: 0 999px 999px 0;
+  padding: 8px 22px 8px 16px;
+  box-shadow: 3px 3px 0 var(--ink);
+  cursor: pointer;
+  transition: transform 120ms var(--ease), box-shadow 120ms var(--ease);
+  text-decoration: none;
+  display: inline-block;
+}
+.btn:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--ink); color: var(--ink); }
+.btn:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+.btn.quiet { background: var(--overlay); color: var(--text); }
+.btn[aria-pressed="true"] { background: var(--gold); color: var(--ink); }
+.btn:focus-visible, canvas:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
+.tag {
+  display: inline-block;
+  font-size: 14px;
+  padding: 2px 12px 2px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 0 999px 999px 0;
+  background: var(--overlay);
+  color: var(--text);
+}
+
+header.top { padding-top: 56px; padding-bottom: 28px; }
+header.top .row { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-top: 18px; }
+section { padding-top: 40px; padding-bottom: 40px; }
+footer { padding-top: 40px; padding-bottom: 64px; color: var(--muted); font-size: 15px; }
+
+.grid { display: grid; gap: 24px; }
+.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 760px) { .g2 { grid-template-columns: 1fr; } }
+.g4 { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+
+/* Stat tiles. */
+.stat .num { font-size: 56px; line-height: 0.9; display: block; }
+.stat .num small { font-size: 26px; }
+.stat .label { color: var(--subtle); font-size: 15px; display: block; margin-top: 6px; }
+.dot { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--ink); vertical-align: 1px; margin-right: 6px; }
+
+/* Charts: recessive axes and grid; text in text colours. */
+svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
+svg.chart text { fill: var(--subtle); font: 500 13px "Archivo", sans-serif; }
+svg.chart .axis line, svg.chart .grid line { stroke: var(--hl-med); stroke-width: 1; }
+svg.chart .label-strong { fill: var(--text); font-weight: 700; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 15px; color: var(--subtle); margin: 4px 0 10px; }
+.tip {
+  position: fixed; pointer-events: none; z-index: 10;
+  background: var(--surface); color: var(--text);
+  border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--shadow);
+  padding: 6px 10px; font-size: 14px; line-height: 1.35;
+  opacity: 0; transition: opacity 100ms linear;
+}
+.tip.on { opacity: 1; }
+.tip b { font-stretch: 62%; font-weight: 850; font-size: 17px; text-transform: uppercase; }
+
+details.table { margin-top: 12px; font-size: 14px; color: var(--subtle); }
+details.table summary { cursor: pointer; }
+details.table table { border-collapse: collapse; margin-top: 8px; }
+details.table td, details.table th { border: 1px solid var(--hl-med); padding: 2px 8px; text-align: right; }
+
+.pixel { image-rendering: pixelated; }

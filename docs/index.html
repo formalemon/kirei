@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kirei · a desktop for Arch Linux and niri</title>
+<meta name="description" content="kirei (綺麗, beautiful, clean) is a whole desktop for Arch Linux and niri, built as one piece, in one design language: no blur, no glow, ink outlines, hard shadows, and a cat.">
+<meta property="og:image" content="https://formalemon.github.io/kirei/showreel.png">
+<link rel="preload" href="archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="kirei.css">
+<style>
+  .hero { display: grid; grid-template-columns: 1fr; gap: 26px; }
+  .quote { font-size: 20px; color: var(--subtle); border-left: 4px solid var(--rose); padding-left: 14px; margin: 18px 0 0; }
+  .quote cite { display: block; font-size: 14px; color: var(--muted); font-style: normal; margin-top: 4px; }
+  .reel { padding: 0; overflow: hidden; }
+  .reel video { width: 100%; display: block; background: var(--ink); }
+  .shot { padding: 0; overflow: hidden; }
+  .shot img { width: 100%; display: block; }
+  .shot figcaption, .card figcaption { padding: 10px 14px; color: var(--subtle); font-size: 15px; border-top: 2px solid var(--ink); }
+  figure { margin: 0; }
+  .bars { display: grid; gap: 14px; }
+  .bars img { width: 100%; display: block; border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--shadow); image-rendering: pixelated; }
+  ul.points { padding-left: 1.1em; margin: 0; }
+  ul.points li { margin: 6px 0; }
+  ul.points li::marker { content: "■  "; color: var(--rose); font-size: 0.8em; }
+  pre { background: var(--ink); color: #fbefff; border: 2px solid var(--ink); box-shadow: 6px 6px 0 var(--shadow); padding: 16px 18px; overflow-x: auto; font: 15px/1.6 "JetBrains Mono", ui-monospace, monospace; margin: 0; }
+  .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 900px) { .g3 { grid-template-columns: 1fr; } }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<header class="top wrap">
+  <div class="kicker">綺麗 · beautiful, clean · Arch Linux + niri</div>
+  <h1>kirei</h1>
+  <p class="lede">A whole desktop, built as one piece: the bar, notifications, control centre, launcher, lock screen, login, file manager, viewer and player, and the configuration of everything around them. <strong>One program, one design language.</strong></p>
+  <p class="quote">"looks so basic"<cite>a comment on my r/unixporn post, which had a point. So I started over.</cite></p>
+  <div class="row">
+    <a class="btn" href="#install">Install</a>
+    <a class="btn quiet" href="https://github.com/formalemon/kirei">The code</a>
+    <a class="btn quiet" href="https://github.com/formalemon/kirei/blob/main/DESIGN.md">The design rules</a>
+  </div>
+</header>
+
+<main>
+<section class="wrap">
+  <figure class="card reel stamp">
+    <video controls preload="none" poster="showreel.png" src="showreel.mp4" aria-label="The kirei showreel, 2 minutes 19 seconds, with sound"></video>
+    <figcaption>The showreel (2:19, with sound): the live wallpaper, the cat waking on the bar, the control centre, a theme turned like a page, windows stamping down, notifications peeling off, Files and the viewer. The music is synthesised in code for it.</figcaption>
+  </figure>
+</section>
+
+<section class="wrap">
+  <div class="kicker">What makes it kirei</div>
+  <h2>Depth is printed, not rendered</h2>
+  <div class="grid g3">
+    <div class="card small stamp"><h3>No blur, no glow</h3><p>Every surface has a 2 px ink outline and a hard, offset shadow in the theme's own colour, like stickers on a page. This page follows the same rules.</p></div>
+    <div class="card small stamp"><h3>Square, but for the D</h3><p>Every corner is square except the D: flat where a surface meets the edge it came from, round where it points into the screen. That shape is kirei's mark.</p></div>
+    <div class="card small stamp"><h3>The stamp</h3><p>Nothing fades in. Cards are set down from the top left onto their own shadow in 220 ms; windows land on theirs and lift off when closed; notifications peel off to the right.</p></div>
+  </div>
+</section>
+
+<section class="wrap">
+  <figure class="card shot stamp">
+    <img src="desktop.png" alt="The whole desktop in Vapor Sunset, with the control centre open" loading="lazy">
+    <figcaption>Vapor Sunset, the dark palette and the default, with the control centre open.</figcaption>
+  </figure>
+  <div class="bars" style="margin-top:28px">
+    <img src="bar-vapor-sunset.png" alt="The bar in Vapor Sunset: workspace maps, the stage, readings, the bell, the clock" loading="lazy">
+    <img src="bar-strawberry-milk.png" alt="The bar in Strawberry Milk, the light palette" loading="lazy">
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="kicker">The heart of it</div>
+  <h2>The cat</h2>
+  <div class="grid g2">
+    <div class="card stamp">
+      <ul class="points">
+        <li><strong>It keeps you awake.</strong> Keep the machine awake and the cat wakes on its stage in the middle of the bar: an ear, a yawn, a stretch. Then it lives there, never the same twice: it washes, loafs, stalks a butterfly, bats its wool, has a mad dash and skids.</li>
+        <li><strong>It notices you.</strong> It follows the pointer along the bar, slow-blinks when you rest on it, and is pleased when clicked. When keep-awake ends, it curls up and the stage folds away.</li>
+      </ul>
+    </div>
+    <div class="card stamp">
+      <ul class="points">
+        <li><strong>It turns the page.</strong> Mod+Shift+L: the screen pulls back into a thick print, the cat sat on its top edge, tail hanging over. The next theme rises; the cat pounces, and its push sends the old print spinning away.</li>
+        <li><strong>It locks the screen.</strong> It peeks up from its sand, hops out, growing as it comes, and falls down the screen, taking the desktop with it.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="kicker">Files and the viewer</div>
+  <h2>Folders as tickets, pictures as prints</h2>
+  <div class="grid g2">
+    <figure class="card shot stamp"><img src="files.png" alt="Files, list view, with the folder's ticket" loading="lazy"><figcaption>Each folder opens under its ticket: its name, what's in it, and a fingerprint of its kinds of file.</figcaption></figure>
+    <figure class="card shot stamp"><img src="files-grid.png" alt="Files, grid view, as inked cards" loading="lazy"><figcaption>The grid: inked cards that lie flat until clicked.</figcaption></figure>
+    <figure class="card shot stamp"><img src="files-columns.png" alt="Files, column view" loading="lazy"><figcaption>Columns: the folder above, this one, and what's inside the one under the cursor.</figcaption></figure>
+    <figure class="card shot stamp"><img src="viewer.png" alt="The viewer: a picture as a print on a cutting mat" loading="lazy"><figcaption>The viewer: prints on a dotted cutting mat, the rest of the folder as a contact sheet.</figcaption></figure>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="kicker">And the rest</div>
+  <h2>One program, every part</h2>
+  <div class="grid g2">
+    <figure class="card shot stamp"><img src="control-centre.png" alt="The control centre" loading="lazy"><figcaption>The control centre. Tap the brightness row for night light: the sun turns to a moon, and a moon sits on the bar while it's on.</figcaption></figure>
+    <div class="card stamp">
+      <p>Every part is a subcommand of one Rust binary, drawn in software with tiny-skia on Wayland layer surfaces:</p>
+      <div class="chips">
+        <span class="tag">bar</span><span class="tag">notify</span><span class="tag">ctl</span><span class="tag">launch</span><span class="tag">clip</span><span class="tag">dusk</span><span class="tag">wall</span><span class="tag">power</span><span class="tag">lock</span><span class="tag">greet</span><span class="tag">boot</span><span class="tag">auth</span><span class="tag">keyring</span><span class="tag">play</span><span class="tag">listen</span><span class="tag">view</span><span class="tag">files</span><span class="tag">settings</span><span class="tag">tutor</span>
+      </div>
+      <p>Two palettes, and only two: <strong>Vapor Sunset</strong>, dark, with pastel pink, lilac and peach; and <strong>Strawberry Milk</strong>, light. GTK, Qt, Firefox, the terminal and Neovim follow a theme switch as they run.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="install">
+  <div class="kicker">Install</div>
+  <h2>Arch and niri only</h2>
+  <pre>git clone https://github.com/formalemon/kirei ~/kirei
+cd ~/kirei &amp;&amp; ./install</pre>
+  <p>The script links the configs, fetches the cursor and fonts (each pinned and checksummed), builds kirei, puts it on your PATH, wires every part into niri and sets the theme. It never overwrites anything that isn't its own, and it's safe to run again.</p>
+</section>
+</main>
+
+<footer class="wrap">
+  <p>kirei is made by <a href="https://github.com/formalemon">Anshul Kumar</a>. It grew out of enso (the shell) and sumi (the dotfiles), and keeps the history of both. Set in Archivo.</p>
+</footer>
+<script>
+  const els = [...document.querySelectorAll(".stamp")];
+  if (!("IntersectionObserver" in window)) els.forEach((e) => e.classList.add("in"));
+  else {
+    const io = new IntersectionObserver((entries) => {
+      let n = 0;
+      for (const en of entries) if (en.isIntersecting) { io.unobserve(en.target); setTimeout(() => en.target.classList.add("in"), 80 * n++); }
+    }, { threshold: 0.1 });
+    els.forEach((e) => io.observe(e));
+  }
+</script>
+</body>
+</html>
