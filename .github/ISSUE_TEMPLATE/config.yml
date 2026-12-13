@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/formalemon/kirei/wiki/Troubleshooting
+    about: The usual fixes, and how to see what a part says. Worth a look first.
+  - name: The wiki
+    url: https://github.com/formalemon/kirei/wiki
+    about: How every part works, every key, and every setting.

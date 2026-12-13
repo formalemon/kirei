@@ -1,0 +1,70 @@
+name: An idea
+description: Something kirei could do, or do better.
+title: "[part]: the idea, in a few words"
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        kirei is one desktop in one design language, so ideas are weighed against how they'd look and move as much as what they do. Pictures and sketches are very welcome.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options:
+        - a new part
+        - bar
+        - control centre (ctl)
+        - settings
+        - launcher (launch)
+        - notifications (notify)
+        - screenshots and recording (shot)
+        - files
+        - viewer (view)
+        - music (listen)
+        - now playing (play)
+        - clipboard (clip)
+        - lock screen (lock)
+        - power menu (power)
+        - night light (dusk)
+        - wallpaper (wall)
+        - theme turn (splash)
+        - polkit prompts (auth)
+        - keyring
+        - login screen (greet)
+        - boot menu (boot)
+        - vim tutor (tutor)
+        - install script
+        - niri config
+        - shell, terminal, Neovim or Firefox config
+        - something else / not sure
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What you're trying to do
+      description: The need first, not the solution. What do you do today, and where does it get in the way?
+      placeholder: When I record a tutorial I want my voice in it, not only the machine's sound.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How it could work
+      description: Keys, what you'd see, how it would move. Sketches welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: else
+    attributes:
+      label: Other ways you've thought of
+      description: Including what other desktops do, and why that would or wouldn't suit kirei.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: I searched the open and closed issues for this one.
+          required: true
+        - label: I'd be up for trying it out before it's merged.

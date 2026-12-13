@@ -132,7 +132,8 @@ With the kirei tools (each key comes with its tool):
 | `Super+Alt+L` | lock (`kirei-lock`) — also by itself after 5 minutes alone, and before sleep |
 | `Mod+E` | files (`kirei-files`) |
 | `Mod+T` / `Mod+B` | terminal / browser |
-| `Print` / `Mod+Shift+S` | screenshot: drag a box, Space for the whole screen |
+| `Print` / `Mod+Shift+S` | screenshot: drag a box, or click for the whole screen |
+| `Shift+Print` / `Mod+Alt+S` | record the screen; again to stop (`Mod+Alt+M` mutes it) |
 | Display key | the control center's Displays page (kept for next time) |
 | Calculator key | the launcher, ready for a sum |
 | Keyboard light keys | the keyboard's light, its level on the bar |

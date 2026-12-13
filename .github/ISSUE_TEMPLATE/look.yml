@@ -1,0 +1,85 @@
+name: Something looks off
+description: A surface that breaks the design language, text that doesn't fit, a theme colour that's wrong, motion that stutters.
+title: "[part]: what looks off"
+labels: ["look"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The rules are in [Design Language](https://github.com/formalemon/kirei/wiki/Design-Language): ink outlines, hard shadows, square corners except the D, the stamp, no blur. Anything that strays from them is a bug here.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options:
+        - bar
+        - control centre (ctl)
+        - settings
+        - launcher (launch)
+        - notifications (notify)
+        - screenshots and recording (shot)
+        - files
+        - viewer (view)
+        - music (listen)
+        - now playing (play)
+        - clipboard (clip)
+        - lock screen (lock)
+        - power menu (power)
+        - night light (dusk)
+        - wallpaper (wall)
+        - theme turn (splash)
+        - polkit prompts (auth)
+        - keyring
+        - login screen (greet)
+        - boot menu (boot)
+        - vim tutor (tutor)
+        - install script
+        - niri config
+        - shell, terminal, Neovim or Firefox config
+        - something else / not sure
+    validations:
+      required: true
+  - type: textarea
+    id: picture
+    attributes:
+      label: A screenshot or recording
+      description: Please include one, at 1x if you can (not scaled up or down). For motion, a short recording. `kirei-shot` makes both.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What's off, and what it should be
+      placeholder: The tag's text runs past its D in Strawberry Milk at font_size 16.
+    validations:
+      required: true
+  - type: dropdown
+    id: theme
+    attributes:
+      label: Theme
+      multiple: true
+      options:
+        - Vapor Sunset
+        - Strawberry Milk
+    validations:
+      required: true
+  - type: input
+    id: screen
+    attributes:
+      label: Screen size and scale
+      description: "From `niri msg outputs`"
+      placeholder: 2560×1440 at scale 1.25
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Fonts and motion, if not the defaults
+      placeholder: font_size = 16, motion rich
+  - type: input
+    id: kirei
+    attributes:
+      label: kirei version
+      description: "`kirei --version`"
+    validations:
+      required: true

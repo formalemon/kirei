@@ -1,0 +1,141 @@
+name: Something's broken
+description: A part crashes, misbehaves, or doesn't do what its page says.
+title: "[part]: what goes wrong"
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Before you start, [Troubleshooting](https://github.com/formalemon/kirei/wiki/Troubleshooting) covers the common ones.
+
+        **Mind what you paste.** Output and screenshots can hold file names, network names, window titles or notifications. Look before you send.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options:
+        - bar
+        - control centre (ctl)
+        - settings
+        - launcher (launch)
+        - notifications (notify)
+        - screenshots and recording (shot)
+        - files
+        - viewer (view)
+        - music (listen)
+        - now playing (play)
+        - clipboard (clip)
+        - lock screen (lock)
+        - power menu (power)
+        - night light (dusk)
+        - wallpaper (wall)
+        - theme turn (splash)
+        - polkit prompts (auth)
+        - keyring
+        - login screen (greet)
+        - boot menu (boot)
+        - vim tutor (tutor)
+        - install script
+        - niri config
+        - shell, terminal, Neovim or Firefox config
+        - something else / not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+      placeholder: |
+        Pressing Print opens the picker, but dragging doesn't draw a region.
+        I expected a region to follow the pointer.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The fewest steps from a fresh login, if you can.
+      placeholder: |
+        1. Press Print
+        2. Click once (whole screen), take the shot
+        3. Press Print again and drag
+    validations:
+      required: true
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often?
+      options:
+        - Every time
+        - Sometimes
+        - Once
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What the part says
+      description: |
+        Parts started by niri have nowhere to print. Stop the part and run it in a terminal, then make it happen again, e.g. `pkill -x kirei-bar; kirei-bar`.
+        For the login screen: `journalctl -b -1 -t kirei-greet`.
+      render: text
+  - type: textarea
+    id: picture
+    attributes:
+      label: A screenshot or recording
+      description: For anything you can see, a picture helps most. `kirei-shot` makes both. Drag files here.
+  - type: input
+    id: kirei
+    attributes:
+      label: kirei version
+      description: "`kirei --version`, and the commit if you build from main: `git -C ~/kirei log -1 --format=%h`"
+      placeholder: kirei 0.7.3 (2271ddd)
+    validations:
+      required: true
+  - type: input
+    id: niri
+    attributes:
+      label: niri version
+      description: "`niri --version`"
+    validations:
+      required: true
+  - type: dropdown
+    id: theme
+    attributes:
+      label: Theme
+      options:
+        - Vapor Sunset
+        - Strawberry Milk
+        - Both
+  - type: dropdown
+    id: motion
+    attributes:
+      label: Motion style
+      description: "`[motion] style` in config.toml, or Settings → Motion"
+      options:
+        - snappy
+        - rich
+        - auto
+        - motion off
+  - type: textarea
+    id: machine
+    attributes:
+      label: The machine
+      description: Screens (size and scale, from `niri msg outputs`), graphics, and anything unusual. Only what bears on the bug.
+      placeholder: One 1920×1080 panel at scale 1, Intel graphics
+  - type: textarea
+    id: config
+    attributes:
+      label: Your config
+      description: The tables of `~/.config/kirei/config.toml` that touch this part, if you changed any.
+      render: toml
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: I searched the open and closed issues for this one.
+          required: true
+        - label: I'm on the latest main (or the latest release), installed with `./install`, and restarted the part.
+          required: true
