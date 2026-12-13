@@ -91,6 +91,13 @@ pub fn all(themes: &Registry) -> Vec<Command> {
             "kirei-ctl",
             &["--page", "theme"],
         ),
+        command(
+            "Vim tutor",
+            &["vim", "neovim", "motions", "hjkl", "learn", "practice"],
+            Figure::Keyboard,
+            "kirei-tutor",
+            &[],
+        ),
         command("Lock screen", &["lock"], Figure::Lock, "kirei-lock", &[]),
         command(
             "Sleep",

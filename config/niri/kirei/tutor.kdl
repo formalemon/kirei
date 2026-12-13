@@ -1,0 +1,7 @@
+// kirei-tutor: learn Vim's motions. It floats, at the size it asks for:
+// wide enough for its editor and the keys beside it.
+
+window-rule {
+    match app-id="^kirei-tutor$"
+    open-floating true
+}

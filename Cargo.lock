@@ -984,6 +984,7 @@ dependencies = [
  "kirei-power",
  "kirei-settings",
  "kirei-splash",
+ "kirei-tutor",
  "kirei-view",
  "kirei-wall",
 ]
@@ -1263,6 +1264,15 @@ dependencies = [
  "pulseaudio",
  "zbus",
  "zeroize",
+]
+
+[[package]]
+name = "kirei-tutor"
+version = "0.7.3"
+dependencies = [
+ "kirei-core",
+ "kirei-ui",
+ "toml",
 ]
 
 [[package]]

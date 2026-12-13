@@ -37,6 +37,7 @@ const PARTS: &[(&str, &str)] = &[
     ("power", "power menu"),
     ("settings", "every setting, in one window"),
     ("splash", "turn to a theme, with a splash"),
+    ("tutor", "learn Vim's motions"),
     ("view", "photos and videos"),
     ("wall", "wallpaper"),
 ];
@@ -69,6 +70,7 @@ fn run(part: &str) -> Option<ExitCode> {
         "power" => kirei_power::main(),
         "settings" => kirei_settings::main(),
         "splash" => kirei_splash::main(),
+        "tutor" => kirei_tutor::main(),
         "view" => kirei_view::main(),
         "wall" => kirei_wall::main(),
         _ => return None,
