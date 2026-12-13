@@ -138,9 +138,7 @@ fn palettes(job: &Job<'_>, selector: &str) -> String {
 fn variables(job: &Job<'_>) -> String {
     let c = job.colors();
     let accent = job.accent();
-    // Words in the accent where it reads on the ground; where it is too pale
-    // for that (a light theme's pink), the theme's stronger red.
-    let link = if accent.contrast(c.base) >= 3.0 { accent } else { c.love };
+    let link = job.link();
     [
         ("base", c.base),
         ("surface", c.surface),
@@ -153,7 +151,7 @@ fn variables(job: &Job<'_>) -> String {
         ("link", link),
         ("highlight", c.highlight_med),
         ("highlight-high", c.highlight_high),
-        ("ink", c_ink(job)),
+        ("ink", job.ink()),
         ("cast", c.shadow.unwrap_or(c.rose)),
     ]
     .iter()
@@ -708,12 +706,6 @@ pub fn render_content(job: &Job<'_>) -> String {
         job.banner(),
         with_font(job, CONTENT).replace("PALETTES\n", &palettes)
     )
-}
-
-/// The theme's ink: its own, or the darker of its ground and its words.
-fn c_ink(job: &Job<'_>) -> kirei_core::Rgba {
-    let c = job.colors();
-    c.ink.unwrap_or(if job.theme.is_dark() { c.base } else { c.text })
 }
 
 #[cfg(test)]

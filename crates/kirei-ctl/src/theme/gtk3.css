@@ -34,8 +34,8 @@ button:active, button:checked { background-color: @kirei_highlight_high; }
 button:disabled { background-color: @kirei_surface; color: @kirei_muted; }
 button.flat { background-color: transparent; border-color: transparent; }
 button.flat:hover { background-color: @kirei_highlight_med; }
-button.suggested-action { background-color: @kirei_accent; color: @kirei_base; border-color: @kirei_accent; }
-button.destructive-action { background-color: @kirei_love; color: @kirei_base; border-color: @kirei_love; }
+button.suggested-action { background-color: @kirei_accent; color: @kirei_on_accent; border-color: @kirei_accent; }
+button.destructive-action { background-color: @kirei_love; color: @kirei_on_love; border-color: @kirei_love; }
 
 entry, spinbutton, combobox button.combo {
   background-image: none;
@@ -51,7 +51,7 @@ entry:disabled { color: @kirei_muted; }
 *:selected, selection, row:selected, .view:selected, treeview.view:selected,
 placessidebar row:selected, textview text selection {
   background-color: @kirei_accent;
-  color: @kirei_base;
+  color: @kirei_on_accent;
 }
 row:hover, treeview.view:hover { background-color: @kirei_highlight_low; }
 row:selected:hover { background-color: @kirei_accent; }
@@ -81,7 +81,7 @@ check, radio {
   color: @kirei_text;
   box-shadow: none;
 }
-check:checked, radio:checked { background-color: @kirei_accent; border-color: @kirei_accent; color: @kirei_base; }
+check:checked, radio:checked { background-color: @kirei_accent; border-color: @kirei_accent; color: @kirei_on_accent; }
 switch { background-image: none; background-color: @kirei_highlight_med; border-color: @kirei_highlight_med; color: transparent; }
 switch:checked { background-color: @kirei_accent; border-color: @kirei_accent; }
 switch slider { background-image: none; background-color: @kirei_text; border-color: transparent; box-shadow: none; }
@@ -99,6 +99,16 @@ notebook > header tab { color: @kirei_subtle; }
 notebook > header tab:checked { color: @kirei_text; box-shadow: inset 0 -2px @kirei_accent; }
 notebook > stack { background-color: @kirei_surface; }
 frame > border, scrolledwindow, .frame { border-color: @kirei_highlight_med; }
-infobar, infobar > revealer > box { background-color: @kirei_overlay; color: @kirei_text; }
-*:link, button.link { color: @kirei_iris; }
-*:link:visited { color: @kirei_subtle; }
+infobar > revealer > box, infobar.info > revealer > box, infobar.question > revealer > box,
+infobar.warning > revealer > box, infobar.error > revealer > box {
+  background-color: @kirei_overlay;
+  border-color: @kirei_highlight_med;
+}
+infobar label, infobar.info label, infobar.question label, infobar.warning label,
+infobar.error label { color: @kirei_text; }
+/* The kind of message, as a stripe down its edge. */
+infobar.info > revealer > box, infobar.question > revealer > box { box-shadow: inset 4px 0 @kirei_accent; }
+infobar.warning > revealer > box { box-shadow: inset 4px 0 @kirei_gold; }
+infobar.error > revealer > box { box-shadow: inset 4px 0 @kirei_love; }
+*:link, button:link, button.link, button:link > label, button.link > label { color: @kirei_link; }
+*:link:visited, button:visited, button:visited > label { color: @kirei_subtle; }

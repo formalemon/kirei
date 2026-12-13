@@ -79,6 +79,17 @@ import() {
     fi
 }
 
+# unimport <sheet> <name>: take back the line `import` once added, where
+# kirei has since found another way in.
+unimport() {
+    local sheet=$1 line="@import url(\"file://$state/kirei/$2\");"
+    if [[ -f $sheet ]] && grep -qxF "$line" "$sheet"; then
+        grep -vxF "$line" "$sheet" > "$sheet.tmp" || true
+        mv "$sheet.tmp" "$sheet"
+        say unimports "$sheet"
+    fi
+}
+
 # fetch <dest> <release> <url> <sha256> [<top>]: put what a release archive
 # holds at <dest>, unless that release is already there. The archive must
 # hold only <top>/ when one is named, or only plain files when not; a lone
@@ -262,8 +273,12 @@ mkdir -p "$state/kirei"
 } >"$state/kirei/niri-kirei-first.kdl"
 say ok "$state/kirei/niri-kirei.kdl"
 
-# GTK follows the theme through these imports.
-import "$config/gtk-3.0/gtk.css" gtk-3.0.css
+# GTK 3 follows the theme through kirei's own GTK themes, which kirei-ctl
+# writes and which a running program loads again on every switch; an
+# import would hold it to the colours it started with. GTK 4 follows it
+# through this import.
+mkdir -p "$config/gtk-3.0"
+unimport "$config/gtk-3.0/gtk.css" gtk-3.0.css
 import "$config/gtk-4.0/gtk.css" gtk-4.0.css
 
 # What each part takes on: the keyring, the login screen (it prints the

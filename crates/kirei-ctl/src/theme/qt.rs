@@ -10,8 +10,10 @@
 //! - **qt6ct**, when it is installed. kirei writes a colour scheme for it and
 //!   sets the keys of `qt6ct.conf` that choose it: the scheme, the fonts,
 //!   and the desktop portal for file dialogs — so a Qt program opens the
-//!   same file chooser as everything else. Every other line of the file is
-//!   left as it was. qt6ct watches its config directory, so running Qt
+//!   same file chooser as everything else — and, among any stylesheets
+//!   chosen there, kirei's own, `qss/kirei.qss`: the square corners, ink
+//!   outlines, and hard shadows GTK and Firefox have. Every other line of
+//!   the file is left as it was. qt6ct watches its config directory, so running Qt
 //!   programs recolour within a few seconds of a switch.
 //! - **gtk3**, which comes with Qt: it asks GTK 3 for the palette and the
 //!   font, and GTK 3 already has kirei's (see [`gtk`](super::gtk)). Its file
@@ -28,7 +30,10 @@
 //! and moved down into place: the write is atomic, and the move is the
 //! nudge that has running Qt programs recolour.
 
-use std::{fs, path::Path};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use kirei_core::{Palette, Rgba};
 
@@ -36,6 +41,10 @@ use super::{Job, Outcome, Place, fonts, keyfile, replace};
 
 /// Name of the colour scheme, as the tools list it.
 const SCHEME: &str = "kirei.conf";
+/// kirei's stylesheet for qt6ct, in its `qss` directory, and the template
+/// it is drawn from: INK, and the arrows DOWN and UP.
+const STYLE: &str = "kirei.qss";
+const STYLE_TEMPLATE: &str = include_str!("qt.qss");
 
 /// qt6ct's platform theme.
 pub const QT6CT: &str = "qt6ct";
@@ -105,11 +114,15 @@ pub fn apply(job: &Job<'_>) -> Result<Outcome, String> {
         let colors = dir.join("colors");
         fs::create_dir_all(&colors).map_err(|err| format!("{}: {err}", colors.display()))?;
         let scheme = colors.join(SCHEME);
-        replace(&scheme, &render(job, tool.roles))?;
+        // kirei's shape, through the stylesheets only qt6ct applies; first,
+        // so that the scheme's move has it read along with the palette.
+        let style = ours.then(|| write_style(job, &dir)).transpose()?;
+        let restyled = style.as_ref().is_some_and(|(_, changed)| *changed);
+        place_scheme(&dir, &scheme, &render(job, tool.roles), restyled)?;
         let conf = dir.join(format!("{}.conf", tool.name));
         let text = fs::read_to_string(&conf).unwrap_or_default();
-        if ours {
-            replace(&conf, &configure(job, &text, &scheme))?;
+        if let Some((style, _)) = style {
+            replace(&conf, &configure(job, &text, &scheme, &style))?;
         } else if platform.is_none() && !chosen(&text) {
             to_choose.push(tool.name);
         }
@@ -134,10 +147,78 @@ pub fn apply(job: &Job<'_>) -> Result<Outcome, String> {
     })
 }
 
+/// Put a tool's colour scheme in place at `scheme`, in `colors` under its
+/// config directory `dir`, when it says something new or `anyway`:
+/// written whole in `dir`, then moved down. The tool watches `dir` and
+/// nothing below it, so the move is what has running Qt programs read the
+/// scheme, and the stylesheets, again.
+fn place_scheme(dir: &Path, scheme: &Path, text: &str, anyway: bool) -> Result<(), String> {
+    if !anyway && fs::read_to_string(scheme).is_ok_and(|current| current == text) {
+        return Ok(());
+    }
+    let staged = dir.join(format!(".{SCHEME}"));
+    replace(&staged, text)?;
+    fs::rename(&staged, scheme).map_err(|err| format!("{}: {err}", scheme.display()))
+}
+
+/// Write kirei's stylesheet for qt6ct, and the arrows it draws, in `dir`'s
+/// `qss`: its path, and whether anything in it changed. The arrows are
+/// named for their colour, as Qt keeps an image it has read by its path;
+/// those of other colours go.
+fn write_style(job: &Job<'_>, dir: &Path) -> Result<(PathBuf, bool), String> {
+    let qss = dir.join("qss");
+    let arrow = job.colors().text;
+    let hex = arrow.to_string().trim_start_matches('#').to_owned();
+    let down = qss.join(format!("kirei-down-{hex}.xpm"));
+    let up = qss.join(format!("kirei-up-{hex}.xpm"));
+    let style = qss.join(STYLE);
+    let sheet = STYLE_TEMPLATE
+        .replace("INK", &job.ink().to_string())
+        .replace("DOWN", &down.to_string_lossy())
+        .replace("UP", &up.to_string_lossy());
+    let mut changed = false;
+    for (path, text) in [
+        (&down, arrow_xpm(arrow, false)),
+        (&up, arrow_xpm(arrow, true)),
+        (&style, sheet),
+    ] {
+        changed |= fs::read_to_string(path).ok().as_deref() != Some(text.as_str());
+        replace(path, &text)?;
+    }
+    for old in fs::read_dir(&qss).into_iter().flatten().flatten() {
+        let path = old.path();
+        let name = old.file_name().to_string_lossy().into_owned();
+        if name.starts_with("kirei-") && name.ends_with(".xpm") && path != down && path != up {
+            let _ = fs::remove_file(path);
+        }
+    }
+    Ok((style, changed))
+}
+
+/// A small triangle pointing down, or up, in `color`: an XPM, which Qt
+/// reads without a plugin.
+fn arrow_xpm(color: Rgba, up: bool) -> String {
+    let mut rows: Vec<String> = (0..5)
+        .map(|row| {
+            let side = " ".repeat(row);
+            format!("{side}{}{side}", ".".repeat(9 - 2 * row))
+        })
+        .collect();
+    if up {
+        rows.reverse();
+    }
+    let rows: Vec<String> = rows.iter().map(|row| format!("\"{row}\"")).collect();
+    format!(
+        "/* XPM */\nstatic char *arrow[] = {{\n\"9 5 2 1\",\n\"  c None\",\n\". c {color}\",\n{}}};\n",
+        rows.join(",\n")
+    )
+}
+
 /// `conf`, qt6ct's config, with the keys that choose kirei's colour scheme
-/// at `scheme`, its fonts, and the portal's file dialogs. Fonts left to the
-/// system are left to qt6ct too.
-fn configure(job: &Job<'_>, conf: &str, scheme: &Path) -> String {
+/// at `scheme`, its fonts, the portal's file dialogs, and its stylesheet at
+/// `style` among any others chosen. Fonts left to the system are left to
+/// qt6ct too.
+fn configure(job: &Job<'_>, conf: &str, scheme: &Path, style: &Path) -> String {
     let appearance = &job.ctx.config.appearance;
     let mut text = conf.to_owned();
     for (key, value) in [
@@ -158,7 +239,17 @@ fn configure(job: &Job<'_>, conf: &str, scheme: &Path) -> String {
             text = keyfile::set(&text, "Fonts", key, &value);
         }
     }
-    text
+    let style = style.to_string_lossy().into_owned();
+    let mut sheets: Vec<String> = keyfile::get(&text, "Interface", "stylesheets")
+        .unwrap_or_default()
+        .split(',')
+        .map(|sheet| sheet.trim().trim_matches('"').to_owned())
+        .filter(|sheet| !sheet.is_empty() && sheet != "@Invalid()")
+        .collect();
+    if !sheets.contains(&style) {
+        sheets.push(style);
+    }
+    keyfile::set(&text, "Interface", "stylesheets", &sheets.join(", "))
 }
 
 /// Whether a tool's config has the custom palette on and pointing at ours.
@@ -180,12 +271,12 @@ pub fn render(job: &Job<'_>, roles: usize) -> String {
         muted,
         text,
         love,
-        iris,
         highlight_med,
         highlight_high,
         ..
     } = job.colors();
     let accent = job.accent();
+    let link = job.link();
     // Qt shades a button with four colours ordered by brightness; which end
     // of the palette is the bright one depends on the theme.
     let (light, midlight, mid, dark) = if job.theme.is_dark() {
@@ -208,9 +299,9 @@ pub fn render(job: &Job<'_>, roles: usize) -> String {
         base,                 // Window
         Rgba::rgb(0, 0, 0),   // Shadow
         accent,               // Highlight
-        base,                 // HighlightedText
-        iris,                 // Link
-        iris.mix(muted, 0.5), // LinkVisited
+        job.on(accent),       // HighlightedText
+        link,                 // Link
+        link.mix(muted, 0.5), // LinkVisited
         overlay,              // AlternateBase
         text,                 // NoRole
         overlay,              // ToolTipBase
@@ -280,6 +371,36 @@ pub(crate) mod tests {
         let disabled = colors(&text, "disabled_colors");
         assert_eq!(disabled[0], "#ff7e70a6"); // muted
         assert_eq!(disabled[10], active[10]);
+
+        // Strawberry Milk's pink is too pale for cream on it, or for a link.
+        let text = render(&sandbox.job("strawberry-milk"), 22);
+        let active = colors(&text, "active_colors");
+        assert_eq!(active[13], "#ff4a3239"); // HighlightedText: the text
+        assert_eq!(active[14], "#ffd9667f"); // Link: love
+    }
+
+    /// The scheme is written in the tool's directory and moved down, so the
+    /// tool, which watches only that directory, notices; nothing is left
+    /// there, and a scheme that says nothing new is not moved at all.
+    #[test]
+    fn a_scheme_is_moved_into_place_past_the_watch() {
+        let sandbox = Sandbox::new("qt-place");
+        let dir = sandbox.root.join("qt6ct");
+        let scheme = dir.join("colors").join(SCHEME);
+        fs::create_dir_all(scheme.parent().unwrap()).unwrap();
+        place_scheme(&dir, &scheme, "one", false).unwrap();
+        assert_eq!(fs::read_to_string(&scheme).unwrap(), "one");
+        let names = || -> Vec<String> {
+            fs::read_dir(&dir)
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+                .collect()
+        };
+        assert_eq!(names(), ["colors"]);
+        let modified = || fs::metadata(&scheme).unwrap().modified().unwrap();
+        let before = modified();
+        place_scheme(&dir, &scheme, "one", false).unwrap();
+        assert_eq!(modified(), before);
     }
 
     /// Light, Midlight, Mid, Dark run from bright to dim in either kind of
@@ -429,12 +550,25 @@ pub(crate) mod tests {
             Some("\"Google Sans Flex,11,-1,5,400,0,0,0,0,0,0,0,0,0,0,1\"")
         );
         assert_eq!(get("Fonts", "fixed"), None);
+        // kirei's stylesheet, in the theme's ink, with arrows in its text.
+        let qss = sandbox.root.join(".config/qt6ct/qss");
+        assert_eq!(
+            get("Interface", "stylesheets"),
+            Some(qss.join(STYLE).display().to_string())
+        );
+        let style = sandbox.read(".config/qt6ct/qss/kirei.qss");
+        assert!(style.contains("border: 2px solid #0c0918;"), "{style}");
+        assert!(!style.contains("INK") && !style.contains("url(DOWN)"));
+        assert!(style.contains(&format!("url({})", qss.join("kirei-down-fbefff.xpm").display())));
+        assert!(sandbox.read(".config/qt6ct/qss/kirei-up-fbefff.xpm").contains(". c #fbefff"));
 
-        // A config of the user's own: only kirei's keys change.
+        // A config of the user's own: only kirei's keys change, and a
+        // stylesheet of the user's stays beside kirei's.
         sandbox.write(
             ".config/qt6ct/qt6ct.conf",
             "[Appearance]\nstyle=kvantum\nstandard_dialogs=gtk3\n\n\
-             [Interface]\ndouble_click_interval=400\n",
+             [Interface]\ndouble_click_interval=400\n\
+             stylesheets=/usr/share/qt6ct/qss/fusion-fixes.qss\n",
         );
         apply(&sandbox.job("strawberry-milk")).unwrap();
         let conf = sandbox.read(".config/qt6ct/qt6ct.conf");
@@ -442,7 +576,27 @@ pub(crate) mod tests {
         assert_eq!(get("Appearance", "style"), Some("kvantum"));
         assert_eq!(get("Appearance", "standard_dialogs"), Some("xdgdesktopportal"));
         assert_eq!(get("Interface", "double_click_interval"), Some("400"));
+        assert_eq!(
+            get("Interface", "stylesheets").map(str::to_owned),
+            Some(format!(
+                "/usr/share/qt6ct/qss/fusion-fixes.qss, {}",
+                qss.join(STYLE).display()
+            ))
+        );
         assert!(sandbox.read(".config/qt6ct/colors/kirei.conf").contains("#fffff4f5"));
+        // The other theme's arrows are gone.
+        assert!(!qss.join("kirei-down-fbefff.xpm").exists());
+        assert!(qss.join("kirei-down-4a3239.xpm").exists());
+    }
+
+    /// The arrows are a nine by five triangle, the point at the far edge.
+    #[test]
+    fn arrows_point_the_right_way() {
+        let down = arrow_xpm(Rgba::rgb(1, 2, 3), false);
+        assert!(down.contains("\"9 5 2 1\",\n\"  c None\",\n\". c #010203\",\n\".........\","), "{down}");
+        assert!(down.ends_with("\"    .    \"};\n"), "{down}");
+        let up = arrow_xpm(Rgba::rgb(1, 2, 3), true);
+        assert!(up.contains("\". c #010203\",\n\"    .    \","), "{up}");
     }
 
     #[test]

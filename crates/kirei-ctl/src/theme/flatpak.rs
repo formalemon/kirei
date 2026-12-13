@@ -6,9 +6,9 @@
 //! Flatpak's answer is an override: a key file per program, and one named
 //! `global` for all of them, listing what the sandbox may see.
 //!
-//! kirei adds four read-only entries to the user's global override — GTK's
-//! two config directories, and the two stylesheets [`gtk`](super::gtk)
-//! writes, which the `gtk.css` in those directories imports. Nothing else of
+//! kirei adds read-only entries to the user's global override — GTK's two
+//! config directories, the two stylesheets [`gtk`](super::gtk) writes, and
+//! kirei's two GTK 3 themes, which bring the first of them in. Nothing else of
 //! the file is touched; an entry the user already has, or has denied with a
 //! `!`, is left exactly as it is.
 
@@ -31,6 +31,7 @@ pub fn apply(job: &Job<'_>) -> Result<Outcome, String> {
         host.tilde(&job.generated(gtk::CSS_4)),
     ]
     .into_iter()
+    .chain(gtk::THEMES.iter().map(|(name, ..)| format!("xdg-data/themes/{name}")))
     .map(|location| format!("{location}:ro"))
     .collect();
 
@@ -78,7 +79,8 @@ mod tests {
 
     const GLOBAL: &str = ".local/share/flatpak/overrides/global";
     const GRANTS: &str = "xdg-config/gtk-3.0:ro;xdg-config/gtk-4.0:ro;\
-                          ~/.local/state/kirei/gtk-3.0.css:ro;~/.local/state/kirei/gtk-4.0.css:ro;";
+                          ~/.local/state/kirei/gtk-3.0.css:ro;~/.local/state/kirei/gtk-4.0.css:ro;\
+                          xdg-data/themes/kirei-dark:ro;xdg-data/themes/kirei-light:ro;";
 
     #[test]
     fn nothing_is_written_without_flatpak() {
@@ -117,10 +119,11 @@ mod tests {
         assert_eq!(
             sandbox.read(GLOBAL),
             // gtk-3.0 stays denied, gtk-4.0 stays as it was granted; only
-            // the two stylesheets are new.
+            // the two stylesheets and kirei's themes are new.
             "[Context]\nsockets=wayland;\nfilesystems=~/Games;!xdg-config/gtk-3.0;\
              xdg-config/gtk-4.0;~/.local/state/kirei/gtk-3.0.css:ro;\
-             ~/.local/state/kirei/gtk-4.0.css:ro;\n\n[Environment]\nGTK_THEME=Adwaita\n"
+             ~/.local/state/kirei/gtk-4.0.css:ro;xdg-data/themes/kirei-dark:ro;\
+             xdg-data/themes/kirei-light:ro;\n\n[Environment]\nGTK_THEME=Adwaita\n"
         );
     }
 

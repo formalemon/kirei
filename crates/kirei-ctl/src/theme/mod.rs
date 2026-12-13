@@ -257,6 +257,29 @@ impl Job<'_> {
         self.colors().get(self.ctx.config.appearance.accent)
     }
 
+    /// The theme's ink, for outlines and hard shadows: its own, or the darker
+    /// of its ground and its words.
+    fn ink(&self) -> Rgba {
+        let c = self.colors();
+        c.ink
+            .unwrap_or(if self.theme.is_dark() { c.base } else { c.text })
+    }
+
+    /// What is written on a fill of `color`: the base or the text, whichever
+    /// reads better. A pale accent in a light theme takes the text.
+    fn on(&self, color: Rgba) -> Rgba {
+        let c = self.colors();
+        color.legible(c.base, c.text)
+    }
+
+    /// The colour of a link: the accent where it reads on the page, and love
+    /// where it is too pale to (Strawberry Milk's pink on its cream).
+    fn link(&self) -> Rgba {
+        let c = self.colors();
+        let accent = self.accent();
+        if accent.contrast(c.base) >= 3.0 { accent } else { c.love }
+    }
+
     /// Where a generated file of this name lives: the state directory,
     /// beside the active theme.
     fn generated(&self, name: &str) -> PathBuf {

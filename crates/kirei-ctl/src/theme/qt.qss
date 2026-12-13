@@ -1,0 +1,96 @@
+/* kirei's shape for Qt: square corners, an ink outline, and a hard shadow
+   under what stands up from the page, as GTK and Firefox have it. The
+   colours are the palette's, but for the ink and the arrows. */
+
+QPushButton {
+  background-color: palette(button);
+  border: 2px solid INK;
+  border-right-width: 5px;
+  border-bottom-width: 5px;
+  border-radius: 0;
+  padding: 3px 14px 2px 14px;
+  min-height: 1.3em;
+}
+QPushButton:hover { background-color: palette(midlight); }
+QPushButton:default, QPushButton:pressed, QPushButton:checked {
+  background-color: palette(highlight);
+  color: palette(highlighted-text);
+}
+QPushButton:disabled { border-color: palette(mid); }
+
+QToolBar { border: none; }
+QToolBar QToolButton {
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 0;
+  padding: 3px 5px;
+}
+QToolBar QToolButton:hover { background-color: palette(button); border-color: INK; }
+QToolBar QToolButton:pressed, QToolBar QToolButton:checked {
+  background-color: palette(highlight);
+  color: palette(highlighted-text);
+  border-color: INK;
+}
+
+QLineEdit, QComboBox, QAbstractSpinBox {
+  background-color: palette(base);
+  border: 2px solid INK;
+  border-radius: 0;
+  padding: 3px 6px;
+  selection-background-color: palette(highlight);
+  selection-color: palette(highlighted-text);
+}
+QComboBox:!editable { background-color: palette(button); }
+QLineEdit:focus, QComboBox:focus, QAbstractSpinBox:focus { border-color: palette(highlight); }
+/* The field inside an editable combo box or a spin box is the box's. */
+QComboBox QLineEdit, QAbstractSpinBox QLineEdit {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+QComboBox::drop-down {
+  subcontrol-origin: padding;
+  subcontrol-position: center right;
+  width: 22px;
+  border: none;
+  border-left: 2px solid INK;
+}
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {
+  subcontrol-origin: border;
+  width: 20px;
+  border: none;
+  border-left: 2px solid INK;
+}
+QAbstractSpinBox::up-button { subcontrol-position: top right; }
+QAbstractSpinBox::down-button { subcontrol-position: bottom right; }
+QComboBox::down-arrow, QAbstractSpinBox::down-arrow { image: url(DOWN); }
+QAbstractSpinBox::up-arrow { image: url(UP); }
+
+QCheckBox::indicator, QRadioButton::indicator, QGroupBox::indicator {
+  width: 12px;
+  height: 12px;
+  border: 2px solid INK;
+  background-color: palette(base);
+}
+QRadioButton::indicator { border-radius: 8px; }
+QCheckBox::indicator:checked, QRadioButton::indicator:checked,
+QGroupBox::indicator:checked { background-color: palette(highlight); }
+QCheckBox::indicator:indeterminate { background-color: palette(mid); }
+QCheckBox::indicator:disabled, QRadioButton::indicator:disabled { border-color: palette(mid); }
+
+QMenu {
+  background-color: palette(window);
+  border: 2px solid INK;
+  padding: 2px;
+}
+QMenu::item { padding: 5px 24px 5px 28px; }
+QMenu::item:selected { background-color: palette(highlight); color: palette(highlighted-text); }
+QMenu::separator { height: 2px; background: palette(mid); margin: 4px 6px; }
+QMenuBar::item:selected { background-color: palette(highlight); color: palette(highlighted-text); }
+
+QToolTip {
+  background-color: palette(tooltip-base);
+  color: palette(tooltip-text);
+  border: 2px solid INK;
+  padding: 3px;
+}
