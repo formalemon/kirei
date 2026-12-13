@@ -215,7 +215,11 @@ impl Picker {
             return;
         }
         let target = self.target();
-        if let Some(selection) = self.selection {
+        // A region is remembered; the whole screen is not, for a picker
+        // that opened on it would leave nothing to drag over.
+        if let Some(selection) = self.selection
+            && selection != self.bounds
+        {
             self.remembered.region = Some((
                 [selection.x, selection.y, selection.w, selection.h],
                 (self.bounds.w as u32, self.bounds.h as u32),
@@ -409,6 +413,10 @@ impl Picker {
                 self.last_click = Some((now, (x, y)));
                 match self.selection {
                     Some(sel) if double && sel.contains(x, y) => return self.take(cx),
+                    // The whole screen chosen: a drag anywhere draws anew.
+                    Some(sel) if sel == self.bounds => {
+                        self.drag = Drag::Drawing { anchor: (x, y), from: (x, y), moved: false };
+                    }
                     Some(sel) => match region::corner_at(sel, x, y, REACH) {
                         Some(corner) => {
                             self.drag = Drag::Drawing { anchor: corner.opposite().of(sel), from: (x, y), moved: true };
@@ -530,6 +538,7 @@ impl App for Picker {
                 if self.selection.is_none()
                     && let Some(([x, y, w, h], size)) = self.remembered.region
                     && size == (width, height)
+                    && !(x <= 0.0 && y <= 0.0 && w >= width as f32 && h >= height as f32)
                 {
                     self.selection = Some(Rect::new(x, y, w, h));
                 }
