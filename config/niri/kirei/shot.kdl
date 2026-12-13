@@ -1,0 +1,15 @@
+// kirei-shot: screenshots and screen recordings. Print (or Mod+Shift+S)
+// holds the screen still to choose what to take; Shift+Print (or
+// Mod+Alt+S) does the same set to film, and stops the film while it rolls;
+// Mod+Alt+M silences its sound, or brings it back.
+// These take the place of niri's own (core/binds.kdl), save Alt+Print:
+// a window alone, which niri takes even where it is covered.
+
+binds {
+    Print       hotkey-overlay-title="Screenshot: kirei-shot" { spawn "kirei-shot"; }
+    Mod+Shift+S hotkey-overlay-title="Screenshot: kirei-shot" { spawn "kirei-shot"; }
+    Ctrl+Print  hotkey-overlay-title="Screenshot the Screen: kirei-shot screen" { spawn "kirei-shot" "screen"; }
+    Shift+Print hotkey-overlay-title="Record the Screen: kirei-shot film" { spawn "kirei-shot" "film"; }
+    Mod+Alt+S   hotkey-overlay-title="Record the Screen: kirei-shot film" { spawn "kirei-shot" "film"; }
+    Mod+Alt+M   hotkey-overlay-title="Mute the Recording: kirei-shot mute" { spawn "kirei-shot" "mute"; }
+}

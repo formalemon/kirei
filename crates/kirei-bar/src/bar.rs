@@ -102,6 +102,9 @@ const RING: Duration = Duration::from_millis(900);
 /// One thing the status island shows, left to right.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Item {
+    /// The screen is being recorded (by kirei-shot), since then; a click
+    /// stops it.
+    Film(u64),
     /// The screen (or a window) is being shared; a click stops it.
     Share,
     /// Someone is listening to the microphone; `true` while it's muted.
@@ -261,6 +264,12 @@ pub struct Bar {
     stamping: bool,
     /// Night light is on (kirei-dusk's state says the screens are warm).
     night: bool,
+    /// A recording is rolling, since then (seconds since the epoch).
+    film: Option<u64>,
+    /// Where the recording's mark is, which stops it when clicked.
+    film_mark: Option<Rect>,
+    /// The recording's sound is silenced.
+    film_muted: bool,
     /// The workspace now shown, and when it was switched to: its number is
     /// stamped beside the minimaps a moment.
     shown_workspace: Option<u8>,
@@ -329,6 +338,9 @@ impl Bar {
 
     pub fn new(ctx: Context, config: BarConfig) -> Self {
         let night = night_light(&ctx.paths);
+        let film = kirei_core::film::Film::read(&ctx.paths);
+        let film_muted = film.as_ref().is_some_and(|film| film.muted == Some(true));
+        let film = film.map(|film| film.since);
         let strip = Rect::new(0.0, 0.0, 0.0, config.height as f32).inset_xy(EDGE, INSET);
         let mut bar = Self {
             ctx,
@@ -401,6 +413,9 @@ impl Bar {
             signal_at: (None, Instant::now() - std::time::Duration::from_secs(5), false),
             stamping: false,
             night,
+            film,
+            film_mark: None,
+            film_muted,
             shown_workspace: None,
             switched: None,
             stage: None,
@@ -533,6 +548,12 @@ impl Bar {
         let due = self.bell_due.map_or(due, |intent| intent.min(due));
         let due = self.osd.due().map_or(due, |hide| hide.min(due));
         let due = self.ambient_due.map_or(due, |tick| tick.min(due));
+        // While a recording rolls, its time turns over each second.
+        let due = if self.film.is_some() {
+            due.min(next_second())
+        } else {
+            due
+        };
         cx.wake_in(due.saturating_duration_since(Instant::now()));
     }
 
@@ -1188,6 +1209,9 @@ impl Bar {
     fn status_items(&self) -> Vec<Item> {
         let mut items = Vec::with_capacity(8);
         // What's out of the ordinary comes first, and only while it is.
+        if let Some(since) = self.film {
+            items.push(Item::Film(since));
+        }
         if !self.around.casts.is_empty() {
             items.push(Item::Share);
         }
@@ -1232,7 +1256,7 @@ impl Bar {
             Item::Bell if self.notices.unseen > 0 => colors.text,
             Item::Battery(charge) => charge.ink,
             // Being heard or seen is worth noticing.
-            Item::Share | Item::Mic(false) => colors.love,
+            Item::Film(_) | Item::Share | Item::Mic(false) => colors.love,
             Item::Layout => colors.text,
             Item::Night => colors.love.mix(colors.gold, 0.45),
             Item::Network(_) | Item::Bell | Item::Mic(true) | Item::Muted => {
@@ -1261,6 +1285,7 @@ impl Bar {
     /// The figure an item is drawn with, if it is one.
     fn figure(&self, item: Item) -> Option<Figure> {
         match item {
+            Item::Film(_) => Some(Figure::Record),
             Item::Share => Some(Figure::Screencast),
             Item::Mic(muted) => Some(if muted {
                 Figure::MicrophoneOff
@@ -1347,6 +1372,7 @@ impl Bar {
         self.status = None;
         self.status_rest = None;
         self.share = None;
+        self.film_mark = None;
         let scale = icons::Scale::new(bar.h);
         let battery = icons::Battery::new(scale);
         let items = self.status_items();
@@ -1368,11 +1394,21 @@ impl Bar {
             .layout
             .as_deref()
             .map(|name| Text::new(name, words, self.tint(Item::Layout)).medium());
+        // How long the recording has run, beside its mark.
+        let rolled = self.film.map(|since| rolled_for(awake::unix_now().saturating_sub(since)));
+        let rolled = rolled
+            .as_deref()
+            .map(|time| Text::new(time, words, colors.love).medium().tabular());
         let widths: Vec<f32> = items
             .iter()
             .map(|item| match (item, self.figure(*item)) {
                 // kirei's signal is wider than the arcs it replaces.
                 (Item::Network(Link::Wifi { .. }), Some(_)) => (scale.icon() * 1.3).round(),
+                (Item::Film(_), Some(figure)) => {
+                    scale.width(figure)
+                        + rolled.as_ref().map_or(0.0, |time| (scale.gap() * 0.6).round() + canvas.measure(time).w.ceil())
+                        + if self.film_muted { (scale.gap() * 0.6).round() + scale.width(Figure::SpeakerMuted) } else { 0.0 }
+                }
                 (_, Some(figure)) => scale.width(figure),
                 (Item::Battery(charge), None) => label.as_ref().map_or(0.0, |label| {
                     battery.width(canvas.measure(label).w + sign, charge.plugged)
@@ -1460,6 +1496,7 @@ impl Bar {
         let icon_h = scale.icon();
         let mut x = island.right() - natural + scale.pad();
         let mut share = None;
+        let mut film_mark = None;
         let count = items.len();
         // The signal's bars stamp up when it changes, and again as the
         // pointer comes onto the island.
@@ -1504,6 +1541,22 @@ impl Bar {
                         share = Some(slot.inset_xy(-scale.gap() / 2.0, 0.0));
                         icons::draw(canvas, figure, icon, ink);
                     }
+                    // The recording: its mark, and the time it has run.
+                    (Item::Film(_), Some(figure)) => {
+                        film_mark = Some(slot.inset_xy(-scale.gap() / 2.0, 0.0));
+                        let mark = scale.width(figure);
+                        icons::draw(canvas, figure, Rect::new(icon.x, icon.y, mark, icon.h), ink);
+                        if let Some(time) = &rolled {
+                            let at = slot.x + mark + (scale.gap() * 0.6).round();
+                            canvas.text_in(time, Rect::new(at, slot.y, slot.right() - at + 2.0, slot.h), Align::Start);
+                        }
+                        // Its sound silenced: a muted speaker after the time.
+                        if self.film_muted {
+                            let hush = scale.width(Figure::SpeakerMuted);
+                            let rect = Rect::new(slot.right() - hush, icon.y, hush, icon.h);
+                            icons::draw(canvas, Figure::SpeakerMuted, rect, icons::Ink { on: colors.subtle, ..ink });
+                        }
+                    }
                     // Wi-Fi: kirei's bars, stamped up one after another.
                     (Item::Network(Link::Wifi { bars }), _) => {
                         icons::signal(canvas, icon, bars, since, colors.foam.mix(colors.text, glow * 0.3), colors.subtle);
@@ -1527,6 +1580,7 @@ impl Bar {
         // Only once the island has its icons back is the mark a button.
         if shown < 0.5 {
             self.share = share;
+            self.film_mark = film_mark;
         }
         if resizing {
             canvas.set_clip(None);
@@ -1684,6 +1738,15 @@ impl App for Bar {
                     self.night = night;
                     cx.redraw();
                 }
+                let film = kirei_core::film::Film::read(&self.ctx.paths);
+                let muted = film.as_ref().is_some_and(|film| film.muted == Some(true));
+                let film = film.map(|film| film.since);
+                if film != self.film || muted != self.film_muted {
+                    self.film = film;
+                    self.film_muted = muted;
+                    self.arm(cx);
+                    cx.redraw();
+                }
                 let notices = Notices::read(&self.ctx.paths);
                 let changed = notices != self.notices;
                 // Something new came in unattended: the bell rings.
@@ -1698,6 +1761,10 @@ impl App for Bar {
             }
             Event::Wake => {
                 let now = Instant::now();
+                // The recording's time goes on, a second at a time.
+                if self.film.is_some() {
+                    cx.redraw();
+                }
                 if now >= self.clock_due {
                     self.refresh_clock();
                     cx.redraw();
@@ -1779,11 +1846,33 @@ impl App for Bar {
                     cx.redraw();
                 }
             }
+            // The recording's mark, the other button: its sound silenced,
+            // or brought back.
+            Event::Pointer(PointerEvent::Press {
+                x,
+                y,
+                button: Button::Right,
+            }) if self.film_mark.is_some_and(|mark| mark.contains(x, y)) => {
+                let shot = kirei_core::exe::companion("kirei-shot");
+                if let Err(err) = std::process::Command::new(shot).arg("mute").spawn() {
+                    eprintln!("kirei-bar: cannot mute the recording: {err}");
+                }
+            }
             Event::Pointer(PointerEvent::Press {
                 x,
                 y,
                 button: Button::Left,
             }) => {
+                if let Some(mark) = self.film_mark
+                    && mark.contains(x, y)
+                {
+                    // The recording's mark: stop recording, and nothing else.
+                    let stop = kirei_core::exe::companion("kirei-shot");
+                    if let Err(err) = std::process::Command::new(stop).arg("stop").spawn() {
+                        eprintln!("kirei-bar: cannot stop the recording: {err}");
+                    }
+                    return;
+                }
                 if let Some(share) = self.share
                     && share.contains(x, y)
                 {
@@ -1994,6 +2083,20 @@ impl App for Bar {
         Paint::when(animating || reflowing || glowing || tilting || self.stamping || pressing || stage_moving || arriving || switching)
             .or_after(pace.is_some(), pace.unwrap_or(crate::stage::CALM))
     }
+}
+
+/// How long a recording has run, as a clock reads it: `0:42`, `1:02:09`.
+fn rolled_for(seconds: u64) -> String {
+    let (h, m, s) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
+}
+
+/// The moment the wall clock's next second begins.
+fn next_second() -> Instant {
+    let into = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.subsec_millis());
+    Instant::now() + std::time::Duration::from_millis(u64::from(1000 - into) + 5)
 }
 
 /// Whether kirei-dusk has the screens warm now.
@@ -2589,6 +2692,24 @@ mod tests {
         assert_eq!(bar.figure(Item::Bell), Some(Figure::BellOff));
     }
 
+    /// A recording rolling comes first among the readings, in love, with
+    /// the time it has run; its mark is a button.
+    #[test]
+    fn a_recording_shows_its_time() {
+        let mut bar = sample("vapor-sunset");
+        bar.film = Some(awake::unix_now() - 42);
+        bar.film_muted = true;
+        let items = bar.status_items();
+        assert!(matches!(items[0], Item::Film(_)));
+        assert_eq!(bar.tint(items[0]), bar.ctx.theme.colors.love);
+        assert_eq!(bar.figure(items[0]), Some(Figure::Record));
+        let (frame, _) = frame(&mut bar, later());
+        assert!(bar.film_mark.is_some(), "the recording's mark is a button");
+        snapshot(&frame, "bar-film");
+        assert_eq!(rolled_for(42), "0:42");
+        assert_eq!(rolled_for(3729), "1:02:09");
+    }
+
     /// A change of level widens the island to show it, then it folds back;
     /// the first word from the sound server is only how things are.
     #[test]
@@ -2657,6 +2778,7 @@ mod tests {
                     Item::Battery(_) => "battery",
                     Item::Bell => "bell",
                     Item::Share => "share",
+                    Item::Film(_) => "film",
                     Item::Mic(true) => "mic off",
                     Item::Mic(false) => "mic",
                     Item::Muted => "muted",

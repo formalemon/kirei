@@ -68,6 +68,19 @@ viewer. The music is an original score, synthesised in code for the reel.
   brightness show in the bar as kirei's own slider.
 - **Workspaces are stamped.** Switch workspace and its number lands on a
   small tag beside the workspace maps, then is gone.
+- **Screenshots are developed.** Print holds the screen still and
+  quietens it; drag over what you want and it comes back to life, its
+  size on a little D tag. Take it and the shutter flashes, the region
+  lifts off the screen as a print on its own shadow, and is tossed into
+  the corner where "Screenshot saved" lands with it, the picture already
+  on the clipboard.
+- **And film.** Tab (or Shift+Print) turns the same picker to film, with
+  or without the sound the machine plays. The seconds are counted in,
+  stamped one after another; the region's corners stay marked just
+  outside it, never in the shot; the bar shows a red mark and the time it
+  has run, and a click on it stops it. Its sound can be silenced and
+  brought back as it rolls (Mod+Alt+M, or the other button on that mark),
+  a muted speaker beside the time while it is. Out comes an MP4.
 - **Night light without a button.** Tap the brightness row in the control
   centre: the sun turns to a moon, the level goes ember, and a moon sits
   on the bar for as long as it's on.

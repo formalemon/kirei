@@ -20,6 +20,7 @@ pub mod color;
 pub mod config;
 pub mod disk;
 pub mod exe;
+pub mod film;
 pub mod hex;
 pub mod ipc;
 pub mod island;

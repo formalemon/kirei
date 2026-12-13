@@ -498,6 +498,37 @@ fn sketch(p: &mut Pen<'_, '_>, figure: Figure) {
                 Some(t) => steam(p, t),
             }
         }
+        Figure::Camera => {
+            p.stroke(true, |s| {
+                // The body, with the viewfinder's hump along its top.
+                s.soft(
+                    &[
+                        (2.8, 8.2),
+                        (7.4, 8.2),
+                        (9.0, 5.4),
+                        (15.0, 5.4),
+                        (16.6, 8.2),
+                        (21.2, 8.2),
+                        (21.2, 19.2),
+                        (2.8, 19.2),
+                    ],
+                    1.6,
+                    true,
+                );
+                s.circle((12.0, 13.4), 3.4);
+            });
+            p.fill(true, |s| {
+                s.circle((18.0, 11.2), 0.9);
+            });
+        }
+        Figure::Record => {
+            p.stroke(true, |s| {
+                s.circle((12.0, 12.0), 8.6);
+            });
+            p.fill(true, |s| {
+                s.circle((12.0, 12.0), 4.4);
+            });
+        }
         Figure::Display => {
             p.stroke(true, |s| {
                 s.rounded(2.6, 4.4, 18.8, 12.6, 2.4);
@@ -1005,7 +1036,7 @@ fn moon(p: &mut Pen<'_, '_>) {
 
 /// Every figure, and each state of those with states: for tests and
 /// contact sheets.
-pub const ALL: [Figure; 51] = [
+pub const ALL: [Figure; 53] = [
     Figure::Search,
     Figure::Apps,
     Figure::Folder,
@@ -1057,6 +1088,8 @@ pub const ALL: [Figure; 51] = [
     Figure::Screencast,
     Figure::Display,
     Figure::Sliders,
+    Figure::Camera,
+    Figure::Record,
 ];
 
 /// Two wisps of steam rising off a cup at `t` seconds: each leaves the

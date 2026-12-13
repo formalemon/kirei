@@ -196,6 +196,18 @@ confirm = true
 # What "lock" runs, with its arguments.
 lock_command = ["kirei-lock"]
 
+[shot]
+# Screenshots and recordings (kirei-shot). Where each goes; ~ is your home.
+pictures = "~/Pictures/Screenshots"
+videos = "~/Videos/Recordings"
+# Frames a second a recording is made at.
+fps = 60
+# Seconds counted in before a recording starts; 0 starts at once.
+countdown = 3
+# x264's constant rate factor: lower is better and bigger (18 is all but
+# lossless, 23 x264's own default).
+quality = 20
+
 [lock]
 # The times below, and before_sleep, can also be chosen on the control
 # center's Screen & sleep page; those choices are kept in

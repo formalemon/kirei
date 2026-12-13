@@ -166,6 +166,10 @@ pub enum Figure {
     Info,
     /// A note of music: something to listen to.
     Note,
+    /// A camera: a screenshot.
+    Camera,
+    /// A ring with a dot in it: recording.
+    Record,
 }
 
 /// An icon: the figure drawn, and a few letters standing in for it where

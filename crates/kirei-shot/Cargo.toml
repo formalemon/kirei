@@ -1,0 +1,33 @@
+[package]
+name = "kirei-shot"
+description = "Screenshots and screen recordings: a region, a screen, a print developed or film rolled"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+kirei-core.workspace = true
+kirei-ui.workspace = true
+# "Screenshot saved", with the picture and its buttons.
+kirei-sys = { workspace = true, features = ["notify"] }
+# The screen, frame by frame, through wlr-screencopy on a connection of its own.
+smithay-client-toolkit.workspace = true
+# The screen with the focus, and the focused window for a window's shot.
+niri-ipc.workspace = true
+serde.workspace = true
+lexopt.workspace = true
+png.workspace = true
+# The date and time in a file's name.
+jiff.workspace = true
+# Asking ffmpeg to finish its file.
+rustix.workspace = true
+
+[dev-dependencies]
+kirei-ui = { workspace = true, features = ["png"] }
+toml.workspace = true
+
+[lints]
+workspace = true

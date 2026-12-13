@@ -352,6 +352,14 @@ pub enum Cursor {
     /// Over an edge that resizes something side to side, or up and down.
     ColResize,
     RowResize,
+    /// Choosing a point or a region of the screen.
+    Crosshair,
+    /// Over something that moves when dragged, every way.
+    Move,
+    /// Over a corner that resizes: top-left to bottom-right, or the other
+    /// way.
+    NwseResize,
+    NeswResize,
 }
 
 impl From<Cursor> for CursorIcon {
@@ -368,6 +376,10 @@ impl From<Cursor> for CursorIcon {
             Cursor::Progress => Self::Progress,
             Cursor::ColResize => Self::ColResize,
             Cursor::RowResize => Self::RowResize,
+            Cursor::Crosshair => Self::Crosshair,
+            Cursor::Move => Self::Move,
+            Cursor::NwseResize => Self::NwseResize,
+            Cursor::NeswResize => Self::NeswResize,
         }
     }
 }

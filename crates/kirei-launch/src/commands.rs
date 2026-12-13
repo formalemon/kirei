@@ -98,6 +98,21 @@ pub fn all(themes: &Registry) -> Vec<Command> {
             "kirei-tutor",
             &[],
         ),
+        // A moment's delay, for the launcher to be gone from the picture.
+        command(
+            "Screenshot",
+            &["screen shot", "capture", "snip", "print", "picture of the screen"],
+            Figure::Camera,
+            "kirei-shot",
+            &["--delay", "0.3"],
+        ),
+        command(
+            "Record the screen",
+            &["screen recording", "recorder", "film", "video", "capture", "screencast"],
+            Figure::Record,
+            "kirei-shot",
+            &["film", "--delay", "0.3"],
+        ),
         command("Lock screen", &["lock"], Figure::Lock, "kirei-lock", &[]),
         command(
             "Sleep",

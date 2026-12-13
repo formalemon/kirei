@@ -983,6 +983,7 @@ dependencies = [
  "kirei-play",
  "kirei-power",
  "kirei-settings",
+ "kirei-shot",
  "kirei-splash",
  "kirei-tutor",
  "kirei-view",
@@ -1245,6 +1246,23 @@ version = "0.7.3"
 dependencies = [
  "kirei-core",
  "kirei-ui",
+ "toml",
+]
+
+[[package]]
+name = "kirei-shot"
+version = "0.7.3"
+dependencies = [
+ "jiff",
+ "kirei-core",
+ "kirei-sys",
+ "kirei-ui",
+ "lexopt",
+ "niri-ipc",
+ "png",
+ "rustix",
+ "serde",
+ "smithay-client-toolkit",
  "toml",
 ]
 
