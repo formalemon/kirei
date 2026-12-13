@@ -1,0 +1,16 @@
+# Stop charging the battery at 80 %, to spare it: a battery kept full wears
+# faster. The kernel holds the limit (charge_control_end_threshold) for
+# laptops whose firmware offers it; this sets it each time the battery
+# appears, at boot. kirei's bar reads it, and shows the battery as held, not
+# charging, once it's reached.
+#
+# Install:
+#   sudo install -m 644 config/system/udev/80-kirei-battery-limit.rules /etc/udev/rules.d/
+#   sudo udevadm control --reload
+#   sudo udevadm trigger --subsystem-match=power_supply --action=add
+#
+# Check:  cat /sys/class/power_supply/BAT*/charge_control_end_threshold
+# For another limit, change 80 below. To undo, remove the file and restart
+# (or write 100 to the threshold).
+
+SUBSYSTEM=="power_supply", KERNEL=="BAT*", ATTR{charge_control_end_threshold}="80"

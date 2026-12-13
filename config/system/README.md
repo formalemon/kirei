@@ -25,7 +25,7 @@ What it comes to, in order:
 7. Optional: the consoles in kirei's colours, following the theme, and
    the ensō above a console login.
 8. Optional: two permissions kirei asks for, the power profile and
-   internal disks.
+   internal disks, and a charge limit for the battery.
 
 Steps 2, 5 and 6 are kirei's. Without kirei, skip them; the rest still
 stands.
@@ -256,10 +256,9 @@ The last line keeps what a login prompt usually says: the system's name
 and the console (`\S` and `\l`, which both the console login and agreety
 understand). To undo: `sudo mv /etc/issue.orig /etc/issue`.
 
-## 8. Optional: the power profile and internal disks
+## 8. Optional: the power profile, internal disks, and the battery
 
-Two rules beside this file, each for the `wheel` group, each explained
-at its head:
+Three rules beside this file, each explained at its head:
 
 - **The power profile** (`udev/90-kirei-power-profile.rules`, a udev rule): lets
   `kirei-ctl profile`, the control center's Profile tile and the lock
@@ -281,4 +280,16 @@ at its head:
   sudo install -m 644 polkit/50-kirei-udisks.rules /etc/polkit-1/rules.d/
   ```
 
-To undo either, remove the file it put in `/etc`.
+- **The battery's limit** (`udev/80-kirei-battery-limit.rules`, a udev
+  rule): stops charging at 80 %, to spare the battery, on laptops whose
+  firmware offers a charge limit (`charge_control_end_threshold`). The bar
+  shows the battery as held, not charging, once it's there.
+
+  ```sh
+  cd ~/kirei/config/system
+  sudo install -m 644 udev/80-kirei-battery-limit.rules /etc/udev/rules.d/
+  sudo udevadm control --reload
+  sudo udevadm trigger --subsystem-match=power_supply --action=add
+  ```
+
+To undo any of them, remove the file it put in `/etc`.

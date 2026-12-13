@@ -197,6 +197,15 @@ else
     need "the power profile's rule is in place, but $profile isn't writable yet" \
         "sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=platform-profile --action=add"
 fi
+# The battery's limit, set by this rule or any other: what the kernel holds.
+limits=$(cat /sys/class/power_supply/BAT*/charge_control_end_threshold 2>/dev/null)
+if [[ -z $limits ]]; then
+    skip "no battery with a charge limit"
+elif [[ $limits != *100* ]]; then
+    ok "the battery stops charging at $(head -1 <<<"$limits") %"
+else
+    maybe "the battery's charge limit" "README step 8"
+fi
 # polkit's rules directory is root's alone; ask polkit what it would say.
 if has pkcheck; then
     if pkcheck --action-id org.freedesktop.udisks2.filesystem-mount-system --process $$ >/dev/null 2>&1; then
