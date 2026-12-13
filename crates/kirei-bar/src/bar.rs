@@ -955,8 +955,24 @@ impl Bar {
         let accent = self.ctx.accent();
         let colors = &self.ctx.theme.colors;
         self.workspaces_end = island.rect.right();
+        // Under the pointer the tiles fan out from the one being looked
+        // at, which stays straight: those to its left dip to the left,
+        // those to its right to the right, a little more the further out.
+        let rich = if self.ctx.motion.is_rich() { 1.5 } else { 1.0 };
+        let fan = self.tilt[0].get(now) * rich;
+        let looked_at = island
+            .groups
+            .iter()
+            .enumerate()
+            .max_by(|(_, a), (_, b)| a.current.total_cmp(&b.current))
+            .map_or(0, |(i, _)| i);
 
-        for group in &island.groups {
+        for (i, group) in island.groups.iter().enumerate() {
+            let away = i as f32 - looked_at as f32;
+            let lean = (FAN + FAN_STEP * (away.abs() - 1.0)).min(FAN_MOST);
+            let degrees = if away == 0.0 { 0.0 } else { away.signum() * lean * fan * (1.0 - group.current) };
+            let (cx, cy) = group.rect.center();
+            canvas.with_tilt(degrees, cx, cy, |canvas| {
             // Each workspace is a tile of its own; the current one a block
             // of the accent, its windows' columns cut out of it in the
             // ground's colour: a minimap of how the windows stand.
@@ -970,6 +986,7 @@ impl Bar {
                     dot.color.mix(colors.base, lit).alpha(group.open),
                 );
             }
+            });
 
             // Clickable once it is open enough to aim at. Targets are
             // generous: the full bar height, and half the gap either side of
@@ -1611,8 +1628,15 @@ fn piece(canvas: &mut Canvas<'_>, rect: Rect, fill: Rgba, solid: f32) {
 }
 
 /// How far each piece tilts under the pointer, in degrees: the workspace
-/// tiles, the stage, the readings, the bell, the clock.
-const TILT: [f32; 5] = [-2.0, 0.25, 2.0, -7.0, -2.5];
+/// tiles, the stage, the readings, the bell, the clock. The workspace
+/// island itself stays level; its tiles fan out instead (`FAN`).
+const TILT: [f32; 5] = [0.0, 0.25, 2.0, -7.0, -2.5];
+
+/// How far the workspace tiles either side of the current one lean under
+/// the pointer, in degrees: the nearest, each further one, and at most.
+const FAN: f32 = 3.0;
+const FAN_STEP: f32 = 1.0;
+const FAN_MOST: f32 = 5.0;
 
 /// How much larger than the bar's words the clock's time is.
 const CLOCK_SCALE: f32 = 1.3;
@@ -2215,6 +2239,11 @@ mod tests {
             bar.hover(Some((10.0, 18.0)));
             let (open, _) = frame(&mut bar, later());
             open.save_png(dir.join(format!("bar-{theme}-open.png"))).unwrap();
+            // Open, and leaning: the tiles fanned out from the current one.
+            bar.tilt[0].jump(1.0);
+            let (fan, _) = frame(&mut bar, later());
+            fan.save_png(dir.join(format!("bar-{theme}-fan.png"))).unwrap();
+            bar.tilt[0].jump(0.0);
             bar.hover(None);
             for tween in &mut bar.tilt {
                 tween.jump(1.0);
