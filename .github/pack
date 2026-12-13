@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Pack a release: `kirei`, a `kirei-<part>` link to it for every part it
+# has, and the boot menu, with the README, the licence and the example
+# configuration, then check that what was packed runs.
+#
+#   .github/pack NAME     makes NAME/ and NAME.tar.gz (+ .sha256)
+#
+# Needs target/release/kirei and target/x86_64-unknown-uefi/release/kirei-boot.efi.
+
+set -euo pipefail
+
+name=$1
+kirei=target/release/kirei
+efi=target/x86_64-unknown-uefi/release/kirei-boot.efi
+
+rm -rf "$name" "$name.tar.gz" "$name.tar.gz.sha256"
+mkdir -p "$name/bin"
+install -m755 "$kirei" "$name/bin/kirei"
+
+# Every part kirei says it has, as `kirei help` lists them.
+parts=$("$kirei" help | awk '/^Parts:/ { on = 1; next } on && /^  [a-z]/ { print $1 } on && /^$/ { on = 0 }')
+if [[ -z $parts ]]; then
+    echo "pack: kirei help lists no parts" >&2
+    exit 1
+fi
+for part in $parts; do
+    ln -s kirei "$name/bin/kirei-$part"
+done
+
+cp "$efi" "$name/"
+cp README.md LICENSE config.example.toml "$name/"
+
+# What was packed runs: the program, and each part by its link's name.
+"$name/bin/kirei" --version
+for part in $parts; do
+    if ! "$name/bin/kirei-$part" --help >/dev/null 2>&1; then
+        echo "pack: kirei-$part --help failed" >&2
+        exit 1
+    fi
+done
+echo "pack: $(wc -w <<<"$parts") parts linked and answering"
+
+tar czf "$name.tar.gz" "$name"
+sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"
+tar tzf "$name.tar.gz"

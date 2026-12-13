@@ -1,0 +1,113 @@
+# The tests and lints, on every push and pull request, and before a release.
+#
+# They run on Arch, as kirei does, in a container with the fonts kirei's
+# snapshots were drawn with: what pacman has (Adwaita, Symbols Nerd Font)
+# and what ./install fetches pinned (JetBrains Mono, Noto Color Emoji),
+# checked against the same SHA-256s. A snapshot that differs fails the run,
+# and the new pictures and their diffs are kept as an artifact to look at.
+
+name: test
+
+on:
+  push:
+    branches: ["**"]
+    tags-ignore: ["**"]
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: Packages
+        run: |
+          pacman -Syu --noconfirm --needed \
+            base-devel git rust ffmpeg curl libarchive \
+            adwaita-fonts ttf-nerd-fonts-symbols fontconfig
+          rustc --version
+          cargo clippy --version
+
+      - uses: actions/checkout@v5
+
+      - name: Fonts, as ./install fetches them
+        run: |
+          # The pins, read from the install script itself so they can't drift.
+          eval "$(grep -E '^(jetbrains|emoji)_(release|sha256)=' config/install)"
+          fonts=$HOME/.local/share/fonts
+          fetch() {
+            local dest=$fonts/$1 url=$2 sha256=$3
+            mkdir -p "$dest"
+            curl -fsSL --proto '=https' -o "$dest/${url##*/}" "$url"
+            printf '%s  %s\n' "$sha256" "$dest/${url##*/}" | sha256sum --check
+          }
+          fetch JetBrainsMono \
+            "https://raw.githubusercontent.com/JetBrains/JetBrainsMono/$jetbrains_release/fonts/variable/JetBrainsMono%5Bwght%5D.ttf" \
+            "$jetbrains_sha256"
+          fetch NotoColorEmoji \
+            "https://github.com/googlefonts/noto-emoji/raw/$emoji_release/2D/fonts/NotoColorEmoji.ttf" \
+            "$emoji_sha256"
+          fc-cache -f
+          fc-list : family | sort -u
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: arch-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: arch-cargo-
+
+      - name: Test
+        run: cargo test --workspace --all-features --locked
+
+      - name: Lint
+        run: cargo clippy --workspace --all-features --tests --locked -- -D warnings
+
+      - name: Keep the snapshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snapshots
+          path: target/snapshots/
+          if-no-files-found: ignore
+
+  pack:
+    # The release's packing, run on every push: the tarball is made and each
+    # part answers through its link, so a release can't come out without one.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --target x86_64-unknown-uefi
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ubuntu-cargo-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ubuntu-cargo-
+
+      - name: Build
+        run: |
+          cargo build --release --locked -p kirei
+          cargo build --release --locked -p kirei-boot --target x86_64-unknown-uefi
+
+      - name: Pack
+        run: .github/pack kirei-test-x86_64-linux
