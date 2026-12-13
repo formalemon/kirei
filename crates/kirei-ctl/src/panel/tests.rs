@@ -1388,6 +1388,21 @@ fn a_page_asked_for_shows_once_it_can() {
 }
 
 #[test]
+fn until_morning_reads_as_itself_at_any_hour() {
+    let (mut panel, _requests) = panel("quiet-morning");
+    let start = kirei_core::awake::unix_now();
+    // Every quarter of an hour through a day, the morning near or far.
+    for quarter in 0..96 {
+        let now = start + quarter * 900;
+        panel.quiet = true;
+        panel.quiet_until = super::next_morning(now);
+        assert_eq!(panel.quiet_choice(now), 3, "{quarter} quarters on");
+        panel.quiet_until = now + 3 * 3600;
+        assert_ne!(panel.quiet_choice(now), 1, "{quarter} quarters on");
+    }
+}
+
+#[test]
 fn do_not_disturb_steps_through_how_long() {
     let (mut panel, _requests) = panel("quiet-steps");
     let now = kirei_core::awake::unix_now();

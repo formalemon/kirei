@@ -258,25 +258,27 @@ understand). To undo: `sudo mv /etc/issue.orig /etc/issue`.
 
 ## 8. Optional: the power profile and internal disks
 
-Two rules in `contrib/` at the top of this repository, each for the
-`wheel` group, each explained at its head:
+Two rules beside this file, each for the `wheel` group, each explained
+at its head:
 
-- **The power profile** (`90-kirei-power-profile.rules`, udev): lets
+- **The power profile** (`udev/90-kirei-power-profile.rules`, a udev rule): lets
   `kirei-ctl profile`, the control center's Profile tile and the lock
   screen's low-power hold switch the platform profile without root.
 
   ```sh
-  sudo install -m 644 contrib/90-kirei-power-profile.rules /etc/udev/rules.d/
+  cd ~/kirei/config/system
+  sudo install -m 644 udev/90-kirei-power-profile.rules /etc/udev/rules.d/
   sudo udevadm control --reload
   sudo udevadm trigger --subsystem-match=platform-profile --action=add
   ```
 
-- **Internal disks** (`50-kirei-udisks.rules`, polkit): lets kirei-files
+- **Internal disks** (`polkit/50-kirei-udisks.rules`, a polkit rule): lets kirei-files
   mount a second drive or a Windows partition without a password. Only
   mounting: formatting and partitioning still need root.
 
   ```sh
-  sudo install -m 644 contrib/50-kirei-udisks.rules /etc/polkit-1/rules.d/
+  cd ~/kirei/config/system
+  sudo install -m 644 polkit/50-kirei-udisks.rules /etc/polkit-1/rules.d/
   ```
 
 To undo either, remove the file it put in `/etc`.

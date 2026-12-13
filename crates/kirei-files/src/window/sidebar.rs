@@ -84,7 +84,7 @@ impl Files {
                         format!("{name} stays unmounted")
                     } else if udisks::is_denied(&err) {
                         format!(
-                            "Mounting {name} needs an administrator's permission, and nothing is running to ask for it · kirei-auth asks; or kirei's contrib/50-kirei-udisks.rules lets the wheel group mount disks"
+                            "Mounting {name} needs an administrator's permission, and nothing is running to ask for it · kirei-auth asks; or kirei's config/system/polkit/50-kirei-udisks.rules lets the wheel group mount disks"
                         )
                     } else {
                         format!("Can't mount {name}: {err}")

@@ -1439,6 +1439,9 @@ impl Panel {
         match (self.quiet, self.quiet_until) {
             (false, _) => 0,
             (true, 0) => QUIET_CHOICES - 1,
+            // Until morning reads as itself however near the morning is:
+            // between five and eight it's under three hours away.
+            (true, until) if until == next_morning(now) => 3,
             (true, until) => match until.saturating_sub(now) {
                 left if left <= HOUR => 1,
                 left if left <= 3 * HOUR => 2,

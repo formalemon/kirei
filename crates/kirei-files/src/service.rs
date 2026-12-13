@@ -1,7 +1,7 @@
 //! `kirei-files --service`: the desktop portal's file chooser.
 //!
-//! xdg-desktop-portal finds this service by its D-Bus name (see
-//! `contrib/portal`) and hands it every application's request for a file:
+//! xdg-desktop-portal finds this service by its D-Bus name (set up by
+//! `kirei-files portal enable`) and hands it every application's request for a file:
 //! `OpenFile`, `SaveFile`, `SaveFiles`, as the
 //! `org.freedesktop.impl.portal.FileChooser` interface defines them. The
 //! service never draws. For each request it runs `kirei-files pick

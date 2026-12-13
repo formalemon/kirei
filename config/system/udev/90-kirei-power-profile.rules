@@ -6,7 +6,7 @@
 # to one group each time the firmware's profile device appears (at boot).
 #
 # Install:
-#   sudo install -m 644 contrib/90-kirei-power-profile.rules /etc/udev/rules.d/
+#   sudo install -m 644 config/system/udev/90-kirei-power-profile.rules /etc/udev/rules.d/
 #   sudo udevadm control --reload
 #   sudo udevadm trigger --subsystem-match=platform-profile --action=add
 #

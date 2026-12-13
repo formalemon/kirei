@@ -179,6 +179,33 @@ else
     maybe "the ensō above a console login" "README step 7"
 fi
 
+echo "8. permissions (optional)"
+profile=/sys/firmware/acpi/platform_profile
+if [[ ! -e $profile ]]; then
+    skip "this machine has no platform profile to switch"
+elif ! cmp -s <(grep -v '^#' "$here/udev/90-kirei-power-profile.rules") \
+    <(grep -v '^#' /etc/udev/rules.d/90-kirei-power-profile.rules 2>/dev/null); then
+    if [[ -f /etc/udev/rules.d/90-kirei-power-profile.rules ]]; then
+        need "the power profile's udev rule is older than this one" \
+            "sudo install -m 644 $here/udev/90-kirei-power-profile.rules /etc/udev/rules.d/"
+    else
+        maybe "the power profile switched without root" "README step 8"
+    fi
+elif [[ -w $profile ]]; then
+    ok "the power profile can be switched"
+else
+    need "the power profile's rule is in place, but $profile isn't writable yet" \
+        "sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=platform-profile --action=add"
+fi
+# polkit's rules directory is root's alone; ask polkit what it would say.
+if has pkcheck; then
+    if pkcheck --action-id org.freedesktop.udisks2.filesystem-mount-system --process $$ >/dev/null 2>&1; then
+        ok "internal disks mount without a password"
+    else
+        maybe "internal disks mounted without a password" "README step 8"
+    fi
+fi
+
 echo
 if ((todo == 0)); then
     echo "Nothing to do."

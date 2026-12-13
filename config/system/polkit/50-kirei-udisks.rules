@@ -9,7 +9,7 @@
 // only for mounting: formatting, partitioning, and the rest still need root.
 //
 // Install:
-//   sudo install -m 644 contrib/50-kirei-udisks.rules /etc/polkit-1/rules.d/
+//   sudo install -m 644 config/system/polkit/50-kirei-udisks.rules /etc/polkit-1/rules.d/
 // (polkit picks it up at once.) Use another group by changing "wheel".
 //
 // Careful with a Windows partition: if Windows was hibernated or "fast

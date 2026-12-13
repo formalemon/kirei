@@ -70,7 +70,7 @@ jobs:
           restore-keys: arch-cargo-
 
       - name: Test
-        run: cargo test --workspace --all-features --locked
+        run: cargo test --workspace --all-features --locked --no-fail-fast
 
       - name: Lint
         run: cargo clippy --workspace --all-features --tests --locked -- -D warnings

@@ -226,7 +226,7 @@ screen_off_after = 30
 suspend_after = 0
 # Hold the machine in its low-power platform profile while it is locked, and
 # put the previous one back on unlock. Programs keep running, slower. Needs
-# the same permission as `kirei-ctl profile` (contrib/90-kirei-power-profile.rules,
+# the same permission as `kirei-ctl profile` (config/system/udev/90-kirei-power-profile.rules,
 # step 8 of config/system/README.md);
 # without it this does nothing.
 power_saver = true

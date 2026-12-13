@@ -34,7 +34,7 @@ pub struct Saver {
 impl Saver {
     /// Switch to the low-power profile, remembering the one in use. Does
     /// nothing — quietly — where there is no such dial, or no permission
-    /// to turn it (see `contrib/90-kirei-power-profile.rules`).
+    /// to turn it (see `config/system/udev/90-kirei-power-profile.rules`).
     pub fn engage(runtime_dir: Option<&Path>) -> Self {
         Self::engage_on(Sysfs::system(), runtime_dir)
     }
