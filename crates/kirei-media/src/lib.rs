@@ -33,7 +33,7 @@ pub mod announce;
 
 pub use ffmpeg::available;
 pub use frames::Frame;
-pub use playback::Playback;
+pub use playback::{Manner, Playback};
 pub use probe::{Media, Tags, probe};
 
 use std::fmt;

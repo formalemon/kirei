@@ -11,6 +11,8 @@
 
 use std::{
     collections::HashMap,
+    ffi::OsStr,
+    os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
     process::Command,
     sync::{Arc, mpsc},
@@ -30,8 +32,11 @@ use kirei_ui::{
 
 use crate::{
     album::Album,
+    captions::Captions,
     item::{self, Item, Thumbnailer},
     photo::Photo,
+    player::{self, Player},
+    style::{Row, Style, Tab},
     video::{self, Video},
 };
 
@@ -52,8 +57,6 @@ const LINGER: Duration = Duration::from_millis(1800);
 const STEP: f32 = 1.25;
 /// The most a picture is enlarged: this many screen pixels to one of its own.
 const MOST: f32 = 32.0;
-/// How far a key moves within a video.
-const SEEK: Duration = Duration::from_secs(5);
 /// Thumbnails asked for either side of the one shown.
 const STRIP_REACH: usize = 14;
 /// A new size for a video's pictures waits until the window has been this
@@ -68,6 +71,8 @@ pub enum Message {
     Thumb(PathBuf, Option<Image>),
     /// The desktop asked something of the video playing.
     Asked(Asked),
+    /// A captions file was chosen for a video; or none was; or choosing failed.
+    Chosen(PathBuf, Result<Option<PathBuf>, String>),
     ThemeChanged,
 }
 
@@ -103,6 +108,20 @@ pub(crate) enum Hit {
     PlayPause,
     Timeline,
     Mute,
+    /// A volume slider: the controls', or the panel's.
+    Volume,
+    /// The panel, opened at the player's page or the captions', and shut.
+    Speed,
+    Captions,
+    /// One of the panel's pages.
+    Tab(Tab),
+    /// A line of the panel, at one of its options.
+    Row(Row, Option<usize>),
+    PanelClose,
+    /// The panel, between its lines.
+    Panel,
+    /// The captions themselves, to drag while the panel is open.
+    Words,
     /// The controls' bar, between its buttons.
     Controls,
     #[default]
@@ -120,6 +139,8 @@ impl Hit {
             Self::Reveal => "Show in Files  e",
             Self::Trash => "Move to the trash  Delete",
             Self::Mute => "Sound on or off  m",
+            Self::Speed => "Speed, and other settings  s",
+            Self::Captions => "Captions",
             _ => return None,
         })
     }
@@ -179,6 +200,30 @@ pub struct Viewer {
     /// For drawing them; it never needs a font, so loads none.
     pub(crate) sheet_text: kirei_ui::TextEngine,
     pub(crate) video: Option<Video>,
+    /// The captions chosen for videos here, by the video.
+    pub(crate) captions: HashMap<PathBuf, Captions>,
+    /// How they look, kept between runs.
+    pub(crate) captions_look: Style,
+    /// The captions as last drawn (but for the controls' push), and the
+    /// room they have to move in.
+    pub(crate) captions_at: Option<(Rect, Rect)>,
+    /// Held, to drag: where in them the pointer took hold.
+    pub(crate) grabbed: Option<(f32, f32)>,
+    /// How videos play, kept between runs; muted, only for this one.
+    pub(crate) player: Player,
+    pub(crate) muted: bool,
+    /// Those settings changed, and aren't written yet.
+    pub(crate) unsaved: Option<Instant>,
+    /// The volume slider held, where it was drawn.
+    sliding: Option<Rect>,
+    /// The settings panel is open, its page, the line the keys are on, and
+    /// how much of it shows, `0..=1`.
+    pub(crate) panel: bool,
+    pub(crate) tab: Tab,
+    pub(crate) row: usize,
+    pub(crate) panel_shown: Tween<f32>,
+    /// The file picker is open, for captions.
+    choosing: bool,
     /// How much the controls over a video show, `0..=1`.
     pub(crate) controls: Tween<f32>,
     /// Play this one as soon as it's on show: what was opened, if a video.
@@ -204,6 +249,8 @@ impl Viewer {
             .filter(|path| crate::album::is_video(path))
             .cloned();
         let at = album.at as f32;
+        let player = Player::load(&ctx.paths.state_dir.join(player::FILE));
+        let captions_look = Style::load(&ctx.paths.state_dir.join(crate::style::FILE));
         Self {
             slide: Slide::new(&ctx.motion),
             sheet_text: kirei_ui::TextEngine::new(&ctx.config.appearance),
@@ -239,6 +286,19 @@ impl Viewer {
             lifts: vec![(at as usize, Tween::new(crate::draw::RAISED))],
             sheet: HashMap::new(),
             video: None,
+            captions: HashMap::new(),
+            captions_look,
+            captions_at: None,
+            grabbed: None,
+            player,
+            muted: false,
+            unsaved: None,
+            sliding: None,
+            panel: false,
+            tab: Tab::Captions,
+            row: 0,
+            panel_shown: Tween::new(0.0),
+            choosing: false,
             controls: Tween::new(1.0),
             autoplay,
             resizing: None,
@@ -360,7 +420,16 @@ impl Viewer {
                 own.height,
                 (room.w * self.scale, room.h * self.scale),
             );
-            let mut video = Video::open(&path, media.clone(), size);
+            let mut video = Video::open(
+                &path,
+                media.clone(),
+                size,
+                kirei_media::Manner {
+                    volume: self.player.volume,
+                    speed: self.player.speed,
+                    muted: self.muted,
+                },
+            );
             if self.autoplay.take().is_some_and(|wanted| wanted == path) {
                 video.play(Instant::now());
             }
@@ -391,6 +460,9 @@ impl Viewer {
         self.toast = None;
         self.dragging = None;
         self.view = View::FIT;
+        if self.panel {
+            self.set_panel(false);
+        }
         // Stepped, the strip glides along; swiped, the fingers' offset
         // already carries it, and it goes on from there.
         let at = self.album.at as f32;
@@ -434,8 +506,13 @@ impl Viewer {
     }
 
     pub(crate) fn say(&mut self, text: impl Into<String>, cx: &mut Cx<'_>) {
-        self.toast = Some((text.into(), Instant::now()));
+        self.note(text);
         cx.redraw();
+    }
+
+    /// Say something where the window is drawn again anyway.
+    pub(crate) fn note(&mut self, text: impl Into<String>) {
+        self.toast = Some((text.into(), Instant::now()));
     }
 
     // ---- Pictures: fitting, zooming, turning -------------------------------
@@ -738,11 +815,55 @@ impl Viewer {
         }
     }
 
-    fn toggle_mute(&mut self, cx: &mut Cx<'_>) {
-        if let Some(video) = &mut self.video {
-            let muted = !video.playback.is_muted();
-            video.playback.set_muted(muted);
-            self.say(if muted { "Sound off" } else { "Sound on" }, cx);
+    /// Captions on or off; with none chosen yet, choose them.
+    pub(crate) fn toggle_captions(&mut self) {
+        let Some(video) = &self.video else { return };
+        if let Some(captions) = self.captions.get_mut(&video.path) {
+            captions.on = !captions.on;
+            let said = if captions.on { "Captions on" } else { "Captions off" };
+            self.note(said);
+        } else {
+            self.choose_captions();
+        }
+    }
+
+    /// Open the file picker beside the video, for its captions.
+    pub(crate) fn choose_captions(&mut self) {
+        let (Some(video), Some(proxy)) = (&self.video, self.proxy.clone()) else {
+            return;
+        };
+        if self.choosing {
+            return;
+        }
+        let path = video.path.clone();
+        self.choosing = thread::Builder::new()
+            .name("kirei-view-choose".to_owned())
+            .spawn(move || {
+                let chosen = choose(&path);
+                proxy.send(Message::Chosen(path, chosen));
+            })
+            .is_ok();
+    }
+
+    fn chosen(
+        &mut self,
+        video: PathBuf,
+        chosen: Result<Option<PathBuf>, String>,
+        cx: &mut Cx<'_>,
+    ) {
+        self.choosing = false;
+        let read = match chosen {
+            Ok(None) => return,
+            Ok(Some(file)) => Captions::read(&file).map(|captions| (file, captions)),
+            Err(err) => Err(err),
+        };
+        match read {
+            Ok((file, captions)) => {
+                let said = format!("{} · {} captions", Self::name(&file), captions.len());
+                self.captions.insert(video, captions);
+                self.say(said, cx);
+            }
+            Err(err) => self.say(format!("Can't show captions: {err}"), cx),
         }
     }
 
@@ -780,26 +901,27 @@ impl Viewer {
             cx.redraw();
             return;
         }
+        if self.panel && self.panel_key(key) {
+            cx.redraw();
+            return;
+        }
         let (ctrl, shift) = (key.mods.ctrl, key.mods.shift);
         let video = self.video.is_some();
-        let now = Instant::now();
         match key.key {
             Key::Escape if self.fullscreen => cx.toggle_fullscreen(),
             Key::Escape | Key::Char('q') => cx.exit(),
             Key::Char('c') if ctrl => self.copy(cx),
             Key::Char('z') if ctrl => self.put_back(cx),
-            Key::Right | Key::Left if shift && video => {
-                if let Some(video) = &mut self.video {
-                    video.seek_by(SEEK, key.key == Key::Right, now);
-                }
-            }
-            Key::Char('.' | ',') if video => {
-                if let Some(video) = &mut self.video {
-                    video.seek_by(SEEK, key.key == Key::Char('.'), now);
-                }
-            }
+            Key::Right | Key::Left if shift && video => self.skip(key.key == Key::Right),
+            Key::Char('.' | ',') if video => self.step_frame(key.key == Key::Char('.')),
+            Key::Up | Key::Down if video => self.nudge_volume(key.key == Key::Up),
+            Key::Char(']' | '>') if video => self.nudge_speed(true),
+            Key::Char('[' | '<') if video => self.nudge_speed(false),
             Key::Char(' ' | 'k') if video => self.toggle_play(cx),
-            Key::Char('m') if video => self.toggle_mute(cx),
+            Key::Char('m') if video => self.toggle_mute(),
+            Key::Char('c') if video => self.toggle_captions(),
+            Key::Char('C') if video => self.choose_captions(),
+            Key::Char('s') if video => self.toggle_panel(),
             Key::Right | Key::Char('l' | ' ' | 'n') | Key::PageDown | Key::Down => {
                 self.step(1, cx);
             }
@@ -860,9 +982,12 @@ impl Viewer {
                     ));
                     self.keep_in_reach(&photo);
                 }
+                self.drag_captions(x, y);
+                self.slide_volume(x);
                 let cursor = match hit {
-                    _ if self.dragging.is_some() => Cursor::Grabbing,
-                    Some(Hit::Stage | Hit::Controls | Hit::Zoom) | None => Cursor::Default,
+                    _ if self.dragging.is_some() || self.grabbed.is_some() => Cursor::Grabbing,
+                    Some(Hit::Words) => Cursor::Grab,
+                    Some(Hit::Stage | Hit::Controls | Hit::Panel | Hit::Zoom) | None => Cursor::Default,
                     Some(_) => Cursor::Pointer,
                 };
                 cx.set_cursor(cursor);
@@ -891,14 +1016,33 @@ impl Viewer {
                     Some(Hit::Zoom) => self.toggle_actual(None),
                     Some(Hit::Thumb(index)) => self.go(index, cx),
                     Some(Hit::Start | Hit::PlayPause) => self.toggle_play(cx),
-                    Some(Hit::Mute) => self.toggle_mute(cx),
+                    Some(Hit::Mute) => self.toggle_mute(),
+                    Some(Hit::Volume) => {
+                        self.sliding = self
+                            .hits
+                            .iter()
+                            .rev()
+                            .find(|(rect, hit)| *hit == Hit::Volume && rect.contains(x, y))
+                            .map(|(rect, _)| *rect);
+                        self.slide_volume(x);
+                    }
+                    Some(Hit::Speed) => self.open_tab(Tab::Player),
+                    Some(Hit::Captions) => self.open_tab(Tab::Captions),
+                    Some(Hit::Tab(tab)) if tab != self.tab => self.open_tab(tab),
+                    Some(Hit::Tab(_)) => {}
+                    Some(Hit::Row(row, option)) => self.press_row(row, option),
+                    Some(Hit::PanelClose) => self.set_panel(false),
+                    Some(Hit::Words) => {
+                        self.grab_captions(x, y);
+                        cx.set_cursor(Cursor::Grabbing);
+                    }
                     Some(Hit::Timeline) => {
                         let track = self.timeline();
                         if let Some(video) = &mut self.video {
                             video.held = Some(kirei_ui::widget::wave::fraction_at(track, x));
                         }
                     }
-                    Some(Hit::Controls) => {}
+                    Some(Hit::Controls | Hit::Panel) => {}
                     Some(Hit::Stage) | None if self.video.is_some() => {
                         if clicks >= 2 {
                             // The first click of the two played it, or
@@ -929,6 +1073,8 @@ impl Viewer {
                 ..
             } => {
                 self.dragging = None;
+                self.sliding = None;
+                self.drop_captions();
                 cx.set_cursor(Cursor::Default);
                 if let Some(video) = &mut self.video
                     && let Some(held) = video.held.take()
@@ -968,6 +1114,10 @@ impl Viewer {
         cx: &mut Cx<'_>,
     ) {
         let now = Instant::now();
+        // Over the panel, fingers don't step to another.
+        if matches!(self.hit(at.0, at.1), Some(Hit::Panel | Hit::Row(..) | Hit::Tab(_) | Hit::PanelClose)) {
+            return;
+        }
         let zoomed = self.view.zoom.is_some() && self.photo().is_some();
         let ctrl = cx.mods().ctrl;
         // A zoomed picture: the fingers move about it.
@@ -1003,12 +1153,25 @@ impl Viewer {
             self.step(if dy > 0.0 { 1 } else { -1 }, cx);
             return;
         }
+        // Over a video, it's the volume.
+        if wheel && !ctrl && dy != 0.0 && self.video.is_some() {
+            self.nudge_volume(dy < 0.0);
+            self.awaken(cx);
+            return;
+        }
         if self.photo().is_some() {
             let notches = if wheel { dy / 15.0 } else { dy / 60.0 };
             if notches != 0.0 {
                 self.step_zoom(STEP.powf(-notches), Some(at));
                 cx.redraw();
             }
+        }
+    }
+
+    /// The volume slider, if held, goes with the pointer.
+    fn slide_volume(&mut self, x: f32) {
+        if let Some(track) = self.sliding {
+            self.set_volume((x - track.x) / track.w.max(1.0));
         }
     }
 
@@ -1048,6 +1211,9 @@ impl Viewer {
             && at > now
         {
             soon(at - now);
+        }
+        if let Some(since) = self.unsaved {
+            soon((since + player::SETTLE).saturating_duration_since(now));
         }
         if let Some((_, since)) = self.resizing {
             soon((since + RESIZE).saturating_duration_since(now));
@@ -1140,6 +1306,7 @@ impl App for Viewer {
                 cx.redraw();
             }
             Event::Message(Message::Asked(asked)) => self.asked(asked, cx),
+            Event::Message(Message::Chosen(video, chosen)) => self.chosen(video, chosen, cx),
             Event::Message(Message::ThemeChanged) => {
                 if self.ctx.reload_theme() {
                     cx.redraw();
@@ -1166,6 +1333,12 @@ impl App for Viewer {
                 }
                 if let Some(video) = &mut self.video {
                     video.playback.frame(now);
+                    if self.player.repeat && video.playback.has_ended() && video.held.is_none() {
+                        video.play(now);
+                    }
+                }
+                if self.unsaved.is_some_and(|since| since.elapsed() >= player::SETTLE) {
+                    self.save_player();
                 }
                 if self
                     .toast
@@ -1192,6 +1365,28 @@ impl App for Viewer {
 
     fn draw(&mut self, canvas: &mut Canvas<'_>, now: Instant) -> Paint {
         self.draw_window(canvas, now)
+    }
+}
+
+/// Ask for a captions file with the file manager's picker, starting in
+/// `video`'s folder. `None` if it was closed without choosing.
+fn choose(video: &Path) -> Result<Option<PathBuf>, String> {
+    let mut pick = Command::new(kirei_core::exe::companion("kirei-files"));
+    pick.args(["pick", "--null", "--title", "Choose captions"])
+        .args(["--filter", "Captions:*.srt"]);
+    if let Some(folder) = video.parent() {
+        pick.arg("--folder").arg(folder);
+    }
+    let out = pick.output().map_err(|err| format!("kirei-files: {err}"))?;
+    if out.status.success() {
+        let path = out.stdout.split(|&byte| byte == 0).next().unwrap_or(&[]);
+        return Ok((!path.is_empty()).then(|| PathBuf::from(OsStr::from_bytes(path))));
+    }
+    // Closed without choosing, it says nothing.
+    let said = String::from_utf8_lossy(&out.stderr);
+    match said.trim().lines().last() {
+        None => Ok(None),
+        Some(err) => Err(err.to_owned()),
     }
 }
 

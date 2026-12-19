@@ -16,6 +16,9 @@ kirei-fs.workspace = true
 # desktop as a player (the now-playing card, the media keys).
 kirei-media = { workspace = true, features = ["mpris"] }
 lexopt.workspace = true
+# How captions look, kept between runs.
+serde.workspace = true
+toml.workspace = true
 # Dates in the details: when a photo was taken, and changed.
 jiff.workspace = true
 

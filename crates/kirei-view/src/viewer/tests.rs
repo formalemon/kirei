@@ -219,3 +219,126 @@ fn keeps_in_full_only_the_one_on_screen() {
     assert_eq!(again.size(), Some((400, 800)));
     assert!(again.is_whole());
 }
+
+#[test]
+fn the_captions_panel_changes_how_they_look_and_keeps_it() {
+    let mut viewer = viewer(&["d.mp4"], 0, still_video());
+    // Its own state: the other tests draw with the usual look.
+    let root = std::env::temp_dir().join(format!("kirei-view-panel-{}", std::process::id()));
+    viewer.ctx.paths = Paths::rooted(&root);
+    let file = viewer.ctx.paths.state_dir.join(crate::style::FILE);
+    viewer.captions_look = Style::default();
+    viewer.toggle_panel();
+    let now = Instant::now() + Duration::from_secs(2);
+    let size = (1100, 760);
+    frame(&mut viewer, size, now).snapshot(env!("CARGO_MANIFEST_DIR"), "view-captions");
+
+    // Every option answers where it's drawn, and is chosen there.
+    for &row in Tab::Captions.rows() {
+        for option in 0..row.options().len() {
+            let hit = Hit::Row(row, Some(option));
+            let (rect, _) = *viewer.hits.iter().find(|(_, one)| *one == hit).unwrap();
+            assert_eq!(viewer.hit(rect.x + rect.w / 2.0, rect.y + rect.h / 2.0), Some(hit));
+            viewer.press_row(row, Some(option));
+            assert_eq!(viewer.captions_look.chosen(row), Some(option));
+            frame(&mut viewer, size, now);
+        }
+    }
+    assert_eq!(Style::load(&file), viewer.captions_look, "kept");
+    viewer.press_row(Row::Reset, None);
+    assert_eq!(Style::load(&file), Style::default());
+
+    // Dragged to the top left corner, past it: they stop at the edge.
+    frame(&mut viewer, size, now);
+    let (block, room) = viewer.captions_at.unwrap();
+    assert_eq!(block.bottom(), room.bottom());
+    viewer.grab_captions(block.x + 10.0, block.y + 10.0);
+    viewer.drag_captions(0.0, 0.0);
+    viewer.drop_captions();
+    frame(&mut viewer, size, now);
+    let (block, room) = viewer.captions_at.unwrap();
+    assert_eq!((block.x, block.y), (room.x, room.y));
+    // Held and not moved, they stay where they were.
+    let before = Style { across: 0.3, down: 0.6, ..Style::default() };
+    viewer.captions_look = before;
+    frame(&mut viewer, size, now);
+    let (block, _) = viewer.captions_at.unwrap();
+    viewer.grab_captions(block.x + 4.0, block.y + 4.0);
+    viewer.drag_captions(block.x + 4.0, block.y + 4.0);
+    viewer.drop_captions();
+    assert!((viewer.captions_look.across - 0.3).abs() < 0.001);
+    assert!((viewer.captions_look.down - 0.6).abs() < 0.001);
+
+    // By the keys: round from Reset, the last, to the size, and one along;
+    // then shut.
+    let mut key = |key| {
+        viewer.panel_key(KeyEvent {
+            key,
+            mods: kirei_ui::Mods::default(),
+            repeat: false,
+        })
+    };
+    for _ in 0..4 {
+        assert!(key(Key::Down));
+    }
+    assert!(key(Key::Right));
+    assert!(!key(Key::Char(' ')), "the rest still reaches the video");
+    assert!(key(Key::Escape));
+    assert_eq!(viewer.captions_look.size, 1.25);
+    frame(&mut viewer, size, Instant::now() + Duration::from_secs(2));
+    assert!(!viewer.hits.iter().any(|(_, hit)| *hit == Hit::Panel));
+    assert!(viewer.captions_at.is_none(), "the sample goes with the panel");
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn the_player_page_sets_how_it_plays_and_keeps_it() {
+    let mut viewer = viewer(&["d.mp4"], 0, still_video());
+    let root = std::env::temp_dir().join(format!("kirei-view-plays-{}", std::process::id()));
+    viewer.ctx.paths = Paths::rooted(&root);
+    let file = viewer.ctx.paths.state_dir.join(player::FILE);
+    viewer.player = Player::default();
+    viewer.video.as_mut().unwrap().started = true;
+    viewer.open_tab(Tab::Player);
+    let now = Instant::now() + Duration::from_secs(2);
+    let size = (1100, 760);
+    frame(&mut viewer, size, now).snapshot(env!("CARGO_MANIFEST_DIR"), "view-player");
+    for row in [Row::Speed, Row::Skip, Row::Repeat] {
+        for option in 0..row.options().len() {
+            let hit = Hit::Row(row, Some(option));
+            let (rect, _) = *viewer.hits.iter().find(|(_, one)| *one == hit).unwrap();
+            assert_eq!(viewer.hit(rect.x + rect.w / 2.0, rect.y + rect.h / 2.0), Some(hit));
+            viewer.press_row(row, Some(option));
+            assert_eq!(viewer.player.chosen(row), Some(option));
+        }
+    }
+    let playing = |viewer: &Viewer| {
+        let playback = &viewer.video.as_ref().unwrap().playback;
+        (playback.volume(), playback.speed(), playback.is_muted())
+    };
+    assert_eq!(playing(&viewer), (1.0, 2.0, false));
+
+    // The slider, held half way along; past its end, it stops there.
+    let (track, _) = *viewer.hits.iter().find(|(_, hit)| *hit == Hit::Volume).unwrap();
+    viewer.sliding = Some(track);
+    viewer.slide_volume(track.x + track.w / 2.0);
+    assert_eq!(viewer.player.volume, 0.5);
+    viewer.slide_volume(track.x - 40.0);
+    assert_eq!(viewer.player.volume, 0.0);
+    viewer.sliding = None;
+    // Off; on again from nothing, it's heard; turned up, so is a muted one.
+    viewer.toggle_mute();
+    assert_eq!(playing(&viewer), (0.5, 2.0, false));
+    viewer.toggle_mute();
+    assert_eq!(playing(&viewer), (0.5, 2.0, true));
+    viewer.nudge_volume(true);
+    assert_eq!(playing(&viewer), (0.55, 2.0, false));
+
+    // Written once it has settled, or as the viewer goes.
+    assert!(!file.exists());
+    let kept = viewer.player;
+    drop(viewer);
+    assert_eq!(Player::load(&file), kept);
+    assert_eq!((kept.skip, kept.repeat), (30, true));
+    std::fs::remove_dir_all(root).unwrap();
+}

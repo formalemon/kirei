@@ -49,9 +49,15 @@ pub(crate) struct Frames {
 }
 
 impl Frames {
-    /// Decode `path`'s pictures from `from` on, `size` pixels, `rate` a
-    /// second.
-    pub fn start(path: &Path, from: Duration, size: (u32, u32), rate: f32) -> Result<Self, Error> {
+    /// Decode `path`'s pictures from the one at `from` on (its own time, to
+    /// the frame), `size` pixels, `rate` a second; fewer than it has, if
+    /// `thinned`.
+    pub fn start(
+        path: &Path,
+        from: Duration,
+        size: (u32, u32),
+        (rate, thinned): (f32, bool),
+    ) -> Result<Self, Error> {
         let (width, height) = (size.0.max(2), size.1.max(2));
         let mut args = Vec::<OsString>::from([
             // A few threads decode, enough for 4K, holding far fewer frames
@@ -88,9 +94,18 @@ impl Frames {
             }
             None => format!("scale={width}:{height}:flags=bicubic"),
         };
+        // Those not wanted go before the work of scaling them.
+        let scale = if thinned {
+            format!("fps={rate:.3},{scale}")
+        } else {
+            scale
+        };
+        // A little before the frame wanted: at its very time, a rounding
+        // either way could skip it for the next.
+        let before = Duration::from_secs_f32(0.25 / rate.max(1.0));
         args.extend([
             "-ss".into(),
-            ffmpeg::seconds(from).into(),
+            ffmpeg::seconds(from.saturating_sub(before)).into(),
             "-i".into(),
             ffmpeg::input(path),
             // Pictures that move: not a cover riding along.

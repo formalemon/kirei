@@ -31,7 +31,7 @@ const SHEET_PAD: f32 = 10.0;
 /// Leaving: quick and plain.
 /// How far up and to the left a print arriving starts, in pixels.
 const DROP: f32 = 12.0;
-const LEAVE: Transition = Transition::new(150, Easing::OutCubic);
+pub(crate) const LEAVE: Transition = Transition::new(150, Easing::OutCubic);
 
 /// What an askew print on the strip was drawn with: drawn again when any
 /// of it changes.
@@ -88,8 +88,12 @@ fn print_tile(
 /// The wave rolls on slowly: crests a second.
 const ROLL: f32 = 0.5;
 /// The controls' bar over a video.
-const BAR: f32 = 52.0;
-const BAR_WIDTH: f32 = 680.0;
+pub(crate) const BAR: f32 = 52.0;
+const BAR_WIDTH: f32 = 720.0;
+/// The volume's slider on it, and how wide the bar is to have that and the
+/// speed.
+const LEVEL: f32 = 64.0;
+const ROOMY: f32 = 500.0;
 /// The big button over a still video.
 const START: f32 = 68.0;
 
@@ -145,6 +149,7 @@ impl Viewer {
         if let Some(status) = status {
             self.draw_status(canvas, status);
         }
+        animating |= self.draw_panel(canvas, now);
         let look = self.look();
         if let Some((text, since)) = &self.toast
             && since.elapsed() < toast::STAYS
@@ -320,6 +325,7 @@ impl Viewer {
                     (None, None) => {}
                 }
                 self.print_over(canvas, rect);
+                self.draw_captions(canvas, rect, now);
             }
         }
     }
@@ -381,7 +387,7 @@ impl Viewer {
             || self.chrome_until.is_some_and(|until| now < until)
             || matches!(
                 self.hover,
-                Some(Hit::PlayPause | Hit::Timeline | Hit::Mute | Hit::Controls)
+                Some(Hit::PlayPause | Hit::Timeline | Hit::Mute | Hit::Volume | Hit::Speed | Hit::Captions | Hit::Controls)
             );
         let target = if wanted { 1.0 } else { 0.0 };
         if self.controls.target() != target {
@@ -452,8 +458,9 @@ impl Viewer {
             _ => video.playback.position(now),
         };
         let end = length.map_or_else(|| "Live".to_owned(), clock);
-        let muted = video.playback.is_muted();
+        let loud = if self.muted { 0.0 } else { self.player.volume };
         let held = video.held.is_some();
+        let captioned = self.captions.get(&video.path).is_some_and(|captions| captions.on);
         let mut hits = Vec::new();
         canvas.with_opacity(shown, |canvas| {
             kirei_ui::sticker::sticker_on(canvas, bar, colors.surface, kirei_core::look::cast());
@@ -475,19 +482,53 @@ impl Viewer {
             canvas.icon(figure, 18.0, kirei_core::look::ink(), d, Align::Center);
             hits.push((play, Hit::PlayPause));
 
-            // Sound on or off, at the other end.
-            let mute = Rect::new(bar.right() - 8.0 - 36.0, play.y, 36.0, 36.0);
+            // Sound on or off, at the other end, and how loud.
+            let level = Rect::new(bar.right() - 16.0 - LEVEL, play.y, LEVEL, 36.0);
+            let roomy = bar.w >= ROOMY;
+            let end_of_mute = if roomy { level.x - space::XS } else { bar.right() - 8.0 };
+            let mute = Rect::new(end_of_mute - 36.0, play.y, 36.0, 36.0);
+            if roomy {
+                crate::panel::slider(canvas, level, loud, accent, colors.highlight_high);
+                hits.push((level, Hit::Volume));
+            }
             if self.hover == Some(Hit::Mute) {
                 canvas.fill(mute, 0.0, colors.highlight_low);
                 canvas.ink(mute, 0.0);
             }
-            let speaker = if muted {
-                icon::VOLUME_MUTED
-            } else {
-                icon::VOLUME
+            let speaker = match loud {
+                loud if loud <= 0.0 => icon::VOLUME_MUTED,
+                loud if loud < 0.34 => icon::VOLUME_LOW,
+                loud if loud < 0.67 => icon::VOLUME_MEDIUM,
+                _ => icon::VOLUME,
             };
             canvas.icon(speaker, 18.0, colors.subtle, mute, Align::Center);
             hits.push((mute, Hit::Mute));
+
+            // Captions: on the accent while they show.
+            let captions = mute.translate(-mute.w - space::XS, 0.0);
+            if self.hover == Some(Hit::Captions) {
+                canvas.fill(captions, 0.0, colors.highlight_low);
+                canvas.ink(captions, 0.0);
+            }
+            let ink = if captioned { accent } else { colors.subtle };
+            canvas.text_in(&Text::new("CC", small, ink).bold(), captions, Align::Center);
+            hits.push((captions, Hit::Captions));
+
+            // How fast: on the accent when it isn't as it was made.
+            let mut first = captions;
+            if bar.w >= ROOMY {
+                let fast = Rect::new(captions.x - space::XS - 44.0, play.y, 44.0, 36.0);
+                if self.hover == Some(Hit::Speed) {
+                    canvas.fill(fast, 0.0, colors.highlight_low);
+                    canvas.ink(fast, 0.0);
+                }
+                let usual = (self.player.speed - 1.0).abs() < 0.005;
+                let ink = if usual { colors.subtle } else { accent };
+                let word = self.player.speed_word();
+                canvas.text_in(&Text::new(&word, small, ink).bold(), fast, Align::Center);
+                hits.push((fast, Hit::Speed));
+                first = fast;
+            }
 
             // The times, either side of the wave.
             let time_width = canvas
@@ -501,7 +542,7 @@ impl Viewer {
                 start,
                 Align::End,
             );
-            let finish = Rect::new(mute.x - space::SM - time_width, bar.y, time_width, bar.h);
+            let finish = Rect::new(first.x - space::SM - time_width, bar.y, time_width, bar.h);
             canvas.text_in(
                 &Text::new(&end, small, colors.muted).tabular(),
                 finish,
@@ -934,13 +975,18 @@ impl Viewer {
             0.0,
             self.ctx.theme.colors.base.alpha(opacity::SCRIM),
         );
-        let keys: [(&str, &str); 14] = [
+        let skip = format!("back, on {} s", self.player.skip);
+        let keys: [(&str, &str); 18] = [
             ("←  →  ·  two fingers", "the one before, the next"),
             ("Home  ·  End", "the first, the last"),
             ("Space  ·  k", "play, pause"),
-            ("Shift+← →  ·  ,  .", "back, on 5 seconds"),
-            ("m", "sound on, off"),
-            ("+  -  ·  wheel", "zoom"),
+            ("Shift+←  →", &skip),
+            (",  ·  .", "a frame back, on"),
+            ("[  ·  ]", "slower, faster"),
+            ("↑  ↓  ·  wheel  ·  m", "volume · sound on, off"),
+            ("c  ·  C", "captions · choose file"),
+            ("s", "settings: player, captions"),
+            ("+  -  ·  wheel", "zoom a picture"),
             ("0  ·  1  ·  double-click", "fit · every pixel"),
             ("r  ·  R", "turn right · left"),
             ("i", "details"),

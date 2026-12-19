@@ -43,6 +43,8 @@ pub struct Playing {
     /// Where it is, as of the telling.
     pub position: Duration,
     pub status: Status,
+    /// How much of it goes by in a second, while it plays.
+    pub speed: f64,
     pub can_next: bool,
     pub can_previous: bool,
     /// Which track: another number for another one.
@@ -79,7 +81,7 @@ struct Told {
 impl Told {
     fn position(&self) -> Duration {
         let on = if self.playing.status == Status::Playing {
-            self.at.elapsed()
+            self.at.elapsed().mul_f64(self.playing.speed.max(0.0))
         } else {
             Duration::ZERO
         };
@@ -227,6 +229,9 @@ async fn changed(
     {
         player.metadata_changed(emitter).await?;
         player.can_seek_changed(emitter).await?;
+    }
+    if before.speed.to_bits() != now.speed.to_bits() {
+        player.rate_changed(emitter).await?;
     }
     if before.can_next != now.can_next {
         player.can_go_next_changed(emitter).await?;
@@ -384,9 +389,9 @@ impl Player {
         micros(lock(&self.state).position())
     }
 
-    #[zbus(property(emits_changed_signal = "const"))]
+    #[zbus(property)]
     fn rate(&self) -> f64 {
-        1.0
+        lock(&self.state).playing.speed
     }
 
     #[zbus(property(emits_changed_signal = "const"))]

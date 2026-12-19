@@ -8,7 +8,7 @@ use std::{
 };
 
 use kirei_media::{
-    Media, Playback,
+    Manner, Media, Playback,
     announce::{Announcer, Asked, Playing, Status},
 };
 
@@ -34,10 +34,10 @@ pub struct Video {
 }
 
 impl Video {
-    pub fn open(path: &Path, media: Media, size: (u32, u32)) -> Self {
+    pub fn open(path: &Path, media: Media, size: (u32, u32), manner: Manner) -> Self {
         Self {
             path: path.to_path_buf(),
-            playback: Playback::open(path, media, size),
+            playback: Playback::open_with(path, media, size, manner),
             held: None,
             started: false,
             announcer: None,
@@ -74,6 +74,28 @@ impl Video {
         self.playback.seek(to, now);
         if let Some(announcer) = &self.announcer {
             announcer.seeked(to);
+        }
+        self.told = None;
+    }
+
+    pub fn set_speed(&mut self, speed: f32, now: Instant) {
+        if speed != self.playback.speed() {
+            self.playback.set_speed(speed, now);
+            self.moved(now);
+        }
+    }
+
+    /// On by one frame, or back by one, paused.
+    pub fn step(&mut self, forward: bool, now: Instant) {
+        self.started = true;
+        self.playback.step(forward, now);
+        self.moved(now);
+    }
+
+    /// The desktop counts on from where it was: tell it again.
+    fn moved(&mut self, now: Instant) {
+        if let Some(announcer) = &self.announcer {
+            announcer.seeked(self.playback.position(now));
         }
         self.told = None;
     }
@@ -140,6 +162,7 @@ impl Video {
             length: media.duration,
             position,
             status,
+            speed: self.playback.speed().into(),
             can_next,
             can_previous,
             track: 1,

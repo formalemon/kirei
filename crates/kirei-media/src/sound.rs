@@ -21,6 +21,7 @@ use std::{
 use pulseaudio::protocol::{
     self, ChannelMap, ChannelVolume, Command, CorkStreamParams, LatencyParams,
     PlaybackStreamParams, Prop, Props, SampleFormat, SampleSpec, SetStreamMuteParams,
+    SetStreamVolumeParams, Volume,
 };
 
 use crate::{Error, clock::Shared, ffmpeg};
@@ -49,10 +50,46 @@ enum Event {
     Pause,
     Resume,
     Mute(bool),
+    Volume(f32),
     /// Whoever played it is done with it.
     Stop,
     /// The server went away.
     Gone,
+}
+
+/// How a file's sound is to be played.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct How {
+    pub playing: bool,
+    pub muted: bool,
+    /// `0..=1`, as a slider has it: evenly louder to the ear.
+    pub volume: f32,
+    /// How much of the file goes by in a second, its pitch kept.
+    pub speed: f32,
+    /// It goes with pictures.
+    pub video: bool,
+}
+
+/// `volume` on both channels, as the server has it.
+fn loudness(volume: f32) -> ChannelVolume {
+    let raw = (volume.clamp(0.0, 1.0) * Volume::NORM.as_u32() as f32).round() as u32;
+    let mut both = ChannelVolume::empty();
+    for _ in 0..CHANNELS {
+        both.push(Volume::from_u32_clamped(raw));
+    }
+    both
+}
+
+/// The filter that plays sound at `speed`, if it takes one. A single one
+/// goes no slower than half.
+fn tempo(speed: f32) -> Option<String> {
+    if (speed - 1.0).abs() < 0.001 {
+        None
+    } else if speed < 0.5 {
+        Some(format!("atempo=0.5,atempo={:.3}", (speed * 2.0).max(0.5)))
+    } else {
+        Some(format!("atempo={speed:.3}"))
+    }
 }
 
 /// Sound playing, or ready to; stopped when this goes.
@@ -67,30 +104,33 @@ impl Sound {
     pub fn start(
         path: &Path,
         from: Duration,
-        (playing, muted, video): (bool, bool, bool),
+        how: How,
         timing: Shared,
     ) -> Result<Self, Error> {
-        let mut feed = ffmpeg::spawn(
-            "ffmpeg",
-            Vec::<std::ffi::OsString>::from([
-                "-ss".into(),
-                ffmpeg::seconds(from).into(),
-                "-i".into(),
-                ffmpeg::input(path),
-                "-map".into(),
-                "0:a:0".into(),
-                "-vn".into(),
-                "-sn".into(),
-                "-dn".into(),
-                "-f".into(),
-                "s16le".into(),
-                "-ac".into(),
-                CHANNELS.to_string().into(),
-                "-ar".into(),
-                RATE.to_string().into(),
-                "-".into(),
-            ]),
-        )?;
+        let mut args = Vec::<std::ffi::OsString>::from([
+            "-ss".into(),
+            ffmpeg::seconds(from).into(),
+            "-i".into(),
+            ffmpeg::input(path),
+            "-map".into(),
+            "0:a:0".into(),
+            "-vn".into(),
+            "-sn".into(),
+            "-dn".into(),
+        ]);
+        if let Some(tempo) = tempo(how.speed) {
+            args.extend(["-af".into(), tempo.into()]);
+        }
+        args.extend([
+            "-f".into(),
+            "s16le".into(),
+            "-ac".into(),
+            CHANNELS.to_string().into(),
+            "-ar".into(),
+            RATE.to_string().into(),
+            "-".into(),
+        ]);
+        let mut feed = ffmpeg::spawn("ffmpeg", args)?;
         let out = feed
             .0
             .stdout
@@ -105,7 +145,7 @@ impl Sound {
                     sample_rate: RATE,
                 },
                 channel_map: ChannelMap::stereo(),
-                cvolume: Some(ChannelVolume::norm(CHANNELS)),
+                cvolume: Some(loudness(how.volume)),
                 sink_name: Some(protocol::DEFAULT_SINK.to_owned()),
                 buffer_attr: protocol::stream::BufferAttr {
                     max_length: u32::MAX,
@@ -115,12 +155,12 @@ impl Sound {
                     fragment_size: u32::MAX,
                 },
                 flags: protocol::stream::StreamFlags {
-                    start_corked: !playing,
+                    start_corked: !how.playing,
                     ..Default::default()
                 },
                 props: {
                     let mut props = Props::new();
-                    props.set(Prop::MediaRole, if video { c"video" } else { c"music" });
+                    props.set(Prop::MediaRole, if how.video { c"video" } else { c"music" });
                     props
                 },
                 ..Default::default()
@@ -140,15 +180,16 @@ impl Sound {
             out,
             _feed: feed,
             from,
+            speed: how.speed,
             fed_all: false,
-            playing,
+            playing: how.playing,
             asked: None,
             timing,
             buffer: Vec::new(),
         };
         thread::Builder::new()
             .name("kirei-media-sound".to_owned())
-            .spawn(move || stream.run(reply.requested_bytes, muted, &inbox))
+            .spawn(move || stream.run(reply.requested_bytes, how, &inbox))
             .map_err(io)?;
         Ok(Self { events })
     }
@@ -163,6 +204,10 @@ impl Sound {
 
     pub fn mute(&self, muted: bool) {
         let _ = self.events.send(Event::Mute(muted));
+    }
+
+    pub fn volume(&self, volume: f32) {
+        let _ = self.events.send(Event::Volume(volume));
     }
 }
 
@@ -229,6 +274,7 @@ struct Stream {
     out: ChildStdout,
     _feed: ffmpeg::Child,
     from: Duration,
+    speed: f32,
     fed_all: bool,
     playing: bool,
     /// When it was last asked how far it has got.
@@ -238,8 +284,10 @@ struct Stream {
 }
 
 impl Stream {
-    fn run(mut self, first: u32, muted: bool, inbox: &Receiver<Event>) {
-        if muted {
+    fn run(mut self, first: u32, how: How, inbox: &Receiver<Event>) {
+        // Said again: the server may have put back one it remembered.
+        self.volume(how.volume);
+        if how.muted {
             self.mute(true);
         }
         if self.feed(first).is_err() {
@@ -273,6 +321,10 @@ impl Stream {
                 }
                 Event::Mute(muted) => {
                     self.mute(muted);
+                    Ok(())
+                }
+                Event::Volume(volume) => {
+                    self.volume(volume);
                     Ok(())
                 }
                 Event::Stop => break,
@@ -349,7 +401,7 @@ impl Stream {
         }
         let played = latency.read_offset.max(0) as f64 / f64::from(BYTES_PER_SECOND);
         let behind = latency.sink_usec as f64 / 1_000_000.0;
-        let at = self.from + Duration::from_secs_f64((played - behind).max(0.0));
+        let at = self.from + Duration::from_secs_f64((played - behind).max(0.0) * f64::from(self.speed));
         self.timing.lock().clock.heard(at, Instant::now());
     }
 
@@ -367,6 +419,15 @@ impl Stream {
             .send(&Command::SetSinkInputMute(SetStreamMuteParams {
                 index: self.index,
                 mute,
+            }));
+    }
+
+    fn volume(&mut self, volume: f32) {
+        let _ = self
+            .link
+            .send(&Command::SetSinkInputVolume(SetStreamVolumeParams {
+                index: self.index,
+                volume: loudness(volume),
             }));
     }
 
@@ -433,5 +494,26 @@ impl Link {
         self.send(&command)?;
         let (_, reply) = protocol::read_reply_message(&mut self.socket, self.version)?;
         Ok(reply)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn any_speed_is_one_the_filter_takes() {
+        assert_eq!(tempo(1.0), None);
+        assert_eq!(tempo(2.0).as_deref(), Some("atempo=2.000"));
+        assert_eq!(tempo(0.25).as_deref(), Some("atempo=0.5,atempo=0.500"));
+    }
+
+    #[test]
+    fn the_slider_is_the_servers_own_scale() {
+        assert_eq!(loudness(1.0).channels(), ChannelVolume::norm(CHANNELS).channels());
+        let half = loudness(0.5);
+        assert_eq!(half.channels().len(), 2);
+        assert_eq!(half.channels()[0].as_u32(), Volume::NORM.as_u32() / 2);
+        assert_eq!(loudness(-1.0).channels()[1], Volume::MUTED);
     }
 }

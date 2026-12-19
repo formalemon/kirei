@@ -5,9 +5,13 @@
 #![cfg_attr(test, allow(clippy::unwrap_used))]
 
 mod album;
+mod captions;
 mod draw;
 mod item;
+mod panel;
 mod photo;
+mod player;
+mod style;
 mod video;
 mod viewer;
 
@@ -32,9 +36,14 @@ chosen something else for); `disable` gives them back.
 Keys:
   Right, Left       next, previous       two fingers sideways  the same
   Home / End        first / last         Space, k   play or pause a video
-  Shift+arrows      back, on 5 seconds   m          sound on or off
+  Shift+Left/Right  skip back, on        Up, Down, wheel  volume of a video
+  , .               a frame back, on     m          sound on or off
+  [ ]               slower, faster
   + / -, wheel      zoom                 0, 1       fit, every pixel
   r / R             turn right / left    i          details
+  c                 captions on or off   C          choose their file (.srt)
+  s                 the settings: volume, speed, how far a skip goes, repeat;
+                    and how captions look (drag them while it's on those)
   Ctrl+C            copy it              w          make it the wallpaper
   Delete            move to the trash    Ctrl+Z     put it back
   e                 show it in Files     f, F11     full screen

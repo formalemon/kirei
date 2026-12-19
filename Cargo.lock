@@ -1320,6 +1320,8 @@ dependencies = [
  "kirei-media",
  "kirei-ui",
  "lexopt",
+ "serde",
+ "toml",
 ]
 
 [[package]]

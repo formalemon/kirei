@@ -16,20 +16,23 @@ pub(crate) struct Clock {
     at: Duration,
     since: Instant,
     running: bool,
+    /// How much of the file goes by in a second.
+    speed: f32,
 }
 
 impl Clock {
-    pub fn new(at: Duration, now: Instant) -> Self {
+    pub fn new(at: Duration, speed: f32, now: Instant) -> Self {
         Self {
             at,
             since: now,
             running: false,
+            speed,
         }
     }
 
     pub fn now(&self, now: Instant) -> Duration {
         if self.running {
-            self.at + now.saturating_duration_since(self.since)
+            self.at + now.saturating_duration_since(self.since).mul_f32(self.speed)
         } else {
             self.at
         }
@@ -77,9 +80,9 @@ pub(crate) struct Timing {
 pub(crate) struct Shared(Arc<Mutex<Timing>>);
 
 impl Shared {
-    pub fn new(at: Duration, now: Instant) -> Self {
+    pub fn new(at: Duration, speed: f32, now: Instant) -> Self {
         Self(Arc::new(Mutex::new(Timing {
-            clock: Clock::new(at, now),
+            clock: Clock::new(at, speed, now),
             sound_ended: false,
             sound_lost: false,
         })))
@@ -98,7 +101,7 @@ mod tests {
     fn it_runs_stops_and_follows_what_is_heard() {
         let start = Instant::now();
         let at = |ms: u64| start + Duration::from_millis(ms);
-        let mut clock = Clock::new(Duration::from_secs(10), at(0));
+        let mut clock = Clock::new(Duration::from_secs(10), 1.0, at(0));
         assert_eq!(clock.now(at(500)), Duration::from_secs(10));
         clock.run(true, at(500));
         assert_eq!(clock.now(at(1500)), Duration::from_secs(11));
@@ -110,5 +113,9 @@ mod tests {
         clock.heard(Duration::from_millis(20_010), at(9000));
         let now = clock.now(at(9000)).as_secs_f64();
         assert!(now > 20.0 && now < 20.01, "{now}");
+        // Twice as fast: two seconds of it in one.
+        let mut clock = Clock::new(Duration::from_secs(10), 2.0, at(0));
+        clock.run(true, at(0));
+        assert_eq!(clock.now(at(1000)), Duration::from_secs(12));
     }
 }

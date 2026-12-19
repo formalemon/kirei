@@ -422,6 +422,7 @@ impl Listener {
             .and_then(|cover| cover.file.as_ref())
             .map(|file| kirei_fs::uri::from_path(file));
         let playing = Playing {
+            speed: 1.0,
             title: track.title(),
             artist: track.artist(),
             album: track.album(),

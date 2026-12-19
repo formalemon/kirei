@@ -36,6 +36,8 @@ pub enum Font {
     Ui,
     /// The configured monospace font.
     Mono,
+    /// Whichever serif font is installed.
+    Serif,
 }
 
 /// A run of text and how to draw it.
@@ -164,6 +166,7 @@ impl Families {
         match font {
             Font::Ui => family_of(&self.ui),
             Font::Mono => family_of(&self.mono),
+            Font::Serif => Family::Serif,
         }
     }
 }
@@ -529,7 +532,7 @@ fn extent(buffer: &Buffer) -> Size {
         })
 }
 
-/// Point the generic `sans-serif` and `monospace` families at fonts that are
+/// Point the generic `sans-serif`, `serif`, and `monospace` families at fonts that are
 /// actually installed. The font database only knows hard-coded defaults for
 /// them, and when those are missing every weight falls back to an arbitrary
 /// face — so pick from a preference list instead.
@@ -543,6 +546,13 @@ fn resolve_generic_families(fonts: &mut FontSystem) {
         "Liberation Sans",
         "FreeSans",
     ];
+    const SERIF: &[&str] = &[
+        "Source Serif 4",
+        "Noto Serif",
+        "DejaVu Serif",
+        "Liberation Serif",
+        "FreeSerif",
+    ];
     const MONO: &[&str] = &[
         "JetBrains Mono",
         "Adwaita Mono",
@@ -554,6 +564,9 @@ fn resolve_generic_families(fonts: &mut FontSystem) {
     let db = fonts.db_mut();
     if let Some(name) = missing_generic(db, Family::SansSerif, SANS) {
         db.set_sans_serif_family(name);
+    }
+    if let Some(name) = missing_generic(db, Family::Serif, SERIF) {
+        db.set_serif_family(name);
     }
     if let Some(name) = missing_generic(db, Family::Monospace, MONO) {
         db.set_monospace_family(name);
