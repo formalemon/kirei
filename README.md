@@ -141,6 +141,7 @@ with its default, into `~/.config/kirei/config.toml`. See
   tiny-skia on Wayland layer surfaces ([Architecture](https://github.com/formalemon/kirei/wiki/Architecture))
 - `config/`: niri, the terminal, the browser, bash, Neovim and the themes
 - `DESIGN.md`: how kirei looks and moves, in brief
+- `CHANGELOG.md`: what changed, newest first
 
 kirei grew out of [enso](https://github.com/formalemon/enso) (the shell)
 and [sumi](https://github.com/formalemon/sumi) (the dotfiles), and keeps the
