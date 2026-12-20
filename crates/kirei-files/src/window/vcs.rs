@@ -6,7 +6,7 @@
 
 use std::{path::PathBuf, thread};
 
-use kirei_core::style::{opacity, radius, space, type_scale};
+use kirei_core::style::{opacity, space, type_scale};
 use kirei_fs::git::{self, Identity, Scope, Status};
 use kirei_ui::{
     Align, Canvas, Clip, Cx, Key, KeyEvent, Rect, TEXT_TYPES, Text,
@@ -40,6 +40,9 @@ pub(super) struct GitFacts {
     pub own: Option<Identity>,
     /// Whether git asks kirei-files for its way in, to each forge.
     pub forge_git: [bool; 2],
+    /// The git profiles, and the one this repository commits as.
+    pub profiles: Vec<kirei_fs::profiles::Profile>,
+    pub here: Option<kirei_fs::profiles::Profile>,
 }
 
 impl GitFacts {
@@ -119,6 +122,10 @@ pub(super) enum Vcs {
     /// a folder everything else is inside.
     InitHere(PathBuf),
     Publish(PublishForm),
+    /// Making or changing a git profile.
+    Profile(Box<super::profiles::ProfileForm>),
+    /// Which profile a repository commits as.
+    Choose(super::profiles::Chooser),
 }
 
 /// What a line of the branch menu does.
@@ -176,6 +183,14 @@ impl Files {
     /// Ask `git` again what's set, for the panels about to be drawn.
     pub(super) fn learn_git(&mut self) {
         let available = git::available();
+        let profiles = if available {
+            kirei_fs::profiles::Profiles::new().list()
+        } else {
+            Vec::new()
+        };
+        let here = git::root(self.pane.location())
+            .filter(|_| available)
+            .and_then(|root| kirei_fs::profiles::Profiles::new().in_use(&root, &profiles));
         self.git_facts = GitFacts {
             available,
             global: if available {
@@ -187,7 +202,10 @@ impl Files {
                 .filter(|_| available)
                 .map(|root| git::identity(&Scope::Repository(root))),
             forge_git: Site::ALL.map(|site| available && self.forge(site).used_for_git()),
+            profiles,
+            here,
         };
+        self.look_for_people();
     }
 
     /// Ask the question, if it has never been asked: in the file manager,
@@ -460,9 +478,19 @@ impl Files {
                     error: None,
                 })));
             }
-            BranchLine::CommitAs => self.edit_identity(Scope::Repository(root)),
+            BranchLine::CommitAs => self.commit_as(root),
         }
         cx.redraw();
+    }
+
+    /// "Commit as…": a profile, where there are any, else a name and an
+    /// email for this repository alone.
+    pub(super) fn commit_as(&mut self, root: PathBuf) {
+        if kirei_fs::profiles::Profiles::new().list().is_empty() {
+            self.edit_identity(Scope::Repository(root));
+        } else {
+            self.choose_profile(root, false);
+        }
     }
 
     /// Ask for a repository's address to clone here.
@@ -636,8 +664,20 @@ impl Files {
                     cx,
                 );
                 self.refresh_git(self.pane.generation());
-                // No one to commit as yet: ask.
-                if !git::identity(&Scope::Global).is_set() {
+                // Who commits: the profile whose folder it's in, else ask
+                // which (or, with none and no global identity, who).
+                let profiles = kirei_fs::profiles::Profiles::new().list();
+                if let Some(profile) = profiles.iter().find(|profile| profile.covers(&dir)) {
+                    self.toast(
+                        format!(
+                            "A Git repository now, on {branch}, committing as {} (its folder's) · Ctrl+Z undoes it",
+                            profile.label
+                        ),
+                        cx,
+                    );
+                } else if !profiles.is_empty() {
+                    self.choose_profile(dir, true);
+                } else if !git::identity(&Scope::Global).is_set() {
                     self.edit_identity(Scope::Repository(dir));
                 }
             }
@@ -648,10 +688,14 @@ impl Files {
     /// Keys for version control's question and forms. Returns whether one
     /// was open.
     pub(super) fn vcs_key(&mut self, key: &KeyEvent, cx: &mut Cx<'_>) -> bool {
+        if self.profile_key(key, cx) {
+            return true;
+        }
         let Some(vcs) = self.overlay.vcs_mut() else {
             return false;
         };
         match vcs {
+            Vcs::Profile(_) | Vcs::Choose(_) => {}
             Vcs::Ask => match key.key {
                 Key::Enter | Key::Char('y') => self.answer_git(true, cx),
                 Key::Escape | Key::Char('n') => self.answer_git(false, cx),
@@ -884,6 +928,9 @@ impl Files {
         if self.overlay.vcs().is_none() {
             return false;
         }
+        if self.profile_press(hit, cx) {
+            return true;
+        }
         match hit {
             Some(Hit::GitYes) => self.answer_git(true, cx),
             Some(Hit::GitNo) => self.answer_git(false, cx),
@@ -959,17 +1006,15 @@ impl Files {
             height,
         );
         let hovered = self.hover == Some(Hit::Branch);
+        // A D tag, as the list's kinds are, with a square of the accent
+        // for "a branch".
+        canvas.fill_d(rect, if hovered { colors.highlight_med } else { colors.overlay });
+        canvas.stroke_d(rect, kirei_core::look::ink());
         canvas.fill(
-            rect,
-            radius::pill(height),
-            if hovered {
-                colors.highlight_med
-            } else {
-                colors.overlay
-            },
+            Rect::new(rect.x + space::MD - 3.0, (rect.y + height / 2.0 - 3.0).round(), 6.0, 6.0),
+            0.0,
+            accent,
         );
-        // A dot for "a branch".
-        canvas.dot(rect.x + space::MD, rect.y + height / 2.0, 3.0, accent);
         canvas.text_in(
             &label,
             Rect::new(rect.x + space::MD + 8.0, rect.y, width, height),
@@ -981,12 +1026,17 @@ impl Files {
 
     /// Version control's question or form, over everything.
     pub(super) fn draw_vcs(&mut self, canvas: &mut Canvas<'_>, bounds: Rect) {
+        if self.draw_profiles(canvas, bounds) {
+            return;
+        }
         let Some(vcs) = self.overlay.vcs() else {
             return;
         };
         let look = self.look();
         let small = self.font(type_scale::SMALL);
         let (title, detail, fields, buttons): (String, String, usize, [(&str, Kind, Hit); 2]) = match vcs {
+            // Drawn by the profiles' own code.
+            Vcs::Profile(_) | Vcs::Choose(_) => return,
             Vcs::Ask => (
                 "Use version control?".to_owned(),
                 "See the branch a folder is on, switch branches, and start repositories — with git. \
@@ -1108,7 +1158,7 @@ impl Files {
             Vcs::Device { error, .. } | Vcs::NewBranch(_, error) | Vcs::Clone(_, error) => {
                 error.clone()
             }
-            Vcs::Ask | Vcs::Disconnect(_) | Vcs::InitHere(_) => None,
+            Vcs::Ask | Vcs::Disconnect(_) | Vcs::InitHere(_) | Vcs::Profile(_) | Vcs::Choose(_) => None,
         };
         // Publishing with two forges signed in to: which one.
         let publish_on = match vcs {

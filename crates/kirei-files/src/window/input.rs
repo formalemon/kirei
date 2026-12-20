@@ -1620,6 +1620,8 @@ impl Files {
                 | Hit::FormChoice(_)
                 | Hit::FormSave
                 | Hit::FormCancel
+                | Hit::FormDelete
+                | Hit::FormRow(_)
                 | Hit::Setting(_)
                 | Hit::SortPill(_)
                 | Hit::ViewPill(_),

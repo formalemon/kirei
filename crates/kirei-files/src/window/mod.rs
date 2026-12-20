@@ -21,6 +21,7 @@ mod ops;
 mod overlay;
 mod palette;
 mod preview;
+mod profiles;
 mod properties;
 mod renamer;
 mod seek;
@@ -110,6 +111,10 @@ enum Hit {
     FormChoice(usize),
     FormSave,
     FormCancel,
+    /// A form's button that takes something away: a profile.
+    FormDelete,
+    /// A line of a form's list: a profile to commit as.
+    FormRow(usize),
     /// A drive, and its ⏏.
     Volume(usize),
     Eject(usize),
@@ -355,6 +360,8 @@ pub struct Files {
     /// Your GitHub repositories, for the clone form, and the one picked.
     repos: Vec<crate::forge::Repo>,
     repo_pick: usize,
+    /// Who commits in your repositories, and the GitHub CLI's accounts.
+    people: profiles::People,
     /// Signing in to GitHub: set to stop waiting.
     signing_in: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// Files opened out of archives, for a fresh folder each.
@@ -455,6 +462,7 @@ impl Files {
             signing_in: None,
             repos: Vec::new(),
             repo_pick: 0,
+            people: profiles::People::default(),
             opened: 0,
             tallies: 0,
             folder_views,
@@ -1121,6 +1129,7 @@ impl App for Files {
                 cx.redraw();
             }
             Event::Message(Message::Remote { said, result }) => self.remote_done(said, result, cx),
+            Event::Message(Message::People { found, gh }) => self.people_arrived(found, gh, cx),
             Event::DragOver { x, y } => self.drag_over(x, y, cx),
             Event::DragLeave => self.drag_leave(cx),
             Event::Drop {
@@ -1175,6 +1184,7 @@ impl App for Files {
                 if self.palette_paste(&text)
                     || self.packing_paste(&text)
                     || self.renamer_paste(&text)
+                    || self.profile_paste(&text)
                     || self.vcs_paste(&text)
                 {
                     cx.redraw();

@@ -2,6 +2,8 @@
 //!
 //! - [`git`] — the repository a folder is in, its branch, identities,
 //!   through the `git` program.
+//! - [`profiles`] — git profiles: an identity and an account, kept as
+//!   git config files, taken by a repository or by everything in a folder.
 //! - [`list`] — a directory's entries in two passes: names and kinds at
 //!   once, sizes and dates from a pool of threads after.
 //! - [`sort`] — natural ordering of a listing, by name, size, date, or
@@ -50,6 +52,7 @@ pub mod open;
 pub mod ops;
 pub mod picture;
 pub mod places;
+pub mod profiles;
 pub mod recent;
 pub mod search;
 pub mod sort;

@@ -48,6 +48,10 @@ pub struct Overrides {
     /// The GitLab account signed in to (its tokens are in the keyring).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gitlab_account: Option<String>,
+    /// The git profile last chosen for a repository, first in the list
+    /// next time.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_profile: Option<String>,
     /// Version control: on, off, or not asked yet.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub git: Option<bool>,

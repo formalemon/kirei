@@ -40,6 +40,12 @@ pub(super) enum Row {
     Account(Site),
     /// git pushes and pulls with it.
     AccountGit(Site),
+    /// Make a git profile.
+    NewProfile,
+    /// A git profile, to change.
+    Profile(usize),
+    /// An identity found in your repositories, to make a profile of.
+    Found(usize),
 }
 
 /// The height of a line, and of a section's heading above its first.
@@ -81,6 +87,9 @@ fn heading(row: Row) -> Option<&'static str> {
         Row::Hidden => Some("View"),
         Row::BulkRename => Some("Renaming"),
         Row::Git => Some("Version control"),
+        Row::NewProfile => Some("Git profiles"),
+        Row::Found(0) => Some("Found in your repositories"),
+        Row::Account(Site::GitHub) => Some("Accounts"),
         _ => None,
     }
 }
@@ -134,6 +143,9 @@ impl Files {
             if git::root(self.pane.location()).is_some() {
                 rows.push(Row::Repository);
             }
+            rows.push(Row::NewProfile);
+            rows.extend((0..self.git_facts.profiles.len()).map(Row::Profile));
+            rows.extend((0..self.unclaimed().len()).map(Row::Found));
             for site in Site::ALL {
                 rows.push(Row::Account(site));
                 if self.account(site).is_some() {
@@ -279,8 +291,24 @@ impl Files {
             Row::Repository => {
                 if let Some(root) = git::root(self.pane.location()) {
                     self.overlay = None;
-                    self.edit_identity(Scope::Repository(root));
+                    self.commit_as(root);
                 }
+                return;
+            }
+            Row::NewProfile => {
+                self.overlay = None;
+                self.edit_profile(None, None);
+                return;
+            }
+            Row::Profile(index) => {
+                self.overlay = None;
+                self.edit_profile(Some(index), None);
+                return;
+            }
+            Row::Found(index) => {
+                let found = self.unclaimed().get(index).map(|found| (*found).clone());
+                self.overlay = None;
+                self.edit_profile(None, found);
                 return;
             }
         }
@@ -429,7 +457,9 @@ impl Files {
         let scroll = panel.scroll.clone();
         let config = self.config.clone();
         let facts = self.git_facts.clone();
-        let (global, own) = (facts.global, facts.own);
+        let (global, own) = (facts.global.clone(), facts.own.clone());
+        let unclaimed: Vec<kirei_fs::profiles::Found> =
+            self.unclaimed().into_iter().cloned().collect();
         // Lines first, so a pill on one wins over the line itself.
         let mut lines = Vec::new();
         let mut pill_hits = Vec::new();
@@ -437,11 +467,7 @@ impl Files {
         for (index, row) in rows.iter().enumerate() {
             let y = view.y + tops[index] - scrolled;
             if let Some(heading) = heading(*row) {
-                canvas.text(
-                    &Text::new(heading, small, colors.muted).medium(),
-                    inner.x,
-                    y - HEADING + 6.0,
-                );
+                self.draw_heading(canvas, heading, inner.x, y - HEADING + 10.0, Some(inner.right()));
             }
             if y + line < view.y || y > view.bottom() {
                 continue;
@@ -459,6 +485,13 @@ impl Files {
                 canvas.fill(rect, radius::CONTROL, colors.highlight_low);
             }
             let label_rect = Rect::new(inner.x + space::SM, y, inner.w * 0.55, line - 4.0);
+            let found_label = match row {
+                Row::Found(index) => {
+                    let found = &unclaimed[*index];
+                    format!("{} <{}>", found.name, found.email)
+                }
+                _ => String::new(),
+            };
             let (label, note): (&str, Option<String>) = match row {
                 Row::Hidden => ("Show dotfiles", None),
                 Row::FoldersFirst => ("Folders before files", None),
@@ -481,11 +514,40 @@ impl Files {
                 ),
                 Row::Repository => (
                     "Commit as, in this repository",
-                    Some(match &own {
-                        Some(identity) if identity.is_set() => identity.label(),
+                    Some(match (&facts.here, &own) {
+                        (Some(profile), _) => profile.label.clone(),
+                        (None, Some(identity)) if identity.is_set() => identity.label(),
                         _ => "the global identity".to_owned(),
                     }),
                 ),
+                Row::NewProfile => (
+                    "New profile",
+                    Some(if facts.profiles.is_empty() {
+                        "an identity and an account, together".to_owned()
+                    } else {
+                        String::new()
+                    }),
+                ),
+                Row::Profile(index) => {
+                    let profile = &facts.profiles[*index];
+                    let mut note = profile.account.clone().unwrap_or_else(|| profile.email.clone());
+                    match profile.folders.as_slice() {
+                        [] => {}
+                        [one] => note += &format!(" · {}", self.tilde(one)),
+                        many => note += &format!(" · {} folders", many.len()),
+                    }
+                    (profile.label.as_str(), Some(note))
+                }
+                Row::Found(index) => {
+                    let found = &unclaimed[*index];
+                    (
+                        found_label.as_str(),
+                        Some(match found.repositories.len() {
+                            1 => "in 1 repository · Add".to_owned(),
+                            n => format!("in {n} repositories · Add"),
+                        }),
+                    )
+                }
                 Row::Account(site) => (
                     site.name(),
                     Some(match self.account(*site) {
@@ -604,7 +666,7 @@ impl Files {
         self.hits.extend(pills);
         scroll.draw_bar(canvas, view, colors.subtle, false, now);
         let path = self.ctx.paths.state_dir.join(settings::FILE);
-        let footer = format!("Kept in {}, over config.toml's [files].", path.display());
+        let footer = format!("Kept in {}, over config.toml's [files].", self.tilde(&path));
         canvas.text(
             &Text::new(&footer, small, colors.muted).max_width(inner.w - 120.0),
             inner.x,

@@ -533,10 +533,64 @@ pub struct Account {
     pub client_id: String,
 }
 
+/// The accounts the GitHub CLI (`gh`) is signed in to on `host`, the
+/// active one first; none if gh isn't there.
+pub fn gh_accounts(host: &str) -> Vec<String> {
+    let Ok(output) = std::process::Command::new("gh")
+        .args(["auth", "status", "--json", "hosts", "--hostname", host])
+        .stdin(std::process::Stdio::null())
+        .output()
+    else {
+        return Vec::new();
+    };
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap_or_default();
+    let mut found: Vec<(bool, String)> = value["hosts"][host]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|account| account["state"].as_str() == Some("success"))
+        .filter_map(|account| {
+            Some((
+                account["active"].as_bool().unwrap_or(false),
+                account["login"].as_str()?.to_owned(),
+            ))
+        })
+        .collect();
+    found.sort_by_key(|(active, _)| !active);
+    found.into_iter().map(|(_, login)| login).collect()
+}
+
+/// The GitHub CLI's token for `login` on `host`, if it has one.
+fn gh_token(host: &str, login: &str) -> Option<Zeroizing<String>> {
+    let output = std::process::Command::new("gh")
+        .args(["auth", "token", "--hostname", host, "--user", login])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    let token = Zeroizing::new(String::from_utf8(output.stdout).ok()?.trim().to_owned());
+    (output.status.success() && !token.is_empty()).then_some(token)
+}
+
+/// Which account answers git: the one it names (a profile's
+/// `credential.username`, or the user in the remote's address), else the
+/// one signed in to here.
+fn answering<'a>(accounts: &'a [Account], host: &str, named: Option<&str>) -> Option<&'a Account> {
+    accounts.iter().find(|account| {
+        account.forge.host == host
+            && named.is_none_or(|login| {
+                account.login.eq_ignore_ascii_case(login)
+                    || account.forge.credential_user(&account.login) == login
+            })
+    })
+}
+
 /// `kirei-files git-credential get`: git asks for a way in to a host; for
-/// one of `accounts`' forges, the account's user and token. Anything else,
-/// and `store` and `erase` (the token is kept here, not by git), say
-/// nothing — git asks the next helper.
+/// one of `accounts`' forges, the account's user and token. When git
+/// names an account (two on one forge, each repository with its profile)
+/// it's that one's, from here or, failing that, from the GitHub CLI.
+/// Anything else, and `store` and `erase` (the token is kept here, not by
+/// git), say nothing — git asks the next helper.
 pub fn git_credential(operation: &str, accounts: &[Account]) {
     if operation != "get" {
         return;
@@ -553,15 +607,25 @@ pub fn git_credential(operation: &str, accounts: &[Account]) {
     let Some(host) = asked.get("host") else {
         return;
     };
-    let Some(account) = accounts.iter().find(|account| &account.forge.host == host) else {
-        return;
-    };
-    if let Some(token) = account.forge.token(&account.login, &account.client_id) {
+    let named = asked.get("username").map(String::as_str).filter(|name| !name.is_empty());
+    if let Some(account) = answering(accounts, host, named)
+        && let Some(token) = account.forge.token(&account.login, &account.client_id)
+    {
         println!(
             "username={}\npassword={}",
             account.forge.credential_user(&account.login),
             token.as_str()
         );
+        return;
+    }
+    // An account not signed in to here: the GitHub CLI may have it.
+    let login = named
+        .map(str::to_owned)
+        .or_else(|| gh_accounts(host).into_iter().next());
+    if let Some(login) = login
+        && let Some(token) = gh_token(host, &login)
+    {
+        println!("username={login}\npassword={}", token.as_str());
     }
 }
 
@@ -599,6 +663,22 @@ mod tests {
         let repo = Forge::gitlab("").repo(&project).unwrap();
         assert_eq!((repo.name.as_str(), repo.private), ("me/kirei", true));
         assert_eq!(repo.forge, "GitLab");
+    }
+
+    #[test]
+    fn the_account_git_names_answers() {
+        let account = |forge: Forge, login: &str| Account {
+            forge,
+            login: login.into(),
+            client_id: String::new(),
+        };
+        let accounts = [account(Forge::github(), "formalemon"), account(Forge::gitlab(""), "me")];
+        let login = |host, named| answering(&accounts, host, named).map(|a| a.login.as_str());
+        assert_eq!(login("github.com", None), Some("formalemon"));
+        assert_eq!(login("github.com", Some("FormaLemon")), Some("formalemon"));
+        assert_eq!(login("github.com", Some("VectorBriefStudio")), None, "gh's to answer");
+        assert_eq!(login("gitlab.com", Some("oauth2")), Some("me"));
+        assert_eq!(login("codeberg.org", None), None);
     }
 
     #[test]

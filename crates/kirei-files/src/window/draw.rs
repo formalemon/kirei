@@ -981,6 +981,25 @@ impl Files {
         }
     }
 
+    /// A section's heading, as the list's columns have theirs: small, bold
+    /// and uppercase, with a hairline running on to `right` when given.
+    pub(super) fn draw_heading(&self, canvas: &mut Canvas<'_>, label: &str, x: f32, y: f32, right: Option<f32>) {
+        let colors = &self.ctx.theme.colors;
+        let upper = label.to_uppercase();
+        let text = Text::new(&upper, self.font(type_scale::SMALL) * 0.9, colors.subtle)
+            .bold()
+            .tracking(0.06);
+        let width = canvas.measure(&text).w;
+        canvas.text(&text, x, y);
+        if let Some(right) = right {
+            let from = x + width + space::MD;
+            if right > from {
+                let middle = (y + text.line_height() / 2.0).round();
+                canvas.fill(Rect::new(from, middle, right - from, stroke::HAIRLINE), 0.0, colors.highlight_med);
+            }
+        }
+    }
+
     fn draw_status(&mut self, canvas: &mut Canvas<'_>, area: Rect) {
         let colors = self.ctx.theme.colors.clone();
         let small = self.font(type_scale::SMALL);
@@ -1036,16 +1055,10 @@ impl Files {
                 22.0,
             );
             let hovered = self.hover == Some(Hit::EmptyTrash);
-            canvas.fill(
-                rect,
-                radius::pill(22.0),
-                if hovered {
-                    colors.love.alpha(0.3)
-                } else {
-                    colors.overlay
-                },
-            );
-            canvas.text_in(&label, rect, Align::Center);
+            // A D tag, as the list's kinds are: love when it's meant.
+            canvas.fill_d(rect, if hovered { colors.love.alpha(0.45) } else { colors.overlay });
+            canvas.stroke_d(rect, kirei_core::look::ink());
+            canvas.text_in(&label, Rect::new(rect.x, rect.y, rect.w - 4.0, rect.h), Align::Center);
             self.hits.push((rect, Hit::EmptyTrash));
         } else if self.draw_running(canvas, inner) {
             // The job in hand says more than the free space.

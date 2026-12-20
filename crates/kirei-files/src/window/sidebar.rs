@@ -210,7 +210,6 @@ impl Files {
     pub(super) fn draw_sidebar(&mut self, canvas: &mut Canvas<'_>, area: Rect) {
         let colors = self.ctx.theme.colors.clone();
         let accent = self.ctx.accent();
-        let small = self.font(type_scale::SMALL);
         canvas.fill(area, 0.0, colors.surface);
         let edge = Rect::new(
             area.right() - controls::SPLITTER_GRAB,
@@ -267,11 +266,7 @@ impl Files {
         // Bookmarks, when there are any.
         if !self.bookmarks.is_empty() {
             y += space::SM;
-            canvas.text(
-                &Text::new("Bookmarks", small, colors.muted).medium(),
-                area.x + space::LG,
-                y,
-            );
+            self.draw_heading(canvas, "Bookmarks", area.x + space::LG, y, Some(area.right() - space::LG));
             y += 24.0;
             for mark in self.bookmarks.clone() {
                 if y + PLACE_HEIGHT > area.bottom() - 3.0 * PLACE_HEIGHT {
@@ -293,11 +288,7 @@ impl Files {
 
         // Drives.
         y += space::SM;
-        canvas.text(
-            &Text::new("Drives", small, colors.muted).medium(),
-            area.x + space::LG,
-            y,
-        );
+        self.draw_heading(canvas, "Drives", area.x + space::LG, y, Some(area.right() - space::LG));
         y += 24.0;
         let root = PathBuf::from("/");
         let rect = self.place_row(
@@ -311,7 +302,7 @@ impl Files {
             Hit::Place(root.clone()),
             false,
         );
-        self.draw_space(canvas, rect, &root);
+        self.draw_space(canvas, rect, &root, false);
         let volumes = self.volumes.clone();
         for (index, volume) in volumes.iter().enumerate() {
             if y + PLACE_HEIGHT > area.bottom() - PLACE_HEIGHT {
@@ -334,7 +325,7 @@ impl Files {
                 busy,
             );
             if let Some(mount) = &volume.mount {
-                self.draw_space(canvas, rect, mount);
+                self.draw_space(canvas, rect, mount, true);
                 // ⏏ at the right.
                 let eject = Rect::new(rect.right() - 28.0, rect.y, 28.0, rect.h);
                 let hovered = self.hover == Some(Hit::Eject(index));
@@ -496,25 +487,20 @@ impl Files {
         rect
     }
 
-    /// How full a filesystem is: a hairline under its row.
-    fn draw_space(&self, canvas: &mut Canvas<'_>, row: Rect, mount: &std::path::Path) {
+    /// How full a filesystem is: a little inked meter at the row's right
+    /// (left of its ⏏, if it has one), love once it's nearly full.
+    fn draw_space(&self, canvas: &mut Canvas<'_>, row: Rect, mount: &std::path::Path, eject: bool) {
         let Ok(space) = (self.machine.space)(mount) else {
             return;
         };
         let colors = &self.ctx.theme.colors;
-        let used = space.used_fraction();
-        let bar = Rect::new(
-            row.x + space::MD + 18.0 + space::MD,
-            row.bottom() - 2.5,
-            row.w - 2.0 * space::MD - 18.0 - space::MD - 30.0,
-            2.0,
-        );
-        canvas.fill(bar, 0.0, colors.highlight_med);
-        let fill = if used > 0.9 {
-            colors.love
-        } else {
-            colors.subtle
-        };
+        let used = space.used_fraction().clamp(0.0, 1.0);
+        let (width, height) = (34.0, 8.0);
+        let right = row.right() - space::MD - if eject { 28.0 } else { 0.0 };
+        let bar = Rect::new(right - width, (row.y + (row.h - height) / 2.0).round(), width, height);
+        canvas.fill(bar, 0.0, colors.base);
+        let fill = if used > 0.9 { colors.love } else { self.ctx.accent() };
         canvas.fill(Rect::new(bar.x, bar.y, (bar.w * used).max(2.0), bar.h), 0.0, fill);
+        canvas.ink(bar, 0.0);
     }
 }

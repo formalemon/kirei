@@ -355,7 +355,7 @@ pub fn inherit_identity(root: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn git(dir: &Path, args: &[&str]) -> io::Result<Output> {
+pub(crate) fn git(dir: &Path, args: &[&str]) -> io::Result<Output> {
     Command::new("git")
         .arg("-C")
         .arg(dir)
@@ -368,7 +368,7 @@ fn git(dir: &Path, args: &[&str]) -> io::Result<Output> {
 }
 
 /// Run `git` in `dir`; its output, or its complaint as the error.
-fn run(dir: &Path, args: &[&str]) -> io::Result<Vec<u8>> {
+pub(crate) fn run(dir: &Path, args: &[&str]) -> io::Result<Vec<u8>> {
     let output = git(dir, args)?;
     if output.status.success() {
         Ok(output.stdout)
@@ -377,7 +377,7 @@ fn run(dir: &Path, args: &[&str]) -> io::Result<Vec<u8>> {
     }
 }
 
-fn failure(output: &Output) -> io::Error {
+pub(crate) fn failure(output: &Output) -> io::Error {
     let text = String::from_utf8_lossy(&output.stderr);
     let line = text
         .lines()

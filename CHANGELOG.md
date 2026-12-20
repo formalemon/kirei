@@ -7,6 +7,21 @@ every part: <https://github.com/formalemon/kirei/wiki>.
 
 ## Unreleased
 
+### Files (`kirei-files`)
+
+- **Git profiles**: who commits and which GitHub account pushes, together,
+  under Settings → Git profiles. Kept as git config files in
+  `~/.config/git/profiles`, so a terminal's git uses them too. A
+  profile's folders take it for every repository in them; Settings lists
+  the identities your repositories already use, to make profiles of.
+- **A new repository asks who commits** there, unless its folder belongs
+  to a profile; **Commit as…** in the branch menu asks the same.
+- **Two accounts on one forge**: git's token comes from the account a
+  repository's profile names, from Files' own sign-in or the GitHub CLI's.
+- **A tidier look**: section headings in capitals with a rule (sidebar
+  and Settings), an inked meter for how full a drive is, and the branch and
+  *Empty the trash* as D tags.
+
 ### The viewer (`kirei-view`)
 
 - **A settings panel** (`s`, or the speed and **CC** buttons on a video's

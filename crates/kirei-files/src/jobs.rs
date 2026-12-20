@@ -38,6 +38,12 @@ pub enum Message {
         said: Option<String>,
         result: Result<Option<PathBuf>, String>,
     },
+    /// Who commits in your repositories, and the accounts the GitHub CLI
+    /// is signed in to.
+    People {
+        found: Vec<kirei_fs::profiles::Found>,
+        gh: Vec<String>,
+    },
     /// Something to say, from a worker.
     Toast(String),
     /// How much is in what the properties show, so far or in all.

@@ -495,6 +495,8 @@ fn renders_settings_and_version_control() {
         },
         own: None,
         forge_git: [false; 2],
+        profiles: Vec::new(),
+        here: None,
     };
     files.overlay = Some(Overlay::Settings(super::settings::Panel::at(4)));
     snapshot(&render(&mut files, (900, 640)), "kirei-files-settings");
@@ -533,6 +535,7 @@ fn renders_settings_and_version_control() {
         "{last:?} {done:?}"
     );
     files.overlay = Some(Overlay::Settings(super::settings::Panel::at(4)));
+    settle(&mut files, (900, 640));
     assert!(
         files
             .hits
@@ -566,6 +569,67 @@ fn renders_settings_and_version_control() {
     )));
     snapshot(&render(&mut files, (900, 420)), "kirei-files-identity");
     assert!(files.hits.iter().any(|(_, hit)| *hit == Hit::FormField(1)));
+}
+
+#[test]
+fn renders_git_profiles() {
+    use kirei_fs::profiles::{Found, Profile};
+    let mut files = files();
+    files.repo = Some(("/home/me/dev/kirei".into(), kirei_fs::git::Status { branch: Some("main".into()), ..Default::default() }));
+    files.overrides.git = Some(true);
+    files.overrides.github_account = Some("formalemon".into());
+    let personal = Profile {
+        id: "personal".into(),
+        label: "Personal".into(),
+        name: "Anshul".into(),
+        email: "me@example.com".into(),
+        account: Some("formalemon".into()),
+        host: "github.com".into(),
+        folders: vec!["/home/me/dev".into()],
+    };
+    let studio = Profile {
+        id: "vector-brief".into(),
+        label: "Vector Brief".into(),
+        name: "Vector Brief".into(),
+        email: "1+VectorBriefStudio@users.noreply.github.com".into(),
+        account: Some("VectorBriefStudio".into()),
+        host: "github.com".into(),
+        folders: vec!["/home/me/youtube".into()],
+    };
+    files.git_facts = super::vcs::GitFacts {
+        available: true,
+        global: kirei_fs::git::Identity { name: Some("Anshul".into()), email: Some("me@example.com".into()) },
+        own: None,
+        forge_git: [true, false],
+        profiles: vec![personal, studio.clone()],
+        here: Some(studio),
+    };
+    files.people.gh = vec!["formalemon".into(), "VectorBriefStudio".into()];
+    files.people.found = vec![Found {
+        name: "Work Me".into(),
+        email: "me@work.example".into(),
+        repositories: vec!["/home/me/work/a".into(), "/home/me/work/b".into()],
+    }];
+    assert_eq!(files.logins(), ["formalemon", "VectorBriefStudio"]);
+    assert_eq!(files.unclaimed().len(), 1);
+    let rows = files.setting_rows();
+    let at = rows.iter().position(|row| *row == super::settings::Row::NewProfile).unwrap();
+    files.overlay = Some(Overlay::Settings(super::settings::Panel::at(at + 1)));
+    snapshot(&settle(&mut files, (900, 900)), "kirei-files-profiles");
+
+    files.overlay = None;
+    files.edit_profile(Some(1), None);
+    snapshot(&render(&mut files, (900, 760)), "kirei-files-profile-form");
+    assert!(files.hits.iter().any(|(_, hit)| *hit == Hit::FormDelete));
+    assert_eq!(files.hits.iter().filter(|(_, hit)| matches!(hit, Hit::FormChoice(_))).count(), 3);
+
+    files.overlay = Some(Overlay::Vcs(super::vcs::Vcs::Choose(super::profiles::Chooser {
+        root: "/home/me/dev/kirei".into(),
+        pick: 1,
+        fresh: true,
+    })));
+    snapshot(&render(&mut files, (900, 600)), "kirei-files-choose-profile");
+    assert_eq!(files.hits.iter().filter(|(_, hit)| matches!(hit, Hit::FormRow(_))).count(), 4);
 }
 
 #[test]
